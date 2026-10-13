@@ -27,6 +27,14 @@ service, deployment hoặc Quiz Engine của Phạm Quốc Đại.
 | BGE adapter, local vector store, retrieval/RAG, Quality Gate | Đang lập trình | Local algorithm tests, DQS/hard validation, không tự tải model |
 | BKT, recommendation, metrics, benchmark, CLI và bàn giao | Đang lập trình | Kiểm định toán, CLI tích hợp, reports và regression |
 
+### Module BKT/recommendation đã có implementation
+
+`contracts/learning.py`, `bkt/engine.py`, `recommendation/service.py`: engine
+Bayes, replay theo learner/concept, primary-concept policy, Hamilton rounding,
+seed và eligible-pool fallback. **25 test module đạt**; regression cùng 82 test
+nền tảng: **107 passed in 0.41s**. Bao gồm test allocation integer lớn để kiểm
+tra độ chính xác. Tham số/threshold mặc định vẫn là giả định chưa fit.
+
 ## Điều kiện cho nghiệm thu thực nghiệm
 
 Chưa có PDF pilot/gold annotations trong repository. Chưa gọi Gemini hoặc tải
