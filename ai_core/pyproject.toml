@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Independent, traceable Data and AI modules for EduMind AI"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.10,<3"]
+dependencies = ["pydantic>=2.10,<3", "pymupdf>=1.26,<2", "numpy>=2,<3"]
 
 [project.optional-dependencies]
 test = ["pytest>=8.3,<10"]
@@ -20,3 +20,7 @@ include = ["edumind_ai_core*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "real_api: opt-in tests requiring explicitly authorized paid inference",
+    "real_model: opt-in tests requiring a pre-downloaded local embedding model",
+]

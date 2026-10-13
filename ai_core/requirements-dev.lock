@@ -4,10 +4,12 @@
 annotated-types==0.8.0
 colorama==0.4.6
 iniconfig==2.3.1
+numpy==2.5.4
 packaging==26.3
 pluggy==1.6.0
 pydantic==2.14.1
 pydantic_core==2.50.1
+PyMuPDF==1.28.2
 Pygments==2.21.0
 pytest==9.1.1
 setuptools==84.0.0
