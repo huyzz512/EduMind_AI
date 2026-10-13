@@ -1,0 +1,33 @@
+{
+  "schema_version": "0.1.0",
+  "dataset_version": "pilot-not-collected",
+  "evaluation_status": "not_evaluated",
+  "statistics": {
+    "total_documents": 0,
+    "documents_with_known_page_count": 0,
+    "documents_missing_page_count": 0,
+    "total_known_pages": 0,
+    "processing_status_counts": {
+      "pending": 0,
+      "parsed": 0,
+      "failed": 0,
+      "needs_ocr": 0
+    },
+    "permission_status_counts": {
+      "unverified": 0,
+      "permitted": 0,
+      "restricted": 0
+    },
+    "split_counts": {
+      "unassigned": 0,
+      "development": 0,
+      "test": 0
+    },
+    "attempted_documents": 0,
+    "parsed_documents": 0,
+    "parse_success_rate": null
+  },
+  "duplicate_hashes": [],
+  "split_hash_leakage": [],
+  "issues": []
+}

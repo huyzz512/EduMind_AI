@@ -1,0 +1,316 @@
+{
+  "$defs": {
+    "AIConfig": {
+      "additionalProperties": false,
+      "description": "Initial processing policy; defaults are proposals, not tuned parameters.",
+      "properties": {
+        "chunk_overlap_tokens": {
+          "default": 64,
+          "minimum": 0,
+          "title": "Chunk Overlap Tokens",
+          "type": "integer"
+        },
+        "chunk_size_tokens": {
+          "default": 512,
+          "exclusiveMinimum": 0,
+          "title": "Chunk Size Tokens",
+          "type": "integer"
+        },
+        "embedding_batch_size": {
+          "default": 8,
+          "exclusiveMinimum": 0,
+          "title": "Embedding Batch Size",
+          "type": "integer"
+        },
+        "embedding_model": {
+          "default": "BAAI/bge-m3",
+          "minLength": 1,
+          "title": "Embedding Model",
+          "type": "string"
+        },
+        "llm_max_retries": {
+          "default": 2,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Llm Max Retries",
+          "type": "integer"
+        },
+        "llm_model": {
+          "default": "gemini-2.5-flash",
+          "minLength": 1,
+          "title": "Llm Model",
+          "type": "string"
+        },
+        "llm_timeout_seconds": {
+          "default": 30.0,
+          "exclusiveMinimum": 0,
+          "title": "Llm Timeout Seconds",
+          "type": "number"
+        },
+        "max_document_bytes": {
+          "default": 52428800,
+          "exclusiveMinimum": 0,
+          "title": "Max Document Bytes",
+          "type": "integer"
+        },
+        "max_pages": {
+          "default": 500,
+          "exclusiveMinimum": 0,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "ocr_enabled": {
+          "default": false,
+          "title": "Ocr Enabled",
+          "type": "boolean"
+        },
+        "pipeline_version": {
+          "default": "0.1.0",
+          "minLength": 1,
+          "title": "Pipeline Version",
+          "type": "string"
+        }
+      },
+      "title": "AIConfig",
+      "type": "object"
+    },
+    "BoundingBox": {
+      "additionalProperties": false,
+      "description": "PDF page coordinates; negative coordinates are allowed, NaN is not.",
+      "properties": {
+        "x0": {
+          "title": "X0",
+          "type": "number"
+        },
+        "x1": {
+          "title": "X1",
+          "type": "number"
+        },
+        "y0": {
+          "title": "Y0",
+          "type": "number"
+        },
+        "y1": {
+          "title": "Y1",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x0",
+        "y0",
+        "x1",
+        "y1"
+      ],
+      "title": "BoundingBox",
+      "type": "object"
+    },
+    "ParsedPage": {
+      "additionalProperties": false,
+      "properties": {
+        "blocks": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TextBlock"
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "extraction_method": {
+          "default": "text_layer",
+          "enum": [
+            "text_layer",
+            "ocr",
+            "none"
+          ],
+          "title": "Extraction Method",
+          "type": "string"
+        },
+        "needs_ocr": {
+          "default": false,
+          "title": "Needs Ocr",
+          "type": "boolean"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_text": {
+          "title": "Raw Text",
+          "type": "string"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "page_number",
+        "raw_text"
+      ],
+      "title": "ParsedPage",
+      "type": "object"
+    },
+    "TextBlock": {
+      "additionalProperties": false,
+      "description": "Raw character offsets, when known, are half-open [start, end).",
+      "properties": {
+        "bbox": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoundingBox"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "block_id": {
+          "minLength": 1,
+          "title": "Block Id",
+          "type": "string"
+        },
+        "block_index": {
+          "minimum": 0,
+          "title": "Block Index",
+          "type": "integer"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw End"
+        },
+        "raw_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Start"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "block_id",
+        "page_number",
+        "block_index",
+        "text"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "dataset_version": {
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "page_count": {
+      "exclusiveMinimum": 0,
+      "title": "Page Count",
+      "type": "integer"
+    },
+    "pages": {
+      "items": {
+        "$ref": "#/$defs/ParsedPage"
+      },
+      "title": "Pages",
+      "type": "array"
+    },
+    "parser_version": {
+      "minLength": 1,
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "pipeline_version": {
+      "minLength": 1,
+      "title": "Pipeline Version",
+      "type": "string"
+    },
+    "processing_config": {
+      "$ref": "#/$defs/AIConfig"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "parsed",
+        "needs_ocr"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "document_id",
+    "sha256",
+    "dataset_version",
+    "pipeline_version",
+    "parser_version",
+    "created_at",
+    "processing_config",
+    "page_count",
+    "pages",
+    "status"
+  ],
+  "title": "ParsedDocument",
+  "type": "object"
+}

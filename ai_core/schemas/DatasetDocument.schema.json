@@ -1,0 +1,208 @@
+{
+  "$defs": {
+    "DatasetSplit": {
+      "enum": [
+        "unassigned",
+        "development",
+        "test"
+      ],
+      "title": "DatasetSplit",
+      "type": "string"
+    },
+    "PermissionStatus": {
+      "description": "A recorded rights decision, never inferred from a URL or title.",
+      "enum": [
+        "unverified",
+        "permitted",
+        "restricted"
+      ],
+      "title": "PermissionStatus",
+      "type": "string"
+    },
+    "ProcessingStatus": {
+      "enum": [
+        "pending",
+        "parsed",
+        "failed",
+        "needs_ocr"
+      ],
+      "title": "ProcessingStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Research metadata for one source document.\n\nThe hash is supplied by the caller and is not verified against file bytes\nhere. ``permitted`` records a human/caller rights decision backed by a\nlicense or permission reference; this model does not interpret licenses.",
+  "properties": {
+    "author": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Author"
+    },
+    "dataset_split": {
+      "$ref": "#/$defs/DatasetSplit",
+      "default": "unassigned"
+    },
+    "document_id": {
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "domain": {
+      "minLength": 1,
+      "title": "Domain",
+      "type": "string"
+    },
+    "language": {
+      "minLength": 1,
+      "title": "Language",
+      "type": "string"
+    },
+    "license": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "License"
+    },
+    "local_reference": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Local Reference"
+    },
+    "page_count": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Page Count"
+    },
+    "parser_version": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parser Version"
+    },
+    "permission_evidence": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Permission Evidence"
+    },
+    "permission_status": {
+      "$ref": "#/$defs/PermissionStatus",
+      "default": "unverified"
+    },
+    "processing_status": {
+      "$ref": "#/$defs/ProcessingStatus",
+      "default": "pending"
+    },
+    "publisher": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Publisher"
+    },
+    "quality_flags": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Quality Flags",
+      "type": "array"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Sha256",
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "storage_reference": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Storage Reference"
+    },
+    "title": {
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+    },
+    "topic": {
+      "minLength": 1,
+      "title": "Topic",
+      "type": "string"
+    }
+  },
+  "required": [
+    "document_id",
+    "title",
+    "source",
+    "sha256",
+    "language",
+    "domain",
+    "topic"
+  ],
+  "title": "DatasetDocument",
+  "type": "object"
+}

@@ -1,0 +1,288 @@
+{
+  "$defs": {
+    "DatasetSplit": {
+      "enum": [
+        "unassigned",
+        "development",
+        "test"
+      ],
+      "title": "DatasetSplit",
+      "type": "string"
+    },
+    "DatasetStatistics": {
+      "additionalProperties": false,
+      "description": "All counts derive solely from supplied manifest metadata.\n\n``parse_success_rate`` is parsed / attempted, where attempted is parsed,\nfailed, or needs_ocr. Pending documents are not attempts. ``None`` means\nno attempt is recorded. ``total_known_pages`` excludes unknown counts and\nincludes every manifest entry, including entries sharing a file hash.",
+      "properties": {
+        "attempted_documents": {
+          "minimum": 0,
+          "title": "Attempted Documents",
+          "type": "integer"
+        },
+        "documents_missing_page_count": {
+          "minimum": 0,
+          "title": "Documents Missing Page Count",
+          "type": "integer"
+        },
+        "documents_with_known_page_count": {
+          "minimum": 0,
+          "title": "Documents With Known Page Count",
+          "type": "integer"
+        },
+        "parse_success_rate": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Parse Success Rate"
+        },
+        "parsed_documents": {
+          "minimum": 0,
+          "title": "Parsed Documents",
+          "type": "integer"
+        },
+        "permission_status_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/PermissionStatus"
+          },
+          "title": "Permission Status Counts",
+          "type": "object"
+        },
+        "processing_status_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/ProcessingStatus"
+          },
+          "title": "Processing Status Counts",
+          "type": "object"
+        },
+        "split_counts": {
+          "additionalProperties": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/DatasetSplit"
+          },
+          "title": "Split Counts",
+          "type": "object"
+        },
+        "total_documents": {
+          "minimum": 0,
+          "title": "Total Documents",
+          "type": "integer"
+        },
+        "total_known_pages": {
+          "minimum": 0,
+          "title": "Total Known Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_documents",
+        "documents_with_known_page_count",
+        "documents_missing_page_count",
+        "total_known_pages",
+        "processing_status_counts",
+        "permission_status_counts",
+        "split_counts",
+        "attempted_documents",
+        "parsed_documents",
+        "parse_success_rate"
+      ],
+      "title": "DatasetStatistics",
+      "type": "object"
+    },
+    "DuplicateHashGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "document_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Document Ids",
+          "type": "array"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sha256",
+        "document_ids"
+      ],
+      "title": "DuplicateHashGroup",
+      "type": "object"
+    },
+    "PermissionStatus": {
+      "description": "A recorded rights decision, never inferred from a URL or title.",
+      "enum": [
+        "unverified",
+        "permitted",
+        "restricted"
+      ],
+      "title": "PermissionStatus",
+      "type": "string"
+    },
+    "ProcessingStatus": {
+      "enum": [
+        "pending",
+        "parsed",
+        "failed",
+        "needs_ocr"
+      ],
+      "title": "ProcessingStatus",
+      "type": "string"
+    },
+    "SplitHashLeakage": {
+      "additionalProperties": false,
+      "properties": {
+        "development_document_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Development Document Ids",
+          "type": "array"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "test_document_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Test Document Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sha256",
+        "development_document_ids",
+        "test_document_ids"
+      ],
+      "title": "SplitHashLeakage",
+      "type": "object"
+    },
+    "ValidationIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "duplicate_hash",
+            "rights_unverified",
+            "rights_restricted",
+            "missing_page_count",
+            "split_hash_leakage"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "document_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Document Ids",
+          "type": "array"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "warning",
+            "error"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "document_ids",
+        "message"
+      ],
+      "title": "ValidationIssue",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Metadata findings, not proof of actual PDF quality or benchmark results.",
+  "properties": {
+    "dataset_version": {
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "duplicate_hashes": {
+      "items": {
+        "$ref": "#/$defs/DuplicateHashGroup"
+      },
+      "title": "Duplicate Hashes",
+      "type": "array"
+    },
+    "evaluation_status": {
+      "enum": [
+        "not_evaluated",
+        "evaluated"
+      ],
+      "title": "Evaluation Status",
+      "type": "string"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/ValidationIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "split_hash_leakage": {
+      "items": {
+        "$ref": "#/$defs/SplitHashLeakage"
+      },
+      "title": "Split Hash Leakage",
+      "type": "array"
+    },
+    "statistics": {
+      "$ref": "#/$defs/DatasetStatistics"
+    }
+  },
+  "required": [
+    "dataset_version",
+    "evaluation_status",
+    "statistics",
+    "duplicate_hashes",
+    "split_hash_leakage",
+    "issues"
+  ],
+  "title": "DataPreparationReport",
+  "type": "object"
+}

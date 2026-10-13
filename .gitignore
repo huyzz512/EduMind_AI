@@ -1,0 +1,99 @@
+# Secrets and local environment configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# Python virtual environments, caches and build outputs
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+build/
+dist/
+.ipynb_checkpoints/
+
+# Node.js / Next.js generated files
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime files, source documents and private datasets
+uploads/
+storage/
+data/raw/
+data/processed/
+data/gold/
+data/interactions/
+data/exports/
+backend/uploads/
+backend/storage/
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite3-journal
+
+# Downloaded AI models and caches
+models/
+model_cache/
+.cache/
+.huggingface/
+hf_cache/
+
+# Local database / object storage volumes and backups
+pgdata/
+postgres_data/
+minio_data/
+infra/volumes/
+backups/
+*.dump
+
+# Logs and temporary files
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.temp
+*.bak
+
+# OS and editor local files
+.DS_Store
+Thumbs.db
+Desktop.ini
+~$*
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+*.code-workspace
+
+# Keep dependency lockfiles, migrations, SQL, docs and data manifests tracked.

@@ -1,0 +1,15 @@
+# Dependency version snapshot verified on Windows AMD64, CPython 3.13.12.
+# Captured 2026-10-13 (Asia/Saigon); not a cross-platform hashed lock.
+# edumind-ai-core is installed separately from ./ai_core with --no-deps.
+annotated-types==0.8.0
+colorama==0.4.6
+iniconfig==2.3.1
+packaging==26.3
+pluggy==1.6.0
+pydantic==2.14.1
+pydantic_core==2.50.1
+Pygments==2.21.0
+pytest==9.1.1
+setuptools==84.0.0
+typing-inspection==0.4.4
+typing_extensions==4.16.0

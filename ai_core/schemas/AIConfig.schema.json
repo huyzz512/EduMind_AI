@@ -1,0 +1,74 @@
+{
+  "additionalProperties": false,
+  "description": "Initial processing policy; defaults are proposals, not tuned parameters.",
+  "properties": {
+    "chunk_overlap_tokens": {
+      "default": 64,
+      "minimum": 0,
+      "title": "Chunk Overlap Tokens",
+      "type": "integer"
+    },
+    "chunk_size_tokens": {
+      "default": 512,
+      "exclusiveMinimum": 0,
+      "title": "Chunk Size Tokens",
+      "type": "integer"
+    },
+    "embedding_batch_size": {
+      "default": 8,
+      "exclusiveMinimum": 0,
+      "title": "Embedding Batch Size",
+      "type": "integer"
+    },
+    "embedding_model": {
+      "default": "BAAI/bge-m3",
+      "minLength": 1,
+      "title": "Embedding Model",
+      "type": "string"
+    },
+    "llm_max_retries": {
+      "default": 2,
+      "maximum": 5,
+      "minimum": 0,
+      "title": "Llm Max Retries",
+      "type": "integer"
+    },
+    "llm_model": {
+      "default": "gemini-2.5-flash",
+      "minLength": 1,
+      "title": "Llm Model",
+      "type": "string"
+    },
+    "llm_timeout_seconds": {
+      "default": 30.0,
+      "exclusiveMinimum": 0,
+      "title": "Llm Timeout Seconds",
+      "type": "number"
+    },
+    "max_document_bytes": {
+      "default": 52428800,
+      "exclusiveMinimum": 0,
+      "title": "Max Document Bytes",
+      "type": "integer"
+    },
+    "max_pages": {
+      "default": 500,
+      "exclusiveMinimum": 0,
+      "title": "Max Pages",
+      "type": "integer"
+    },
+    "ocr_enabled": {
+      "default": false,
+      "title": "Ocr Enabled",
+      "type": "boolean"
+    },
+    "pipeline_version": {
+      "default": "0.1.0",
+      "minLength": 1,
+      "title": "Pipeline Version",
+      "type": "string"
+    }
+  },
+  "title": "AIConfig",
+  "type": "object"
+}

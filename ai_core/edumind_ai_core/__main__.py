@@ -1,0 +1,63 @@
+"""Local research tools: schema export and manifest metadata validation."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from edumind_ai_core.config import AIConfig
+from edumind_ai_core.contracts.dataset import DatasetDocument, DatasetManifest
+from edumind_ai_core.contracts.documents import DocumentReference, ParsedDocument
+from edumind_ai_core.dataset import load_dataset_manifest, validate_dataset_manifest
+from edumind_ai_core.dataset.validation import DataPreparationReport
+
+SCHEMA_MODELS = (
+    AIConfig, DocumentReference, ParsedDocument,
+    DatasetDocument, DatasetManifest, DataPreparationReport,
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Return 2 for invalid input/I/O, 1 for metadata errors, otherwise 0."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    validate = commands.add_parser("validate-manifest", help="Inspect manifest metadata only")
+    validate.add_argument("manifest", type=Path)
+    validate.add_argument("--output", type=Path, help="Optional report JSON file")
+    export = commands.add_parser("export-schemas", help="Export current AI JSON Schemas")
+    export.add_argument("--output", type=Path, required=True)
+    arguments = parser.parse_args(argv)
+    try:
+        if arguments.command == "export-schemas":
+            arguments.output.mkdir(parents=True, exist_ok=True)
+            for model in SCHEMA_MODELS:
+                schema = json.dumps(model.model_json_schema(), ensure_ascii=False, indent=2, sort_keys=True)
+                (arguments.output / f"{model.__name__}.schema.json").write_text(schema + "\n", encoding="utf-8")
+            return 0
+        report = validate_dataset_manifest(load_dataset_manifest(arguments.manifest))
+        json_report = report.model_dump_json(indent=2)
+        if arguments.output:
+            arguments.output.write_text(json_report + "\n", encoding="utf-8")
+        else:
+            print(json_report)
+        return 1 if any(issue.severity == "error" for issue in report.issues) else 0
+    except ValidationError as error:
+        # Never echo source values (which could contain private metadata).
+        known_fields = set(DatasetManifest.model_fields) | set(DatasetDocument.model_fields)
+        details = error.errors(include_input=False, include_context=False, include_url=False)
+        for detail in details:
+            detail["loc"] = tuple(
+                part if isinstance(part, int) or part in known_fields else "<unknown_field>"
+                for part in detail["loc"]
+            )
+        print(json.dumps({"error": "invalid_manifest", "details": details}), file=sys.stderr)
+        return 2
+    except OSError:
+        print('{"error": "file_io_error"}', file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
