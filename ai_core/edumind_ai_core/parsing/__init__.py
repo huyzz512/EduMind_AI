@@ -3,3 +3,4 @@
 from edumind_ai_core.parsing.interfaces import DocumentParser, ParserError, ParserErrorCode
 
 __all__ = ["DocumentParser", "ParserError", "ParserErrorCode"]
+from .pymupdf_parser import PDFParseResult, PyMuPDFParser
