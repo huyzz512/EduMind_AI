@@ -113,7 +113,7 @@ def test_gold_retrieval_labels_and_reviewed_correctness_are_measured(tmp_path):
     query_config = config(queries=[{"query_id": "q1", "document_id": "notes", "question": "What is TCP?", "gold_record_id": "g1"}])
     reviews = tuple(HumanEvaluationRecord(artifact_id=f"fixture-comparison:{method}:q1", gold_record_id="g1",
         correctness="correct", grounding="supported", annotation_status="developer_fixture", rubric_version="fixture-rubric",
-        concept_ids=("tcp-reference",)) for method in query_config.methods)
+        concept_ids=("tcp-reference",), prediction_sha256=next(r["prediction_sha256"] for r in rows if r["method"] == method)) for method in query_config.methods)
     result = runner.run(query_config, manifest, base_directory=tmp_path, output_directory=tmp_path / "labelled",
                         gold=gold, human_evaluations=reviews)
     for method in query_config.methods:
@@ -128,3 +128,7 @@ def test_gold_retrieval_labels_and_reviewed_correctness_are_measured(tmp_path):
                         gold=GoldDataset.model_validate(corrupted))
     assert result["provider_call_count"] == 0
     assert all(v["failure_count"] == 1 for v in result["comparison"].values())
+    changed_review = reviews[0].model_copy(update={"prediction_sha256": "0" * 64})
+    with pytest.raises(ValueError, match="prediction fingerprint"):
+        runner.run(query_config, manifest, base_directory=tmp_path, output_directory=tmp_path / "stale-label",
+                   gold=gold, human_evaluations=(changed_review,))

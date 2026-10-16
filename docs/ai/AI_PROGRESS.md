@@ -44,6 +44,10 @@ fixture và kiểm định lại qua model. INTEGRATION_CONTRACT.md đã thay t�
 cũ bằng contract hiện có, error cases, Python call sites và việc Đại tiếp nhận.
 Full suite: **294 passed, 2 skipped**.
 
+Review bổ sung: human labels của benchmark được buộc vào fingerprint answer/citations
+và đúng rubric version, tránh áp label cũ cho output mới khi chạy lại cùng query ID.
+Test stale-label đã được bổ sung; schema HumanEvaluationRecord cập nhật tương ứng.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).

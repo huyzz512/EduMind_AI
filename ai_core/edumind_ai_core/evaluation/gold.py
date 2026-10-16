@@ -121,6 +121,7 @@ class HumanEvaluationRecord(ContractModel):
     reviewed_at: AwareDatetime | None = None
     rubric_version: NonEmptyStr
     concept_ids: tuple[Identifier, ...] = ()
+    prediction_sha256: SHA256 | None = None
 
     @model_validator(mode="after")
     def reviewed_identity(self) -> "HumanEvaluationRecord":

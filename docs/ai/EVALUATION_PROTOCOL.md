@@ -7,6 +7,10 @@ Human-reviewed records require pseudonymous annotator and timezone-aware date.
 Model predictions are never promoted automatically to gold. Developer fixtures
 remain `developer_fixture`. Human correctness requires adjudicated decisions;
 uncertain/unreviewed labels are excluded with the evaluated denominator reported.
+Benchmark human evaluations must additionally carry the actual answer/citation
+`prediction_sha256` from raw predictions and the matching gold rubric version.
+Reusing an experiment/query ID with changed generated content cannot reuse its old
+human verdict. A stale or missing fingerprint is rejected before metric aggregation.
 
 Freeze document hashes, chapter/near-duplicate groups, annotation rubric, prompts,
 provider revisions and thresholds before independent test evaluation. Dataset

@@ -174,6 +174,12 @@ def write_json(path: Path, data) -> None:
         stream.write("\n")
 
 
+def prediction_fingerprint(answer: dict) -> str:
+    """Bind human labels to actual answer/citations, not only a reusable query ID."""
+    canonical = json.dumps(answer, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class BenchmarkRunner:
     def __init__(self, provider: LLMProvider, embedding: EmbeddingServiceProtocol):
         self.provider, self.embedding = provider, embedding
@@ -303,6 +309,7 @@ class BenchmarkRunner:
                 row["latency_ms"] = (perf_counter() - started) * 1000
                 row["provider_trace_range"] = [trace_start, len(provider.traces)]
                 row["artifact_id"] = f"{config.experiment_id}:{method}:{query.query_id}"
+                row["prediction_sha256"] = prediction_fingerprint(row["answer"]) if row["answer"] else None
                 rows.append(row)
                 write_json(output_directory / f"prediction-{len(rows):05d}.json", row)
         write_json(output_directory / "provider_traces.json", provider.traces)
@@ -313,10 +320,14 @@ class BenchmarkRunner:
             raise ValueError("Methods used different inference models; traces saved, comparison refused")
         comparison = {}
         artifact_ids = {r["artifact_id"] for r in rows}
+        fingerprints = {r["artifact_id"]: r["prediction_sha256"] for r in rows}
         gold_for_artifact = {r["artifact_id"]: next(q.gold_record_id for q in config.queries if q.query_id == r["query_id"]) for r in rows}
         if any(h.artifact_id not in artifact_ids or h.gold_record_id not in gold_by_id or
                h.gold_record_id != gold_for_artifact[h.artifact_id] for h in human_evaluations):
             raise ValueError("Human evaluation references an unknown artifact or gold record")
+        if any(h.prediction_sha256 is None or h.prediction_sha256 != fingerprints[h.artifact_id] or
+               h.rubric_version != gold.rubric_version for h in human_evaluations):
+            raise ValueError("Human labels must match the actual prediction fingerprint and gold rubric")
         for method in config.methods:
             samples = [r for r in rows if r["method"] == method]
             total = len(samples)
