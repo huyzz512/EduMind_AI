@@ -18,6 +18,18 @@ provider traces, version/config, lỗi, JSON/CSV/Markdown và các metric có sc
 Giới hạn calls, quyền, hash, split và chế độ fixture/real được kiểm tra. Full suite:
 **270 passed, 1 skipped**. Chưa chạy benchmark nghiên cứu với Gemini/BGE/gold thật.
 
+Nhóm CLI: đã có lệnh cho dataset/PDF/knowledge/embedding/retrieval/generation/
+quality/BKT/recommendation/benchmark/report và demo end-to-end. Test gọi từng
+lệnh riêng, toàn bộ 5 loại học liệu và workflow subprocess. Fixture MCQ/mindmap
+đã sửa đồng bộ concept/knowledge/evidence IDs để gate kiểm tra chính xác.
+Thêm extra embedding tùy chọn (chưa cài dependency nặng/model). Hướng dẫn tại
+`CLI_GUIDE.md`; chỉ explicit real mode và quyền gọi API mới mở provider thật.
+
+Nghiệm thu CLI: **275 passed, 1 skipped**. Chạy terminal thực:
+`python -m edumind_ai_core demo --output data/exports/offline-20261016-001`
+exit 0; 5 candidates, không generation failure. Các output là fixture/simulation,
+được Git ignore, không phải benchmark corpus mục tiêu.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).

@@ -1,4 +1,4 @@
-"""Local research tools: schema export and manifest metadata validation."""
+"""Independent AI Core commands: PDF, knowledge, retrieval, quality and research."""
 
 import argparse
 import json
@@ -12,6 +12,9 @@ from edumind_ai_core.contracts.dataset import DatasetDocument, DatasetManifest
 from edumind_ai_core.contracts.documents import DocumentReference, ParsedDocument
 from edumind_ai_core.dataset import load_dataset_manifest, validate_dataset_manifest
 from edumind_ai_core.dataset.validation import DataPreparationReport
+from edumind_ai_core.cli.commands import register_commands, execute
+from edumind_ai_core.contracts.errors import AICoreError
+from edumind_ai_core.parsing import ParserError
 
 SCHEMA_MODELS = (
     AIConfig, DocumentReference, ParsedDocument,
@@ -28,8 +31,11 @@ def main(argv: list[str] | None = None) -> int:
     validate.add_argument("--output", type=Path, help="Optional report JSON file")
     export = commands.add_parser("export-schemas", help="Export current AI JSON Schemas")
     export.add_argument("--output", type=Path, required=True)
+    register_commands(commands)
     arguments = parser.parse_args(argv)
     try:
+        if arguments.command not in {"export-schemas", "validate-manifest"}:
+            return execute(arguments)
         if arguments.command == "export-schemas":
             arguments.output.mkdir(parents=True, exist_ok=True)
             for model in SCHEMA_MODELS:
@@ -52,7 +58,16 @@ def main(argv: list[str] | None = None) -> int:
                 part if isinstance(part, int) or part in known_fields else "<unknown_field>"
                 for part in detail["loc"]
             )
-        print(json.dumps({"error": "invalid_manifest", "details": details}), file=sys.stderr)
+        print(json.dumps({"error": "invalid_manifest" if arguments.command == "validate-manifest" else "invalid_input", "details": details}), file=sys.stderr)
+        return 2
+    except AICoreError as error:
+        print(json.dumps({"error": error.error.code, "stage": error.error.stage}), file=sys.stderr)
+        return 2
+    except ParserError as error:
+        print(json.dumps({"error": error.code.value, "stage": "parsing"}), file=sys.stderr)
+        return 2
+    except (ValueError, TypeError, RuntimeError):
+        print('{"error": "invalid_input"}', file=sys.stderr)
         return 2
     except OSError:
         print('{"error": "file_io_error"}', file=sys.stderr)

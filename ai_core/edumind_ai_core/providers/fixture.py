@@ -102,7 +102,9 @@ class FixtureLLMProvider:
             if len(distinct) < 3:
                 raise fail("insufficient_fixture_context", "Fixture MCQ requires three distinct source definitions", "fixture_provider")
             selected = distinct[:3]
-        concept_ids = list(dict.fromkeys(u["concept_id"] for u in selected)) if kind in {"summary", "mindmap"} else [first["concept_id"]]
+        if kind == "mindmap":
+            selected = list({unit["concept_id"]: unit for unit in selected}.values())
+        concept_ids = list(dict.fromkeys(u["concept_id"] for u in selected)) if kind in {"summary", "mindmap", "mcq"} else [first["concept_id"]]
         evidence_ids = list(dict.fromkeys(ref for u in selected for ref in u["evidence_ids"]))
         artifact_id = stable_id("artifact", kind, *(u["knowledge_unit_id"] for u in selected))
         if kind == "summary":
