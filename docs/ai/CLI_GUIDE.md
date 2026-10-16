@@ -83,8 +83,10 @@ Supply credentials in the process environment, never JSON files or Git:
 account access must be verified before inference. `--mode real` also requires
 `--allow-paid-inference` on extraction/generation/demo. CLI configuration does not
 approve commercial calls in an agent session; obtain that approval separately.
-The opt-in extraction smoke passed with `gemini-3.5-flash-lite` on 16/10/2026;
-this does not authorize or substitute for a paid benchmark run.
+The opt-in extraction smoke and a bounded synthetic E2E run through fixture retrieval,
+real summary generation and Quality Gate passed with `gemini-3.5-flash-lite` on
+16/10/2026. The candidate correctly remained `needs_review`; this does not authorize
+or substitute for a paid benchmark run.
 
 The opt-in transport/extraction smoke test is:
 

@@ -5,8 +5,10 @@ cleaning/chunking có nguồn, extraction/evidence, Gemini và BGE adapters, loc
 retrieval/RAG, năm loại học liệu, Quality Gate/DQS, BKT/recommendation, gold metrics,
 benchmark A/B/EduMind và CLI end-to-end.
 
-Nghiệm thu 16/10/2026: **294 passed, 2 skipped** trong default suite; smoke test
-Gemini thật đã pass riêng với `gemini-3.5-flash-lite`, còn BGE-M3 local chưa chạy.
+Nghiệm thu 16/10/2026: **296 passed, 2 skipped** trong default suite; E2E smoke
+Gemini thật đã chạy extraction → fixture retrieval → summary → Quality Gate với
+`gemini-3.5-flash-lite`, còn BGE-M3 local chưa chạy. Artifact thật được giữ ở
+`needs_review` do threshold chưa calibrated và một claim cần independent review.
 Các kết quả model trong default suite là fixture/injected
 responses; PDF, thuật toán và local vector math chạy thật. Chưa có benchmark nghiên
 cứu trên corpus mục tiêu, human gold hoặc người học thật.

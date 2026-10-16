@@ -10,9 +10,9 @@ Không thay Python/PATH hay cấu hình hệ thống.
 | Pydantic | >=2.10,<3 | 2.14.1 | Models, schema exports và serialization |
 | PyMuPDF | >=1.26,<2 | 1.28.2 | PDF tự sinh thật: Việt/English, nhiều trang, hỏng/scan/password/layout |
 | NumPy | >=2,<3 | 2.5.4 | Local vectors/search và validation |
-| pytest | >=8.3,<10; test extra | 9.1.1 | 294 passed, 2 skipped |
+| pytest | >=8.3,<10; test extra | 9.1.1 | 296 passed, 2 skipped |
 | FlagEmbedding | optional embedding extra | Chưa cài/xác minh | Fake loader tests; real BGE smoke chờ approved assets/runtime |
-| Gemini REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests và real extraction smoke với gemini-3.5-flash-lite đã pass |
+| Gemini REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests và bounded real E2E smoke với gemini-3.5-flash-lite đã pass đến Quality Gate |
 | OCR engine | Chưa thêm | Không có | Chỉ detection; opt-in OCR trả ocr_unavailable |
 | PostgreSQL/pgvector | Ngoài AI package | Không triển khai | Đại cung cấp adapter và schema/migrations |
 

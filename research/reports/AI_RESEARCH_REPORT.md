@@ -31,8 +31,10 @@ Gold source quotes được audit theo document hash, dataset version và raw pa
 Engineering environment đã đọc trực tiếp: Windows AMD64, CPython 3.13.12, PyMuPDF
 1.28.2, NumPy 2.5.4, Pydantic 2.14.1, pytest 9.1.1. Lightweight dependencies hợp lệ
 qua pip check. Chưa cài/kiểm định FlagEmbedding/torch runtime hoặc BGE weights.
-Real extraction smoke đã pass với `gemini-3.5-flash-lite`; kết quả này chỉ xác minh
-kết nối và schema trên nguồn synthetic, không chứng minh chất lượng nghiên cứu.
+Bounded real E2E smoke đã chạy extraction, fixture retrieval, summary và Quality Gate
+với `gemini-3.5-flash-lite`. Extraction valid 3/3 units/evidence; summary có 3 exact
+grounded claims, 1 uncertain composed claim và được giữ `needs_review`. Kết quả này chỉ
+xác minh integration/policy trên nguồn synthetic, không chứng minh chất lượng nghiên cứu.
 
 Default mode fixture_test: deterministic extractive provider và hashed lexical
 vectors. BKT mode simulated_test. Real modes cần credentials, ngân sách được cấp,

@@ -54,8 +54,9 @@ AI Core không tự giả lập những điều kiện này thành nghiệm thu 
 
 ## Kiểm chứng hiện tại
 
-Default suite: 294 passed, 2 skipped (opt-in real Gemini/BGE); real Gemini smoke đã
-pass riêng với `gemini-3.5-flash-lite`. Python3.13 Windows/lightweight dependencies
+Default suite: 296 passed, 2 skipped (opt-in real Gemini/BGE); real Gemini E2E smoke
+đã pass đến Quality Gate với `gemini-3.5-flash-lite`, kết quả `needs_review` không có
+hard failure. Python3.13 Windows/lightweight dependencies
 đã được kiểm tra; pip check sạch. PDF synthetic và algorithms chạy thật. Provider
 inference trong default tests là fixture/injected. OCR, target-corpus benchmark,
 human correctness, deployment và learner efficacy chưa được kiểm chứng.

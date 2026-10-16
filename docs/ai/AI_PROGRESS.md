@@ -14,7 +14,7 @@ validation hoặc hoàn thành production integration.
 | Nhóm | Trạng thái engineering | Kiểm chứng / giới hạn |
 | --- | --- | --- |
 | Dataset/PDF/clean/chunk/source | Implemented + Verified | PDF fixture thực, JSON/JSONL/hash/rights/split; OCR engine chưa có |
-| Knowledge/evidence/providers | Implemented + Verified | Adapter/fixture và real Gemini extraction smoke với gemini-3.5-flash-lite đã pass |
+| Knowledge/evidence/providers | Implemented + Verified | Adapter/fixture và real Gemini E2E smoke với gemini-3.5-flash-lite đã pass đến Quality Gate |
 | Embedding/local vectors/RAG | Implemented + adapter/local Verified | Không real BGE inference; pgvector Đại tích hợp |
 | 5 generators/Quality Gate/DQS | Implemented + fixture Verified | Default thresholds uncalibrated; semantic uncertain cần review |
 | BKT/recommendation | Implemented + math/simulation Verified | Parameters assumed; chưa learner study |
@@ -24,9 +24,12 @@ validation hoặc hoàn thành production integration.
 
 ## Kiểm chứng gần nhất
 
-- Full suite: **294 passed, 0 failed, 2 skipped** (296 tests).
+- Full suite: **296 passed, 0 failed, 2 skipped** (298 tests).
 - Default-suite skips: optional real BGE-M3 CPU và opt-in real Gemini extraction smoke.
-- Real Gemini smoke đã được chạy riêng và pass với `gemini-3.5-flash-lite` ngày 16/10/2026.
+- Real Gemini smoke đã chạy extraction v2, fixture retrieval, real summary và Quality
+  Gate với `gemini-3.5-flash-lite` ngày 16/10/2026. Extraction valid 3/3 units và
+  3/3 evidence; summary không có hard failure nhưng `needs_review` vì 1/4 grounding
+  claims chưa có independent evaluator và threshold chưa calibrated.
 - Baseline lúc bắt đầu lượt tiếp tục: 255 passed, 1 skipped; giữ regression nền tảng.
 - `pip check`: No broken requirements found.
 - CPython3.13.12 AMD64, PyMuPDF1.28.2, NumPy2.5.4, Pydantic2.14.1, pytest9.1.1.
