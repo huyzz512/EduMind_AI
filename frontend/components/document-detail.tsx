@@ -1,0 +1,136 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { AuthGuard } from "@/components/auth-guard";
+import { useAuth } from "@/components/auth-provider";
+import { ErrorMessage } from "@/components/error-message";
+import { DocumentRetrieval } from "@/components/document-retrieval";
+import { DocumentLearning } from "@/components/document-learning";
+import { StatusBadge } from "@/components/status-badge";
+import { ApiError, api } from "@/lib/api";
+import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob } from "@/lib/types";
+
+type Tab = "pages" | "chunks";
+
+function DetailContent({ documentId, jobId }: { documentId: string; jobId: string | null }) {
+  const { token, signOut } = useAuth();
+  const [document, setDocument] = useState<DocumentItem | null>(null);
+  const [job, setJob] = useState<ProcessingJob | null>(null);
+  const [pages, setPages] = useState<DocumentPage[]>([]);
+  const [chunks, setChunks] = useState<DocumentChunk[]>([]);
+  const [activeTab, setActiveTab] = useState<Tab>("pages");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    try {
+      const info = await api.getDocument(token, documentId);
+      setDocument(info);
+      const [pageItems, chunkItems] = await Promise.all([
+        api.getPages(token, documentId),
+        api.getChunks(token, documentId),
+      ]);
+      setPages(pageItems);
+      setChunks(chunkItems);
+      if (jobId) setJob(await api.getJob(token, documentId, jobId));
+      setError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) { signOut(); return; }
+      setError(err instanceof Error ? err.message : "Không tải được chi tiết tài liệu.");
+    } finally { setLoading(false); }
+  }, [token, documentId, jobId, signOut]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const shouldPoll = jobId !== null && (job === null || ["queued", "running"].includes(job.status));
+  useEffect(() => {
+    if (!shouldPoll || !token || !jobId) return;
+    // Poll 3s/lần chỉ khi job chưa xong; dừng sau completed/failed/needs_ocr.
+    const timer = window.setInterval(() => { void refresh(); }, 3000);
+    return () => window.clearInterval(timer);
+  }, [shouldPoll, token, jobId, refresh]);
+
+  return (
+    <div className="space-y-6">
+      <Link href="/documents" className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:underline">← Trở về thư viện</Link>
+      <div className="panel space-y-4">
+        {loading && !document ? <p role="status" className="text-sm text-slate-500">Đang tải chi tiết tài liệu...</p> : (
+          <>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0"><p className="mb-2 text-sm font-semibold text-teal-700">Chi tiết PDF</p>
+                <h1 className="break-all text-2xl font-extrabold text-navy sm:text-3xl">{document?.original_filename ?? "Tài liệu"}</h1>
+                <p className="mt-2 text-sm text-slate-500">{document?.page_count ?? "Chưa rõ"} trang · {pages.length} trang đã lưu · {chunks.length} chunks</p>
+              </div>
+              <StatusBadge status={job?.status ?? document?.status ?? "unknown"}/>
+            </div>
+            {job && (
+              <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
+                <p><strong>Processing Job:</strong> <span className="break-all font-mono text-xs">{job.id}</span></p>
+                <p className="mt-1"><strong>Giai đoạn:</strong> {job.stage || "Chưa xác định"}</p>
+                {job.error_code && <p className="mt-2 text-rose-700"><strong>Mã lỗi:</strong> {job.error_code}</p>}
+                {job.error_message && <p className="mt-1 text-rose-700">{job.error_message}</p>}
+                {["queued", "running"].includes(job.status) && <p className="mt-2 text-sky-700">Hệ thống tự kiểm tra trạng thái mỗi 3 giây...</p>}
+              </div>
+            )}
+            {!jobId && ["queued", "uploaded", "running"].includes(document?.status ?? "") && (
+              <p className="soft-note">Trang này chưa có Job ID. Bạn có thể nhấn Làm mới để cập nhật thông tin tài liệu; nếu muốn xem job, hãy mở ngay liên kết sau khi upload.</p>
+            )}
+            {job?.status === "needs_ocr" && <p className="soft-note">PDF có trang cần OCR. Backend chưa tự nhận dạng nội dung ảnh; các trang có text vẫn có thể hiển thị.</p>}
+            <button type="button" className="btn-secondary text-sm" onClick={() => { setLoading(true); void refresh(); }}>Làm mới dữ liệu</button>
+          </>
+        )}
+      </div>
+
+      <ErrorMessage message={error}/>
+
+      <DocumentRetrieval documentId={documentId} hasChunks={chunks.length > 0}/>
+      <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0}/>
+
+      <section className="panel">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+          <div><h2 className="text-xl font-bold text-navy">Nội dung đã trích xuất</h2><p className="text-sm text-slate-500">Văn bản được đọc từ PDF bởi AI Core.</p></div>
+          <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Kiểu nội dung">
+            <button role="tab" aria-selected={activeTab === "pages"} onClick={() => setActiveTab("pages")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "pages" ? "bg-white text-navy shadow-sm" : "text-slate-600"}`}>Trang ({pages.length})</button>
+            <button role="tab" aria-selected={activeTab === "chunks"} onClick={() => setActiveTab("chunks")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "chunks" ? "bg-white text-navy shadow-sm" : "text-slate-600"}`}>Chunks ({chunks.length})</button>
+          </div>
+        </div>
+        {activeTab === "pages" ? (
+          <div className="mt-5 space-y-4" role="tabpanel">
+            {pages.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa có văn bản trang. Nếu job đang xử lý, hãy đợi thêm.</p> : pages.map((page) => (
+              <article key={page.page_number} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-navy">Trang {page.page_number}</h3>{page.needs_ocr && <StatusBadge status="needs_ocr"/>}</div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{page.cleaned_text || page.raw_text || "Trang chưa có văn bản trích xuất."}</p>
+                {page.cleaned_text !== null && page.cleaned_text !== page.raw_text && (
+                  <details className="mt-4 border-t border-slate-200 pt-3"><summary className="cursor-pointer text-sm font-semibold text-teal-700">Xem văn bản gốc (raw_text)</summary>
+                    <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-6 text-slate-600">{page.raw_text}</p></details>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-5 space-y-4" role="tabpanel">
+            {chunks.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa có chunks. Trước tiên hãy tải PDF có văn bản.</p> : chunks.map((chunk) => (
+              <article key={chunk.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-bold text-navy">Chunk {chunk.chunk_index + 1}{chunk.heading ? ` · ${chunk.heading}` : ""}</h3>
+                  <span className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">Trang {chunk.page_from}–{chunk.page_to}</span></div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{chunk.text}</p>
+                <details className="mt-4 border-t border-slate-200 pt-3 text-sm"><summary className="cursor-pointer font-semibold text-teal-700">Thông tin nguồn (provenance)</summary>
+                  <div className="mt-3 space-y-2 text-xs text-slate-600"><p className="break-all"><strong>Chunk ID:</strong> {chunk.id}</p>
+                    <p><strong>Source block IDs:</strong> {chunk.source_block_ids.length}</p>
+                    <pre className="overflow-x-auto rounded-xl bg-white p-3 text-xs">{JSON.stringify(chunk.source_spans, null, 2)}</pre>
+                  </div>
+                </details>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function DocumentDetail(props: { documentId: string; jobId: string | null }) {
+  return <AuthGuard><DetailContent {...props}/></AuthGuard>;
+}

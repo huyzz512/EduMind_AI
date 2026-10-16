@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+body { color: #1a304d; -webkit-font-smoothing: antialiased; }
+
+@layer components {
+  .panel { @apply rounded-3xl border border-slate-200 bg-white p-5 shadow-panel sm:p-7; }
+  .input-field { @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15; }
+  .input-label { @apply mb-2 block text-sm font-semibold text-slate-700; }
+  .btn-primary { @apply inline-flex items-center justify-center rounded-xl bg-navy px-5 py-3 font-semibold text-white transition hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-quiet { @apply rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100; }
+  .nav-pill { @apply rounded-full px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-navy; }
+  .nav-pill-active { @apply rounded-full bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-800; }
+  .soft-note { @apply rounded-2xl border border-teal-100 bg-teal-50 p-4 text-sm leading-relaxed text-teal-900; }
+}

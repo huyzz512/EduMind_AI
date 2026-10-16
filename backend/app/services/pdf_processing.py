@@ -1,0 +1,137 @@
+"""AI Core adapter: process an authorized, materialized local PDF outside the HTTP request.
+
+MVP: FastAPI BackgroundTasks is process-local and not a durable queue.
+"""
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from sqlalchemy.orm import Session
+
+from edumind_ai_core.config import AIConfig
+from edumind_ai_core.contracts.documents import DocumentReference
+from edumind_ai_core.parsing.interfaces import ParserError
+from edumind_ai_core.pipeline import PDFPipeline
+
+from app.core.config import Settings
+from app.db.models import Document, DocumentPage, ProcessingJob, SourceChunk
+from app.services.storage import document_path
+
+
+def process_document_job(
+    job_id: str,
+    session_factory: Callable[[], Session],
+    settings: Settings,
+) -> None:
+    """Called after upload response. Each invocation uses its own DB Session.
+
+    Parser exceptions become a readable job status; raw document text and file paths
+    are never stored in error messages.
+    """
+    with session_factory() as db:
+        job = db.get(ProcessingJob, job_id)
+        if job is None or job.status != "queued":
+            return
+        document = db.get(Document, job.document_id)
+        if document is None:
+            return
+        job.status = "running"
+        job.stage = "parsing"
+        job.attempt_count += 1
+        job.started_at = datetime.now(timezone.utc)
+        document.status = "processing"
+        db.commit()
+        # Copy IDs/metadata before closing the session, not a user-supplied path.
+        owner_id, document_id = document.owner_id, document.id
+        sha256_hex = document.sha256
+        dataset_version = document.dataset_version
+        filename, source_ref = document.original_filename, document.storage_ref
+
+    try:
+        # AI Core uses one-based page numbers and verifies SHA256 against the bytes.
+        reference = DocumentReference(
+            document_id=document_id,
+            source_ref=source_ref,
+            sha256=sha256_hex,
+            dataset_version=dataset_version,
+            title=filename,
+        )
+        source: Path = document_path(settings, owner_id=owner_id, document_id=document_id)
+        config = AIConfig(max_document_bytes=settings.max_upload_bytes, ocr_enabled=False)
+        result = PDFPipeline(config=config).run(source, reference=reference)
+
+        with session_factory() as db:
+            job = db.get(ProcessingJob, job_id)
+            document = db.get(Document, document_id)
+            if job is None or document is None or job.status != "running":
+                return
+
+            # Persist raw and cleaned pages separately to retain provenance.
+            for parsed, cleaned in zip(result.parsed_document.pages, result.cleaned_document.pages):
+                db.add(DocumentPage(
+                    document_id=document_id,
+                    page_number=parsed.page_number,
+                    raw_text=parsed.raw_text,
+                    cleaned_text=cleaned.cleaned_text,
+                    needs_ocr=parsed.needs_ocr,
+                    parser_version=result.parsed_document.parser_version,
+                    diagnostics={
+                        "warnings": list(parsed.warnings),
+                        "extraction_method": parsed.extraction_method,
+                    },
+                ))
+
+            for chunk in result.chunks:
+                # Keep the original AI chunk ID and source offsets. Do not regenerate.
+                db.add(SourceChunk(
+                    id=chunk.chunk_id,
+                    document_id=chunk.document_id,
+                    text=chunk.text,
+                    heading=chunk.heading,
+                    section=chunk.section,
+                    page_from=chunk.page_from,
+                    page_to=chunk.page_to,
+                    chunk_index=chunk.chunk_index,
+                    source_block_ids=list(chunk.source_block_ids),
+                    source_spans=[span.model_dump(mode="json") for span in chunk.source_spans],
+                    token_count=chunk.token_count,
+                    content_sha256=chunk.content_sha256,
+                    dataset_version=chunk.dataset_version,
+                    pipeline_version=chunk.pipeline_version,
+                    parser_version=chunk.parser_version,
+                    chunker_version=chunk.chunker_version,
+                    tokenizer_version=chunk.tokenizer_version,
+                ))
+
+            document.page_count = result.parsed_document.page_count
+            if result.parsed_document.status == "needs_ocr":
+                document.status = "needs_ocr"
+                job.status = "needs_ocr"
+                job.stage = "ocr_required"
+            else:
+                document.status = "processed"
+                job.status = "completed"
+                job.stage = "done"
+            job.diagnostics = {
+                "pages": result.parsed_document.page_count,
+                "chunks": len(result.chunks),
+                "warnings": list(result.parsed_document.warnings),
+            }
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()  # Pages, chunks, document and job transition are ONE transaction.
+
+    except Exception as exc:
+        # Convert known parser errors to stable codes, never echo internal errors
+        # or PDF content into DB, HTTP response, or logs.
+        code = exc.code.value if isinstance(exc, ParserError) else "processing_error"
+        with session_factory() as db:
+            job = db.get(ProcessingJob, job_id)
+            document = db.get(Document, document_id)
+            if job is not None and document is not None:
+                job.status = "failed"
+                job.stage = "failed"
+                job.error_code = code
+                job.error_message = "PDF processing failed; see error_code"
+                job.finished_at = datetime.now(timezone.utc)
+                document.status = "failed"
+                db.commit()

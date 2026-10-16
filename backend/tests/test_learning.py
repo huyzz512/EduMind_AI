@@ -1,0 +1,133 @@
+"""Step 8 real API with fixture AI, SQLite in RAM. Never touches PostgreSQL."""
+from hashlib import sha256
+import pytest
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings, get_settings
+from app.core.security import create_access_token, hash_password
+from app.db.base import Base
+from app.db.models import User, Document, SourceChunk, LearningArtifact
+from app.db.session import get_db
+from app.main import app
+
+
+@pytest.fixture
+def sample():
+    engine = create_engine("sqlite+pysqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    @event.listens_for(engine, "connect")
+    def fk(dbapi_conn, _record):
+        dbapi_conn.execute("PRAGMA foreign_keys=ON")
+    Base.metadata.create_all(engine)
+    settings = Settings(_env_file=None, environment="test", embedding_mode="fixture_test", llm_mode="fixture_test",
+        jwt_secret_key="test-only-secret-123456789012345678901234", database_url="sqlite+pysqlite:///:memory:")
+    with Session(engine) as db:
+        u1 = User(email="alice@unit.test", full_name="Alice", password_hash=hash_password("securepass123"))
+        u2 = User(email="bob@unit.test", full_name="Bob", password_hash=hash_password("securepass123"))
+        db.add_all([u1, u2]); db.flush()
+        a = Document(owner_id=u1.id, status="processed", original_filename="internet.pdf", storage_ref="fixture:internet", sha256="a"*64)
+        b = Document(owner_id=u2.id, status="processed", original_filename="secret.pdf", storage_ref="fixture:secret", sha256="b"*64)
+        db.add_all([a, b]); db.flush()
+        examples = [(a, 'router', 'Router là thiết bị định tuyến gói IP.'), (a, 'switch', 'Switch là thiết bị chuyển mạch mạng.'), (a, 'dns', 'DNS là hệ thống phân giải tên miền.'), (b, 'hidden', 'Private document là bí mật.')]
+        for doc, chunk_id, paragraph in examples:
+            span = {"block_id": f"block-{chunk_id}", "page_number": 1, "raw_start": 0, "raw_end": len(paragraph), "chunk_start": 0, "chunk_end": len(paragraph), "mapping_status":"exact"}
+            db.add(SourceChunk(id=chunk_id, document_id=doc.id, text=paragraph, page_from=1, page_to=1, chunk_index=len(db.new),
+                source_block_ids=[f"block-{chunk_id}"], source_spans=[span], token_count=len(paragraph.split()),
+                content_sha256=sha256(paragraph.encode()).hexdigest(), dataset_version="test-v1", pipeline_version="0.1.0",
+                parser_version="test",chunker_version="test", tokenizer_version="whitespace-v1"))
+        aid,bid,doc_a,doc_b=u1.id,u2.id,a.id,b.id
+        db.commit()
+    def override_db():
+        with Session(engine) as session:
+            yield session
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        with TestClient(app) as client:
+            alice={"Authorization":"Bearer "+create_access_token(aid, settings)}
+            bob={"Authorization":"Bearer "+create_access_token(bid, settings)}
+            yield client, engine, settings, alice, bob, doc_a, doc_b
+    finally:
+        app.dependency_overrides.clear(); engine.dispose()
+
+
+def body(kind="summary"):
+    return {"artifact_type":kind,"query":"khái niệm thiết bị mạng","topic":"Mạng máy tính", "top_k":5,"token_budget":1024}
+
+
+def index(client, doc, headers):
+    resp=client.post(f"/api/v1/retrieval/documents/{doc}/index", headers=headers)
+    assert resp.status_code == 200, resp.text
+
+
+def test_generate_summary_saves_gate_and_does_not_invent(sample):
+    client, engine, _, alice, _, doc, _=sample
+    index(client, doc, alice)
+    result=client.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body())
+    assert result.status_code==200, result.text
+    p=result.json()
+    assert p['mode']=='fixture_test'
+    assert p['status'] in ('accepted','needs_review','rejected')
+    assert (p['payload'] is not None) == (p['status']=='accepted')
+    with Session(engine) as db:
+        rows=db.query(LearningArtifact).all()
+        assert len(rows)==1
+        assert rows[0].quality_json['validation_status']==p['status']
+        assert rows[0].candidate_json['artifact_type']=='summary'
+    second=client.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body())
+    assert second.status_code==200 and second.json()['id']==p['id']
+    assert len(client.get(f'/api/v1/learning/documents/{doc}/artifacts', headers=alice).json())==1
+
+
+def test_flashcard_and_mindmap(sample):
+    client, _, _, alice, _, doc, _=sample
+    index(client, doc, alice)
+    for kind in ('flashcard','mindmap'):
+        resp=client.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body(kind))
+        assert resp.status_code==200, resp.text
+        if resp.json()['status']=='accepted':
+            p=resp.json()['payload']; assert p['kind']==kind
+            if kind=='mindmap': assert isinstance(p['nodes'],list)
+            if kind=='flashcard': assert p['front'] and p['back']
+
+
+def test_auth_scope_and_missing_document(sample):
+    c, _, _, alice, bob, doc_a, doc_b=sample
+    assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', json=body()).status_code==401
+    assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', headers=bob, json=body()).status_code==404
+    assert c.get(f'/api/v1/learning/documents/{doc_a}/artifacts', headers=bob).status_code==404
+    assert c.get(f'/api/v1/learning/documents/{doc_b}/artifacts', headers=alice).status_code==404
+    assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', headers=alice, json=body()).status_code==409
+
+
+def test_invalid_input_and_missing_modes(sample):
+    c, _, settings, alice, _, doc, _=sample
+    assert c.post(f'/api/v1/learning/documents/{doc}/generate',headers=alice,json={**body(), 'artifact_type':'quiz'}).status_code==422
+    assert c.post(f'/api/v1/learning/documents/{doc}/generate',headers=alice,json={**body(), 'token_budget':0}).status_code==422
+    index(c,doc,alice)
+    app.dependency_overrides[get_settings]=lambda: settings.model_copy(update={'llm_mode':'disabled'})
+    assert c.post(f'/api/v1/learning/documents/{doc}/generate', headers=alice,json=body()).status_code==503
+    app.dependency_overrides[get_settings]=lambda: settings.model_copy(update={'environment':'production'})
+    assert c.post(f'/api/v1/learning/documents/{doc}/generate', headers=alice,json=body()).status_code==503
+
+
+def test_review_content_hidden_even_if_stored(sample):
+    c,engine,_,alice,_,doc,_=sample
+    with Session(engine) as db:
+        db.add(LearningArtifact(id='review-draft', document_id=doc,candidate_id='test-artifact',artifact_type='summary',mode='fixture_test',
+            validation_status='needs_review',topic='test',query='test',candidate_json={'payload': {'kind':'summary','summary_text':'unverified'}},
+            quality_json={'dqs':None,'warnings':['needs_review'], 'rejection_reasons':[], 'evidence_ids':[]}))
+        db.commit()
+    result=c.get(f'/api/v1/learning/documents/{doc}/artifacts',headers=alice).json()
+    assert len(result)==1
+    assert result[0]['payload'] is None and result[0]['status']=='needs_review'
+
+
+def test_external_llm_requires_explicit_consent_before_provider_call(sample):
+    c, _, settings, alice, _, doc, _ = sample
+    # LLM real_model; no key is configured. Consent gate must run before provider selection.
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(update={"llm_mode": "real_model"})
+    r = c.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body())
+    assert r.status_code == 403 and "consent" in r.json()["detail"].lower()

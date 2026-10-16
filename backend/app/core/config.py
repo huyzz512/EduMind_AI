@@ -1,0 +1,58 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# __file__ ở backend/app/core/config.py -> parents[2] là backend/
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """Đọc cấu hình từ biến môi trường hoặc backend/.env."""
+
+    app_name: str = "EduMind AI API"
+    app_version: str = "0.6.0"
+    environment: Literal["development", "test", "production"] = "development"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+    cors_origins: list[str] = Field(default_factory=lambda: [
+        "http://localhost:3000", "http://127.0.0.1:3000"
+    ])
+
+    # Không có mặc định: cần tự cấu hình DB, tránh kết nối nhầm cơ sở dữ liệu.
+    database_url: str | None = None
+
+    # KHÁC mật khẩu PostgreSQL: khoá ngẫu nhiên để ký JWT.
+    # Bắt buộc >= 32 ký tự. Không để giá trị thật vào Git.
+    jwt_secret_key: str | None = None
+    jwt_access_token_minutes: int = Field(default=30, ge=1, le=1440)
+
+    # Private development file storage (not exposed as StaticFiles).
+    # In Docker/production use persistent volume or object storage adapter.
+    upload_dir: Path = BACKEND_DIR / "uploads"
+    max_upload_bytes: int = Field(default=15 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
+
+    # Step 7: explicit mode. Fixture hashing is NOT semantic AI.
+    embedding_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
+    bge_model_path: Path | None = None
+    bge_model_revision: str | None = None
+    bge_device: str = "cpu"
+
+    # Step 8: never auto-call paid model; fixture is explicit and blocked in production.
+    llm_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
+    gemini_api_key: str | None = None  # secret only in backend/.env; never expose in responses
+    llm_model: str = "gemini-2.5-flash"
+
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Lưu cache cấu hình trong một tiến trình để không đọc .env nhiều lần."""
+    return Settings()

@@ -1,0 +1,155 @@
+import type {
+  DocumentChunk, DocumentItem, DocumentPage,
+  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType,
+} from "@/lib/types";
+
+// NEXT_PUBLIC_* la bien PUBLIC, khong de mat khau PostgreSQL/JWT_SECRET_KEY o day.
+const BASE_URL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1"
+).replace(/\/$/, "");
+
+export class ApiError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function describeError(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((x: unknown) => {
+      if (typeof x === "object" && x !== null && "msg" in x) {
+        return String(x.msg);
+      }
+      return "Dữ liệu không hợp lệ";
+    }).join("; ");
+  }
+  return "Yêu cầu không thành công.";
+}
+
+type RequestOptions = {
+  method?: "GET" | "POST";
+  token?: string;
+  body?: BodyInit;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+};
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Accept", "application/json");
+  if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body,
+      cache: "no-store",
+      signal: options.signal,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new ApiError(0, "Không kết nối được FastAPI. Kiểm tra http://127.0.0.1:8000/docs và CORS.");
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = payload && typeof payload === "object" && "detail" in payload
+      ? payload.detail : undefined;
+    throw new ApiError(response.status, describeError(detail));
+  }
+  return payload as T;
+}
+
+export const api = {
+  // FastAPI OAuth2PasswordRequestForm can FORM fields 'username' (email) and 'password'.
+  login(email: string, password: string): Promise<TokenResponse> {
+    const form = new URLSearchParams({ username: email, password });
+    return request<TokenResponse>("/auth/login", {
+      method: "POST", body: form,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+  },
+
+  register(data: { email: string; full_name: string; password: string }): Promise<User> {
+    return request<User>("/auth/register", {
+      method: "POST", body: JSON.stringify(data),
+      headers: { "Content-Type": "application/json" },
+    });
+  },
+
+  me(token: string): Promise<User> {
+    return request<User>("/auth/me", { token });
+  },
+
+  listDocuments(token: string, signal?: AbortSignal): Promise<DocumentItem[]> {
+    return request<DocumentItem[]>("/documents", { token, signal });
+  },
+
+  getDocument(token: string, id: string): Promise<DocumentItem> {
+    return request<DocumentItem>(`/documents/${encodeURIComponent(id)}`, { token });
+  },
+
+  uploadPdf(token: string, file: File): Promise<UploadResponse> {
+    const form = new FormData();
+    form.append("file", file); // DUNG ten 'file' cua FastAPI UploadFile.
+    // KHONG dat Content-Type cho FormData: trinh duyet tu them multipart boundary.
+    return request<UploadResponse>("/documents/upload", {
+      method: "POST", token, body: form,
+    });
+  },
+
+  getJob(token: string, docId: string, jobId: string): Promise<ProcessingJob> {
+    return request<ProcessingJob>(
+      `/documents/${encodeURIComponent(docId)}/jobs/${encodeURIComponent(jobId)}`,
+      { token },
+    );
+  },
+
+  getPages(token: string, docId: string): Promise<DocumentPage[]> {
+    return request<DocumentPage[]>(
+      `/documents/${encodeURIComponent(docId)}/pages`, { token },
+    );
+  },
+
+  // Step 7: JWT protected index and source-only RAG context.
+  indexDocument(token: string, docId: string): Promise<IndexResponse> {
+    return request<IndexResponse>(`/retrieval/documents/${encodeURIComponent(docId)}/index`, {
+      method: "POST", token,
+    });
+  },
+
+  searchChunks(token: string, docId: string, query: string): Promise<RetrievalSearchResponse> {
+    return request<RetrievalSearchResponse>("/retrieval/search", {
+      method: "POST", token,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, document_ids: [docId], top_k: 5, token_budget: 1024 }),
+    });
+  },
+
+  // Step 8: only the backend/Quality Gate decides accepted vs needs_review.
+  listLearning(token: string, docId: string): Promise<LearningArtifact[]> {
+    return request<LearningArtifact[]>(
+      `/learning/documents/${encodeURIComponent(docId)}/artifacts`, { token },
+    );
+  },
+
+  generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean): Promise<LearningArtifact> {
+    return request<LearningArtifact>(
+      `/learning/documents/${encodeURIComponent(docId)}/generate`, {
+        method: "POST", token,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: 5, token_budget: 1024, allow_external_processing: consent }),
+      },
+    );
+  },
+
+  getChunks(token: string, docId: string): Promise<DocumentChunk[]> {
+    return request<DocumentChunk[]>(
+      `/documents/${encodeURIComponent(docId)}/chunks`, { token },
+    );
+  },
+};
