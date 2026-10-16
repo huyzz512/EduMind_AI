@@ -1,5 +1,12 @@
 # Kế hoạch triển khai Data & AI
 
+> Ghi chú trạng thái 16/10/2026: đây là kế hoạch gốc ngày 13/10, các bảng "chưa
+> thực hiện" bên dưới mô tả thời điểm lập kế hoạch. Trạng thái đã nghiệm thu hiện
+> tại ở [AI_PROGRESS.md](AI_PROGRESS.md) và
+> [PHAN_NHAT_HUY_COMPLETION_REPORT.md](PHAN_NHAT_HUY_COMPLETION_REPORT.md).
+> PDF/extraction/RAG/generation/gate/BKT/evaluation/benchmark/CLI nay đã có code
+> và offline tests; real Gemini/BGE/human corpus vẫn chưa được đánh giá.
+
 Ngày lập: 13/10/2026 (Asia/Saigon). Căn cứ: master prompt, bản thuyết minh đã đọc và [kế hoạch chung](../IMPLEMENTATION_PLAN.md). Kế hoạch này chi tiết phần của Phan Nhật Huy; không thay thế nhiệm vụ product/integration của Phạm Quốc Đại. Chưa ấn định lịch hoặc thời lượng Sprint.
 
 ## 1. Phần thực hiện ngay

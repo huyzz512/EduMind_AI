@@ -1,101 +1,71 @@
-# Tiến độ triển khai AI Core
+# Tiến độ AI Core — Phan Nhật Huy
 
-## Cập nhật tiếp tục — 16/10/2026
+Cập nhật 16/10/2026 (Asia/Saigon). Source kiểm chứng tại workspace `D:\EduMind_AI`.
+Chi tiết nghiệm thu: [PHAN_NHAT_HUY_COMPLETION_REPORT.md](PHAN_NHAT_HUY_COMPLETION_REPORT.md).
 
-Đã xác minh baseline hiện tại: **255 passed, 1 skipped**. Dataset JSON/JSONL,
-file status validation đã có implementation; báo cáo chat trước đó đánh dấu
-thiếu phần này chưa chính xác. Đã bổ sung gold annotation schemas, kiểm tra
-document/hash leakage, human review records và metric có mẫu số/phương pháp rõ.
-Thứ tự tiếp theo: benchmark runner/baselines → CLI end-to-end → coverage tests
-và real-provider smoke test opt-in → contracts/schema exports → handover/research.
-Mỗi nhóm nghiệm thu được commit và push riêng theo yêu cầu người dùng.
+## Trạng thái hiện tại
 
-Nghiệm thu nhóm evaluation: `python -m pytest ai_core/tests -q` →
-**266 passed, 1 skipped**; chưa có gold dataset nghiên cứu hoặc inference thật.
+Phần còn thiếu trong super prompt đã được hoàn thiện ở mức AI Core Engineering:
+gold/evaluation, baseline benchmark, CLI demo, contracts/schema exports và hồ sơ
+research/handover. Checklist Phần 15 có **24/24 deliverables được triển khai/tài liệu
+hóa** và kiểm thử offline phù hợp. Không có tuyên bố real-model/target-corpus
+validation hoặc hoàn thành production integration.
 
-Nhóm benchmark: runner A/B/EduMind chạy trên PDF fixture thực, ghi raw prediction,
-provider traces, version/config, lỗi, JSON/CSV/Markdown và các metric có scope rõ.
-Giới hạn calls, quyền, hash, split và chế độ fixture/real được kiểm tra. Full suite:
-**270 passed, 1 skipped**. Chưa chạy benchmark nghiên cứu với Gemini/BGE/gold thật.
-
-Nhóm CLI: đã có lệnh cho dataset/PDF/knowledge/embedding/retrieval/generation/
-quality/BKT/recommendation/benchmark/report và demo end-to-end. Test gọi từng
-lệnh riêng, toàn bộ 5 loại học liệu và workflow subprocess. Fixture MCQ/mindmap
-đã sửa đồng bộ concept/knowledge/evidence IDs để gate kiểm tra chính xác.
-Thêm extra embedding tùy chọn (chưa cài dependency nặng/model). Hướng dẫn tại
-`CLI_GUIDE.md`; chỉ explicit real mode và quyền gọi API mới mở provider thật.
-
-Nghiệm thu CLI: **275 passed, 1 skipped**. Chạy terminal thực:
-`python -m edumind_ai_core demo --output data/exports/offline-20261016-001`
-exit 0; 5 candidates, không generation failure. Các output là fixture/simulation,
-được Git ignore, không phải benchmark corpus mục tiêu.
-
-Nhóm kiểm định: thêm negative tests citation/MCQ/contradiction/uncertain grounding,
-semantic similarity với xác nhận/khác nghĩa, và từng trọng số DQS. Gold quote được
-đối chiếu trang/hash thực bằng API và `gold-validate`; benchmark dùng nhãn khác
-chunker, label correctness/coverage riêng và chặn gold giả trước inference.
-EduMind benchmark theo đúng thứ tự extract → embedding/retrieval → generation.
-Gemini adapter giới hạn byte request; smoke extraction API thật opt-in đã có.
-Full suite: **291 passed, 2 skipped** (Gemini/BGE chưa được bật). `pip check` sạch.
-
-Nhóm integration: thêm DocumentInput và PDFPipeline.run_input kiểm tra quyền trước
-parse; registry **30 JSON Schemas**, **12 payload examples** được sinh từ pipeline
-fixture và kiểm định lại qua model. INTEGRATION_CONTRACT.md đã thay tài liệu đề xuất
-cũ bằng contract hiện có, error cases, Python call sites và việc Đại tiếp nhận.
-Full suite: **294 passed, 2 skipped**.
-
-Review bổ sung: human labels của benchmark được buộc vào fingerprint answer/citations
-và đúng rubric version, tránh áp label cũ cho output mới khi chạy lại cùng query ID.
-Test stale-label đã được bổ sung; schema HumanEvaluationRecord cập nhật tương ứng.
-
-Đã bổ sung saved-run human evaluation (`benchmark-evaluate`) để người đánh giá chấm
-raw predictions sau inference rồi tính metric mà không sinh câu trả lời mới/chi phí
-mới. Fingerprint/rubric/annotation coverage được kiểm tra. Targeted benchmark tests:
-**5 passed**. Tài liệu hướng dẫn có workflow annotation sau inference.
-
-Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
-
-Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).
-
-Yêu cầu mới cho phép hoàn thiện liên tục toàn bộ Data & AI độc lập, cài
-dependency phù hợp trong workspace venv và commit/push sau từng cập nhật đã
-kiểm thử. Không triển khai frontend, REST API, database/migrations, storage
-service, deployment hoặc Quiz Engine của Phạm Quốc Đại.
-
-## Audit đã xác minh
-
-- Workspace `D:\EduMind_AI`; working tree sạch trước thay đổi.
-- Commit nền tảng `61c2071` trên `main` đã đồng bộ với GitHub.
-- Có config, Pydantic contracts, validator metadata, CLI schema export và
-  parser Protocol; chưa có PDF engine hoặc các thuật toán AI phía sau.
-- Chạy lại toàn bộ suite: **82 passed in 0.34s**, không lỗi.
-- `pip check`: `No broken requirements found.`
-- Đã cài/import PyMuPDF **1.28.2** và NumPy **2.5.4** trong `.venv`; cập nhật
-  dependency manifest/snapshot và marker cho integration tests opt-in.
-
-## Công việc đang triển khai
-
-| Nhóm | Trạng thái | Nghiệm thu |
+| Nhóm | Trạng thái engineering | Kiểm chứng / giới hạn |
 | --- | --- | --- |
-| Dataset, PDF parser, cleaner, chunker và traceability | Đang lập trình | PDF thật tự sinh → SourceChunk, checksum/offset/negative tests |
-| LLM adapter, extraction, evidence và generation | Đang lập trình | Offline deterministic fixtures, schema/source/error tests |
-| BGE adapter, local vector store, retrieval/RAG, Quality Gate | Đang lập trình | Local algorithm tests, DQS/hard validation, không tự tải model |
-| BKT, recommendation, metrics, benchmark, CLI và bàn giao | Đang lập trình | Kiểm định toán, CLI tích hợp, reports và regression |
+| Dataset/PDF/clean/chunk/source | Implemented + Verified | PDF fixture thực, JSON/JSONL/hash/rights/split; OCR engine chưa có |
+| Knowledge/evidence/providers | Implemented + adapter/fixture Verified | Không real Gemini inference |
+| Embedding/local vectors/RAG | Implemented + adapter/local Verified | Không real BGE inference; pgvector Đại tích hợp |
+| 5 generators/Quality Gate/DQS | Implemented + fixture Verified | Default thresholds uncalibrated; semantic uncertain cần review |
+| BKT/recommendation | Implemented + math/simulation Verified | Parameters assumed; chưa learner study |
+| Gold/metrics/benchmark/review | Implemented + labelled-fixture Verified | Frozen gold/source/rubric/prediction checks; chưa human corpus |
+| CLI + schema/contracts | Implemented + Verified offline | 30 schema, 12 examples; stage commands và terminal demo |
+| Research/handover/completion docs | Hoàn thiện | Research Results ghi NOT YET EVALUATED |
 
-### Module BKT/recommendation đã có implementation
+## Kiểm chứng gần nhất
 
-`contracts/learning.py`, `bkt/engine.py`, `recommendation/service.py`: engine
-Bayes, replay theo learner/concept, primary-concept policy, Hamilton rounding,
-seed và eligible-pool fallback. **25 test module đạt**; regression cùng 82 test
-nền tảng: **107 passed in 0.41s**. Bao gồm test allocation integer lớn để kiểm
-tra độ chính xác. Tham số/threshold mặc định vẫn là giả định chưa fit.
+- Full suite: **294 passed, 0 failed, 2 skipped** (296 tests).
+- Skips: optional real BGE-M3 CPU và real Gemini extraction smoke.
+- Baseline lúc bắt đầu lượt tiếp tục: 255 passed, 1 skipped; giữ regression nền tảng.
+- `pip check`: No broken requirements found.
+- CPython3.13.12 AMD64, PyMuPDF1.28.2, NumPy2.5.4, Pydantic2.14.1, pytest9.1.1.
+- Terminal: `python -m edumind_ai_core demo --output data/exports/offline-20261016-final`
+  exit 0; 5 candidates, 5 fixture-gate accepted, 0 generation failures.
+- Fixture benchmark: A/B/EduMind, 4 logical provider calls, 0 errors; raw traces và
+  JSON/CSV/Markdown outputs giữ trong ignored exports.
+- Từng stage CLI, cả 5 artifact types, gold quote audit, labelled retrieval metrics,
+  saved-prediction human evaluation và stale-label rejection được test.
+- 17 Markdown files/14 PowerShell code blocks đã kiểm tra: 0 missing local links,
+  0 PowerShell syntax errors. Các lệnh real là opt-in template chưa thực thi.
+- Output synthetic/fixture/simulation không được coi research gold hoặc performance.
 
-## Điều kiện cho nghiệm thu thực nghiệm
+## Commit/push theo từng nhóm
 
-Chưa có PDF pilot/gold annotations trong repository. Chưa gọi Gemini hoặc tải
-BGE-M3. API tính phí và model dung lượng lớn cần người dùng cung cấp quyền và
-điều kiện riêng; các blocker này không chặn triển khai/test offline.
+Mỗi nhóm dưới đây đã được commit rồi push ngay, trước khi làm nhóm tiếp theo:
 
-Tiếp tục từ source thực tế và cập nhật bảng này sau từng nhóm đã nghiệm thu.
-Phân biệt `Implemented`, `Verified` và `Experimentally Validated`; fixture hoặc
-mô phỏng không được dùng để báo đạt chỉ tiêu nghiên cứu.
+| Commit | Nhóm | Full-suite snapshot |
+| --- | --- | --- |
+| `7762528` | Gold annotation contracts và explicit-denominator metrics | 266 passed / 1 skipped |
+| `8e79752` | A/B/EduMind benchmark runner và reports | 270 passed / 1 skipped |
+| `c5cb8b7` | Stage CLI, demo và fixture MCQ/mindmap IDs | 275 passed / 1 skipped |
+| `1b644b6` | Negative quality tests, source-verified gold, real-provider opt-ins | 291 passed / 2 skipped |
+| `fd180f2` | DocumentInput, 30 schemas, 12 payloads, integration contract | 294 passed / 2 skipped |
+| `aaec740` | Human labels gắn actual prediction fingerprint/rubric | 294 passed / 2 skipped |
+| `18f3d83` | Saved-run evaluation không gọi lại inference | 294 passed / 2 skipped |
+
+Commit tài liệu cuối cập nhật README/architecture/dependencies, research report,
+completion report và handover; xem Git log cho hash của chính commit đó.
+
+## Điều kiện bên ngoài còn chờ
+
+1. Corpus PDF hợp pháp và permission decisions, development/test split đã review.
+2. Human reviewers/gold labels và rubric; calibrate gate/semantic/BKT trên development.
+3. Gemini API credentials/account/model access và ngân sách đã được phê duyệt.
+4. Approved local BGE weights, pinned revision, optional runtime và máy đủ tài nguyên.
+5. Đại tích hợp storage/API/jobs/pgvector/persistence/transactions/auth/UI/deployment.
+
+Không tự gọi paid API, tải model lớn hay sửa phần code của Đại trong lượt này.
+Next step khi đủ điều kiện: real smoke → development calibration → frozen test
+benchmark → human review trên saved predictions → staging integration với Đại.
+Không cần làm lại modules đã có; đọc completion report, kiểm tra Git/test trước
+lượt tiếp tục.
