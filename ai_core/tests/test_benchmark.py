@@ -9,6 +9,7 @@ from edumind_ai_core.contracts.dataset import DatasetManifest
 from edumind_ai_core.embeddings import FixtureEmbeddingService
 from edumind_ai_core.evaluation.benchmark import BenchmarkConfig, BenchmarkRunner
 from edumind_ai_core.providers.fixture import FixtureLLMProvider
+from edumind_ai_core.evaluation.gold import GoldDataset, HumanEvaluationRecord
 
 
 def corpus(tmp_path):
@@ -94,3 +95,36 @@ def test_real_mode_needs_explicit_authorization_and_real_embeddings(tmp_path):
         BenchmarkRunner(FixtureLLMProvider(), FixtureEmbeddingService()).run(
             config(mode="real_model_experiment", allow_paid_inference=True), manifest,
             base_directory=tmp_path, output_directory=tmp_path / "no-real")
+
+
+def test_gold_retrieval_labels_and_reviewed_correctness_are_measured(tmp_path):
+    manifest = corpus(tmp_path)
+    runner = BenchmarkRunner(FixtureLLMProvider(), FixtureEmbeddingService())
+    runner.run(config(), manifest, base_directory=tmp_path, output_directory=tmp_path / "first")
+    rows = json.loads((tmp_path / "first/raw_predictions.json").read_text(encoding="utf-8"))
+    qrels = {r["method"]: [r["source_chunks"][0]["chunk_id"]] for r in rows}
+    gold = GoldDataset.model_validate({"dataset_version": "fixture-v1", "rubric_version": "fixture-rubric",
+        "provenance": "developer_fixture", "records": [{"record_id": "g1", "record_type": "qa_evidence",
+            "source_document": "notes", "source_page": 1, "concept_id": "tcp-reference", "query": "What is TCP?",
+            "reference_answer": "TCP is a transport protocol.", "split": "test", "annotation_status": "developer_fixture",
+            "evidence": [{"source_document": "notes", "source_page": 1,
+                "source_sha256": manifest.documents[0].sha256, "quote": "TCP is a transport protocol."}],
+            "relevant_chunks_by_method": qrels, "relevance_labels_complete": True}]})
+    query_config = config(queries=[{"query_id": "q1", "document_id": "notes", "question": "What is TCP?", "gold_record_id": "g1"}])
+    reviews = tuple(HumanEvaluationRecord(artifact_id=f"fixture-comparison:{method}:q1", gold_record_id="g1",
+        correctness="correct", grounding="supported", annotation_status="developer_fixture", rubric_version="fixture-rubric",
+        concept_ids=("tcp-reference",)) for method in query_config.methods)
+    result = runner.run(query_config, manifest, base_directory=tmp_path, output_directory=tmp_path / "labelled",
+                        gold=gold, human_evaluations=reviews)
+    for method in query_config.methods:
+        metrics = result["comparison"][method]["metrics"]
+        assert metrics["correctness"]["value"] == 1
+        assert metrics["concept_coverage"]["value"] == 1
+        if method != "baseline_a":
+            assert metrics["recall_at_k"]["value"] == metrics["mrr"]["value"] == 1
+    corrupted = gold.model_dump()
+    corrupted["records"][0]["evidence"][0]["quote"] = "Fabricated source quotation."
+    result = runner.run(query_config, manifest, base_directory=tmp_path, output_directory=tmp_path / "bad-gold",
+                        gold=GoldDataset.model_validate(corrupted))
+    assert result["provider_call_count"] == 0
+    assert all(v["failure_count"] == 1 for v in result["comparison"].values())

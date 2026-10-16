@@ -92,3 +92,19 @@ def test_module_invocation_exits_and_prints_help():
     assert result.returncode == 0
     for command in ("demo", "benchmark-run", "quality-evaluate", "bkt-simulate"):
         assert command in result.stdout
+
+
+def test_gold_cli_verifies_exact_quote_and_source_version(demo, tmp_path):
+    parsed = read(demo / "parsed_document.json")
+    evidence = dict(source_document="synthetic-notes", source_page=1, source_sha256=parsed["sha256"], quote="TCP is a transport protocol.")
+    gold = {"dataset_version": parsed["dataset_version"], "rubric_version": "developer-rubric-v1", "provenance": "developer_fixture",
+        "records": [dict(record_id="g1", record_type="qa_evidence", source_document="synthetic-notes", source_page=1,
+            concept_id="tcp", query="What is TCP?", reference_answer=evidence["quote"], evidence=[evidence],
+            split="test", annotation_status="developer_fixture")]}
+    source = tmp_path / "gold.json"
+    source.write_text(json.dumps(gold), encoding="utf-8")
+    assert main(["gold-validate", str(source), "--parsed", str(demo / "parsed_document.json"), "--output", str(tmp_path / "gold-report.json")]) == 0
+    evidence["quote"] = "Fabricated quotation."
+    source.write_text(json.dumps(gold), encoding="utf-8")
+    assert main(["gold-validate", str(source), "--parsed", str(demo / "parsed_document.json"), "--output", str(tmp_path / "bad-gold-report.json")]) == 1
+    assert "gold_quote_not_found_at_source_page" in read(tmp_path / "bad-gold-report.json")["findings"]["g1"]

@@ -24,6 +24,7 @@ class GeminiProviderConfig(ContractModel):
     timeout_seconds: Annotated[float, Field(gt=0, le=300, allow_inf_nan=False)] = 30.0
     max_retries: Annotated[int, Field(strict=True, ge=0, le=5)] = 2
     max_output_tokens: Annotated[int, Field(strict=True, ge=1, le=65536)] = 4096
+    max_request_bytes: Annotated[int, Field(strict=True, ge=1)] = 1024 * 1024
     backoff_seconds: Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)] = 1.0
     max_backoff_seconds: Annotated[float, Field(gt=0, le=60, allow_inf_nan=False)] = 8.0
 
@@ -139,6 +140,8 @@ class GeminiProvider:
                 "maxOutputTokens": self.config.max_output_tokens,
             },
         }, ensure_ascii=False).encode("utf-8")
+        if len(body) > self.config.max_request_bytes:
+            raise fail("provider_input_too_large", "Reduce source/schema batch before inference", "provider")
         started = self.monotonic()
         for attempt in range(1, self.config.max_retries + 2):
             response = None

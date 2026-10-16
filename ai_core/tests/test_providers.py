@@ -140,3 +140,10 @@ def test_schema_projection_preserves_named_properties_and_const():
 
 def test_structured_parser_valid_empty_result():
     assert StructuredOutputParser().parse('{"units":[]}',ExtractionPayload).units==()
+
+
+def test_request_byte_limit_rejects_before_network():
+    def forbidden_transport(*args):
+        pytest.fail("Oversized input must not reach the transport")
+    with pytest.raises(AICoreError, match="provider_input_too_large"):
+        GeminiProvider(config(max_request_bytes=1), transport=forbidden_transport).generate(request())

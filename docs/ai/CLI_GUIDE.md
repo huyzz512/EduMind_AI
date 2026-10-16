@@ -62,6 +62,9 @@ Each parser/subcommand and the complete sequence above is exercised in
 `test_cli_workflows.py`. `content-generate --type` also accepts `flashcard`, `mcq`,
 `mindmap`, `practice_question`. Fixture MCQ needs at least three distinct source
 claims. `dataset-validate` accepts JSONL with `--dataset-version VERSION`.
+`gold-validate GOLD.json --parsed PARSED.json --output REPORT.json` verifies
+annotation schema, dataset/hash, source pages and exact quotes; repeat `--parsed`
+for multiple documents. A verified quote does not prove answer correctness.
 `pdf-clean --verified-noise-id ID` removes only caller-verified noise blocks.
 `pdf-chunk` exposes `--size`, `--overlap`, `--minimum`, `--maximum`.
 Retrieval requires repeated `--allowed-document-id` values from a trusted caller;
@@ -76,6 +79,18 @@ account access must be verified before inference. `--mode real` also requires
 `--allow-paid-inference` on extraction/generation/demo. CLI configuration does not
 approve commercial calls in an agent session; obtain that approval separately.
 The current work has not made a paid call.
+
+The opt-in transport/extraction smoke test is:
+
+```powershell
+$env:EDUMIND_RUN_REAL_GEMINI = '1'
+& '.\.venv\Scripts\python.exe' -m pytest ai_core/tests/test_real_gemini.py -m real_api -q
+```
+
+Run only after authorizing its API cost and supplying credentials. It uses small
+developer-authored synthetic source statements, disables retries, validates actual
+source references and is skipped in the default environment. It does not establish
+research quality on a pilot corpus.
 
 ## BGE-M3 local real mode
 

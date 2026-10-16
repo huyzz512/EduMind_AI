@@ -28,7 +28,7 @@ from ..quality.scoring import GroundingEvaluator, normalized_text
 from ..quality.service import QualityGateService
 from ..retrieval.service import RetrievalService, SourceAwareRAGService
 from ..retrieval.store import LocalVectorStore
-from .gold import GoldDataset, HumanEvaluationRecord
+from .gold import GoldDataset, HumanEvaluationRecord, validate_gold_sources
 from .metrics import MetricResult, concept_coverage, correctness, mean_metrics, processing_latency, ratio, retrieval_metrics, unmeasured
 
 Method = Literal["baseline_a", "baseline_b", "edumind"]
@@ -235,17 +235,27 @@ class BenchmarkRunner:
                 try:
                     reference = DocumentReference(document_id=doc.document_id, source_ref="benchmark-local-input",
                         sha256=doc.sha256, dataset_version=manifest.dataset_version, page_count=doc.page_count)
+                    extraction = None
                     if method == "edumind":
-                        chunks = PDFPipeline(config.pipeline_config).run(paths[doc.document_id], reference=reference).chunks
+                        pipeline = PDFPipeline(config.pipeline_config).run(paths[doc.document_id], reference=reference)
+                        parsed, chunks = pipeline.parsed_document, pipeline.chunks
                     else:
                         parsed = PyMuPDFParser().parse(paths[doc.document_id], reference=reference, config=config.pipeline_config)
                         chunks = plain_chunks(parsed, size=config.pipeline_config.chunk_size_tokens if method == "baseline_b" else config.context_budget)
+                    if query.gold_record_id:
+                        scope_gold = GoldDataset(dataset_version=gold.dataset_version, rubric_version=gold.rubric_version,
+                            provenance=gold.provenance, records=(gold_by_id[query.gold_record_id],))
+                        if any(validate_gold_sources(scope_gold, (parsed,)).values()):
+                            raise ValueError("gold_source_evidence_invalid")
                     if not chunks:
                         raise ValueError("no_source_text")
                     selected = chunks
+                    if method == "edumind":
+                        extraction = KnowledgeExtractionService(provider).extract(chunks, permission_status="permitted", topic=doc.topic)
                     if method != "baseline_a":
                         retrieval = RetrievalService(self.embedding, LocalVectorStore(self.embedding.get_model_metadata()))
-                        retrieval.index_chunks(chunks)
+                        retrieval.index_chunks(chunks, concepts_by_chunk={c.chunk_id: [u.concept_id for u in extraction.units
+                            if c.chunk_id in u.source_chunk_ids] for c in chunks} if extraction else None)
                         context = SourceAwareRAGService(retrieval).retrieve(query.question,
                             allowed_document_ids=[doc.document_id], top_k=config.top_k, token_budget=config.context_budget)
                         selected = tuple(hit.chunk for hit in context.passages)
@@ -255,8 +265,8 @@ class BenchmarkRunner:
                     elif sum(count_tokens(c.text) for c in selected) > config.context_budget:
                         raise ValueError("baseline_a_source_exceeds_context_budget")
                     if method == "edumind":
-                        extraction = KnowledgeExtractionService(provider).extract(selected, permission_status="permitted", topic=doc.topic)
-                        units = tuple(u for u in extraction.units if u.validation_status == "valid")
+                        units = tuple(u for u in extraction.units if u.validation_status == "valid" and
+                                      set(u.source_chunk_ids).issubset({c.chunk_id for c in selected}))
                         # The query selects one pedagogical answer from query-ranked knowledge.
                         if units:
                             vectors = self.embedding.embed_batch([u.content for u in units])
@@ -303,7 +313,9 @@ class BenchmarkRunner:
             raise ValueError("Methods used different inference models; traces saved, comparison refused")
         comparison = {}
         artifact_ids = {r["artifact_id"] for r in rows}
-        if any(h.artifact_id not in artifact_ids or h.gold_record_id not in gold_by_id for h in human_evaluations):
+        gold_for_artifact = {r["artifact_id"]: next(q.gold_record_id for q in config.queries if q.query_id == r["query_id"]) for r in rows}
+        if any(h.artifact_id not in artifact_ids or h.gold_record_id not in gold_by_id or
+               h.gold_record_id != gold_for_artifact[h.artifact_id] for h in human_evaluations):
             raise ValueError("Human evaluation references an unknown artifact or gold record")
         for method in config.methods:
             samples = [r for r in rows if r["method"] == method]

@@ -20,7 +20,7 @@ from ..contracts.retrieval import RAGContext
 from ..dataset.files import DatasetFileValidator, load_dataset_file
 from ..dataset.splitting import split_dataset
 from ..evaluation.benchmark import BenchmarkConfig, BenchmarkRunner, render_benchmark_report
-from ..evaluation.gold import GoldDataset, HumanEvaluationRecord
+from ..evaluation.gold import GoldDataset, HumanEvaluationRecord, validate_gold_sources
 from ..generation.services import StructuredContentGenerator
 from ..knowledge.extraction import ExtractionResult, KnowledgeExtractionService
 from ..parsing import PyMuPDFParser
@@ -61,6 +61,9 @@ def register_commands(commands) -> None:
     p.add_argument("manifest", type=Path)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--test-fraction", type=float, default=.2)
+    p = command("gold-validate", "Validate gold schema and exact source-page evidence")
+    p.add_argument("gold", type=Path)
+    p.add_argument("--parsed", type=Path, action="append", required=True)
     p = command("pdf-parse", "Parse a local PDF with pages, raw text and diagnostics")
     p.add_argument("pdf", type=Path)
     p.add_argument("--document-id", required=True)
@@ -174,6 +177,14 @@ def execute(args) -> int:
             reference = DocumentReference(document_id=args.document_id, source_ref="cli-local-input",
                 sha256=digest, dataset_version=args.dataset_version)
         write_output(args.output, PyMuPDFParser().parse(args.pdf, reference=reference, config=config))
+    elif args.command == "gold-validate":
+        gold = GoldDataset.model_validate(read_json(args.gold))
+        sources = tuple(ParsedDocument.model_validate(read_json(path)) for path in args.parsed)
+        findings = validate_gold_sources(gold, sources)
+        write_output(args.output, {"provenance": gold.provenance, "findings": findings,
+            "status": "invalid" if any(findings.values()) else "source_references_verified",
+            "limitation": "Verified source quotes do not establish answer correctness or annotation expertise."})
+        return 1 if any(findings.values()) else 0
     elif args.command == "pdf-clean":
         parsed = ParsedDocument.model_validate(read_json(args.parsed))
         write_output(args.output, TextCleaner().clean(parsed, verified_noise_block_ids=tuple(args.verified_noise_id)))

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import AwareDatetime, model_validator
+from pydantic import AwareDatetime, Field, StrictBool, model_validator
 
 from ..contracts.base import ContractModel, Identifier, NonEmptyStr, PositiveInt, SHA256
 
@@ -31,8 +31,8 @@ class GoldRecord(ContractModel):
     options: dict[str, NonEmptyStr] | None = None
     correct_option_id: Identifier | None = None
     relevant_chunk_ids: tuple[Identifier, ...] = ()
-    relevant_chunks_by_method: dict[str, tuple[Identifier, ...]] = {}
-    relevance_labels_complete: bool = False
+    relevant_chunks_by_method: dict[str, tuple[Identifier, ...]] = Field(default_factory=dict)
+    relevance_labels_complete: StrictBool = False
 
     @model_validator(mode="after")
     def check_annotation(self) -> "GoldRecord":
@@ -54,6 +54,8 @@ class GoldRecord(ContractModel):
             raise ValueError("Only MCQ records carry options")
         if len(self.relevant_chunk_ids) != len(set(self.relevant_chunk_ids)):
             raise ValueError("Relevance IDs must be unique")
+        if any(len(ids) != len(set(ids)) for ids in self.relevant_chunks_by_method.values()):
+            raise ValueError("Method relevance IDs must be unique")
         return self
 
 
@@ -70,17 +72,43 @@ class GoldDataset(ContractModel):
         if len(ids) != len(set(ids)):
             raise ValueError("Gold record IDs must be unique")
         groups: dict[str, set[str]] = {}
+        hashes: dict[str, str] = {}
         for record in self.records:
             if self.provenance == "human_annotated" and record.annotation_status != "human_reviewed":
                 raise ValueError("Human gold requires reviewed records")
             if self.provenance == "developer_fixture" and record.annotation_status == "human_reviewed":
                 raise ValueError("Do not relabel a fixture as human annotation")
             for evidence in record.evidence:
+                previous = hashes.setdefault(evidence.source_document, evidence.source_sha256)
+                if previous != evidence.source_sha256:
+                    raise ValueError("Gold references conflicting hashes for one document")
                 for key in ("doc:" + evidence.source_document, "sha:" + evidence.source_sha256):
                     groups.setdefault(key, set()).add(record.split)
         if any(len(splits) > 1 for splits in groups.values()):
             raise ValueError("Gold document/hash leakage across development/test")
         return self
+
+
+def validate_gold_sources(dataset: GoldDataset, parsed_documents) -> dict[str, tuple[str, ...]]:
+    """Audit exact quotes against immutable parsed pages; never manufacture gold."""
+    documents = {doc.document_id: doc for doc in parsed_documents}
+    if len(documents) != len(parsed_documents):
+        raise ValueError("Parsed gold sources must have unique document IDs")
+    findings = {}
+    for record in dataset.records:
+        issues = []
+        for evidence in record.evidence:
+            source = documents.get(evidence.source_document)
+            if source is None:
+                issues.append("source_document_missing")
+            elif source.dataset_version != dataset.dataset_version or source.sha256 != evidence.source_sha256:
+                issues.append("source_version_or_hash_mismatch")
+            elif evidence.source_page > source.page_count:
+                issues.append("source_page_out_of_range")
+            elif evidence.quote not in source.pages[evidence.source_page - 1].raw_text:
+                issues.append("gold_quote_not_found_at_source_page")
+        findings[record.record_id] = tuple(dict.fromkeys(issues))
+    return findings
 
 
 class HumanEvaluationRecord(ContractModel):

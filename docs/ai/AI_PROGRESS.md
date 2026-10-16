@@ -30,6 +30,14 @@ Nghiệm thu CLI: **275 passed, 1 skipped**. Chạy terminal thực:
 exit 0; 5 candidates, không generation failure. Các output là fixture/simulation,
 được Git ignore, không phải benchmark corpus mục tiêu.
 
+Nhóm kiểm định: thêm negative tests citation/MCQ/contradiction/uncertain grounding,
+semantic similarity với xác nhận/khác nghĩa, và từng trọng số DQS. Gold quote được
+đối chiếu trang/hash thực bằng API và `gold-validate`; benchmark dùng nhãn khác
+chunker, label correctness/coverage riêng và chặn gold giả trước inference.
+EduMind benchmark theo đúng thứ tự extract → embedding/retrieval → generation.
+Gemini adapter giới hạn byte request; smoke extraction API thật opt-in đã có.
+Full suite: **291 passed, 2 skipped** (Gemini/BGE chưa được bật). `pip check` sạch.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).
