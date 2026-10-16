@@ -31,6 +31,24 @@ class FixtureLLMProvider:
             output = self._extract(request.user_data)
         elif request.task.startswith("content_generate:"):
             output = self._generate(request.task.split(":", 1)[1], request.user_data)
+        elif request.task == "baseline_answer":
+            sources = request.user_data["sources"]
+            if not sources:
+                raise fail("insufficient_fixture_context", "No baseline source text", "fixture_provider")
+            # Lexical selection is a deterministic plumbing fixture, not LLM inference.
+            query_words = set(re.findall(r"\w+", request.user_data["question"].casefold()))
+            choices = []
+            for source in sources:
+                for match in re.finditer(r"[^\n.!?]+[.!?]*", source["text"]):
+                    quote = match.group().strip()
+                    if quote:
+                        start = match.start() + len(match.group()) - len(match.group().lstrip())
+                        score = len(query_words.intersection(re.findall(r"\w+", quote.casefold())))
+                        choices.append((score, source["chunk_id"], start, quote))
+            if not choices:
+                raise fail("insufficient_fixture_context", "No baseline sentences", "fixture_provider")
+            _, chunk_id, start, quote = max(choices, key=lambda item: item[0])
+            output = {"answer": quote, "citations": [{"chunk_id": chunk_id, "quote": quote, "start": start, "end": start + len(quote)}]}
         else:
             raise fail("unsupported_fixture_task", "Fixture provider does not support this task", "fixture_provider")
         return LLMResponse(text=json.dumps(output, ensure_ascii=False), metadata=ProviderMetadata(

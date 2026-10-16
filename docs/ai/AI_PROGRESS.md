@@ -13,6 +13,11 @@ Mỗi nhóm nghiệm thu được commit và push riêng theo yêu cầu ngườ
 Nghiệm thu nhóm evaluation: `python -m pytest ai_core/tests -q` →
 **266 passed, 1 skipped**; chưa có gold dataset nghiên cứu hoặc inference thật.
 
+Nhóm benchmark: runner A/B/EduMind chạy trên PDF fixture thực, ghi raw prediction,
+provider traces, version/config, lỗi, JSON/CSV/Markdown và các metric có scope rõ.
+Giới hạn calls, quyền, hash, split và chế độ fixture/real được kiểm tra. Full suite:
+**270 passed, 1 skipped**. Chưa chạy benchmark nghiên cứu với Gemini/BGE/gold thật.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).

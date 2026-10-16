@@ -31,6 +31,7 @@ class GoldRecord(ContractModel):
     options: dict[str, NonEmptyStr] | None = None
     correct_option_id: Identifier | None = None
     relevant_chunk_ids: tuple[Identifier, ...] = ()
+    relevant_chunks_by_method: dict[str, tuple[Identifier, ...]] = {}
     relevance_labels_complete: bool = False
 
     @model_validator(mode="after")
@@ -91,6 +92,7 @@ class HumanEvaluationRecord(ContractModel):
     annotator_ref: Identifier | None = None
     reviewed_at: AwareDatetime | None = None
     rubric_version: NonEmptyStr
+    concept_ids: tuple[Identifier, ...] = ()
 
     @model_validator(mode="after")
     def reviewed_identity(self) -> "HumanEvaluationRecord":
