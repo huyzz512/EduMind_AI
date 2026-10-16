@@ -1,5 +1,20 @@
 # Tiến độ triển khai AI Core
 
+## Cập nhật tiếp tục — 16/10/2026
+
+Đã xác minh baseline hiện tại: **255 passed, 1 skipped**. Dataset JSON/JSONL,
+file status validation đã có implementation; báo cáo chat trước đó đánh dấu
+thiếu phần này chưa chính xác. Đã bổ sung gold annotation schemas, kiểm tra
+document/hash leakage, human review records và metric có mẫu số/phương pháp rõ.
+Thứ tự tiếp theo: benchmark runner/baselines → CLI end-to-end → coverage tests
+và real-provider smoke test opt-in → contracts/schema exports → handover/research.
+Mỗi nhóm nghiệm thu được commit và push riêng theo yêu cầu người dùng.
+
+Nghiệm thu nhóm evaluation: `python -m pytest ai_core/tests -q` →
+**266 passed, 1 skipped**; chưa có gold dataset nghiên cứu hoặc inference thật.
+
+Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
+
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).
 
 Yêu cầu mới cho phép hoàn thiện liên tục toàn bộ Data & AI độc lập, cài
