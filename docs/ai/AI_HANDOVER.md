@@ -42,8 +42,8 @@ production và kiểm định model thật cần thực hiện thêm trước kh
 Upload/storage/hash → worker → persistence/readback; tenant/document isolation;
 pgvector model metadata/filter parity với LocalVectorStore; retry/idempotency;
 accepted-only serving; quiz answer/mastery atomicity; source version migration;
-timeout/resource limits; real Gemini và BGE staging smoke. Đây chưa là test đã
-thực hiện trong workspace AI-only.
+timeout/resource limits; BGE staging smoke và Gemini staging ngoài smoke synthetic
+nhỏ đã pass. Đây chưa là test tích hợp đầy đủ trong workspace AI-only.
 
 ## Điều kiện cần người dùng/nhóm cung cấp
 
@@ -54,7 +54,8 @@ AI Core không tự giả lập những điều kiện này thành nghiệm thu 
 
 ## Kiểm chứng hiện tại
 
-294 passed, 2 skipped (real Gemini/BGE). Python3.13 Windows/lightweight dependencies
+Default suite: 294 passed, 2 skipped (opt-in real Gemini/BGE); real Gemini smoke đã
+pass riêng với `gemini-3.5-flash-lite`. Python3.13 Windows/lightweight dependencies
 đã được kiểm tra; pip check sạch. PDF synthetic và algorithms chạy thật. Provider
 inference trong default tests là fixture/injected. OCR, target-corpus benchmark,
 human correctness, deployment và learner efficacy chưa được kiểm chứng.

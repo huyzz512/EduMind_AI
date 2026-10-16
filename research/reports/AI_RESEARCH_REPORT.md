@@ -31,7 +31,8 @@ Gold source quotes được audit theo document hash, dataset version và raw pa
 Engineering environment đã đọc trực tiếp: Windows AMD64, CPython 3.13.12, PyMuPDF
 1.28.2, NumPy 2.5.4, Pydantic 2.14.1, pytest 9.1.1. Lightweight dependencies hợp lệ
 qua pip check. Chưa cài/kiểm định FlagEmbedding/torch runtime hoặc BGE weights.
-Chưa gọi Gemini. Proposed model ID không chứng minh quyền hoặc availability.
+Real extraction smoke đã pass với `gemini-3.5-flash-lite`; kết quả này chỉ xác minh
+kết nối và schema trên nguồn synthetic, không chứng minh chất lượng nghiên cứu.
 
 Default mode fixture_test: deterministic extractive provider và hashed lexical
 vectors. BKT mode simulated_test. Real modes cần credentials, ngân sách được cấp,
@@ -113,7 +114,7 @@ grounding khác nhau. Source Coverage không phải raw character recovery recal
 ## 8. Results
 
 **Kết quả nghiên cứu: NOT YET EVALUATED.** Chưa có corpus mục tiêu, human gold,
-real Gemini/BGE inference, measured API cost hoặc learner study.
+real Gemini benchmark/BGE inference, measured API cost hoặc learner study.
 
 | Chỉ tiêu đề xuất | Mục tiêu | Kết quả nghiên cứu |
 | --- | --- | --- |

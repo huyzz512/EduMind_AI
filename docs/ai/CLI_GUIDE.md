@@ -77,12 +77,14 @@ it cannot infer user authorization. Optional `--concept-id` intersects the scope
 ## Gemini real mode
 
 Supply credentials in the process environment, never JSON files or Git:
-`GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and optionally `EDUMIND_AI_LLM_MODEL`,
+`GEMINI_API_KEY` (or `GOOGLE_API_KEY`). The default model is
+`gemini-3.5-flash-lite`; optionally override it with `EDUMIND_AI_LLM_MODEL`.
 `EDUMIND_AI_LLM_TIMEOUT_SECONDS`, `EDUMIND_AI_LLM_MAX_RETRIES`. Model choice and
 account access must be verified before inference. `--mode real` also requires
 `--allow-paid-inference` on extraction/generation/demo. CLI configuration does not
 approve commercial calls in an agent session; obtain that approval separately.
-The current work has not made a paid call.
+The opt-in extraction smoke passed with `gemini-3.5-flash-lite` on 16/10/2026;
+this does not authorize or substitute for a paid benchmark run.
 
 The opt-in transport/extraction smoke test is:
 

@@ -14,6 +14,9 @@ from edumind_ai_core.contracts.base import (
 )
 
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
 class AIConfig(ContractModel):
     """Initial processing policy; defaults are proposals, not tuned parameters."""
 
@@ -23,7 +26,7 @@ class AIConfig(ContractModel):
     ocr_enabled: StrictBool = False
     chunk_size_tokens: PositiveInt = 512
     chunk_overlap_tokens: NonNegativeInt = 64
-    llm_model: NonEmptyStr = "gemini-2.5-flash"
+    llm_model: NonEmptyStr = DEFAULT_GEMINI_MODEL
     llm_timeout_seconds: Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)] = 30.0
     llm_max_retries: Annotated[int, Field(strict=True, ge=0, le=5)] = 2
     embedding_model: NonEmptyStr = "BAAI/bge-m3"

@@ -81,9 +81,10 @@ chưa xác minh. Coverage tự động trong gate là extracted-concept scope, k
 
 ## Mức kiểm chứng hiện có
 
-294 tests đạt, 2 smoke tests thật skip. PDF fixture thực và thuật toán chạy local;
-Gemini transport và BGE loader được inject trong unit tests. Chưa có real Gemini,
-real BGE, pilot corpus, human gold hay learner efficacy study. Không thay thế
+294 tests đạt, 2 opt-in smoke tests skip trong default suite. PDF fixture thực và
+thuật toán chạy local; Gemini transport và BGE loader được inject trong unit tests.
+Real Gemini extraction smoke đã pass riêng với `gemini-3.5-flash-lite`; chưa có real
+BGE, pilot corpus, human gold hay learner efficacy study. Không thay thế
 production authentication/transaction hoặc chứng minh research targets bằng fixture.
 
 OCR engine chưa triển khai; detector trả needs_ocr/ocr_unavailable. Layout và

@@ -55,7 +55,9 @@ def test_config_env_key_and_model_precedence():
     settings = GeminiProviderConfig.from_env({"GEMINI_API_KEY": "first", "GOOGLE_API_KEY": "second", "EDUMIND_AI_LLM_MODEL": "configurable-model", "EDUMIND_AI_LLM_MAX_RETRIES": "1"})
     assert settings.api_key.get_secret_value() == "first"
     assert settings.model == "configurable-model" and settings.max_retries == 1
-    assert GeminiProviderConfig.from_env({"GOOGLE_API_KEY": "second"}).api_key.get_secret_value() == "second"
+    defaults = GeminiProviderConfig.from_env({"GOOGLE_API_KEY": "second"})
+    assert defaults.api_key.get_secret_value() == "second"
+    assert defaults.model == "gemini-3.5-flash-lite"
 
 
 @pytest.mark.parametrize("env", [{}, {"GEMINI_API_KEY": " "}, {"GEMINI_API_KEY": "secret", "EDUMIND_AI_LLM_MAX_RETRIES": "not-number"}])

@@ -7,8 +7,9 @@ Ngày: 16/10/2026 (Asia/Saigon).
 **24/24 mục deliverable AI Core Engineering đã có implementation/tài liệu và có
 kiểm chứng offline phù hợp với phạm vi từng mục.** Đây là phép đếm checklist Phần
 15 của super prompt, không phải phần trăm hoàn thành nghiên cứu/model production.
-Embedding/Gemini được verified ở mức adapter bằng fake loader/injected transport;
-chưa verified inference thật. Experimental Validation vẫn chờ điều kiện bên ngoài.
+Embedding được verified bằng fake loader và Gemini bằng injected transport; real
+Gemini extraction smoke đã pass với `gemini-3.5-flash-lite`. Experimental Validation
+trên corpus/human gold vẫn chờ điều kiện bên ngoài.
 
 | # | Checklist | Evidence / mức kiểm chứng |
 | --- | --- | --- |
@@ -51,7 +52,7 @@ Paths dưới đây tương đối với `ai_core/edumind_ai_core/`.
 | `parsing/pymupdf_parser.py` | bytes/Path + reference → pages/blocks/metadata/diagnostics | test_pdf_pipeline, test_document_contracts | Real synthetic PDFs; OCR chưa có, layout chưa bảo đảm |
 | `cleaning/text.py` | parsed → raw+cleaned model; NFC/whitespace/boundary suggestions | test_pdf_pipeline | Verified; changed offsets có unknown mapping |
 | `chunking/structure.py`, `pipeline.py` | cleaned → chunks; structure/paragraph/token budgets + stable IDs | test_pdf_pipeline | Verified; whitespace words không phải model tokens |
-| `providers/{base,fixture,gemini,structured}.py` | versioned requests → text/schema/metadata/errors | test_providers, test_real_gemini | Injected HTTP verified; Gemini smoke skipped; paid inference chưa chạy |
+| `providers/{base,fixture,gemini,structured}.py` | versioned requests → text/schema/metadata/errors | test_providers, test_real_gemini | Injected HTTP verified; real Gemini smoke pass riêng với gemini-3.5-flash-lite |
 | `knowledge/{extraction,normalization}.py`, `evidence/linking.py` | chunks → concepts/units/evidence/issues | test_knowledge | Fixture verified; paraphrases cần independent support review |
 | `embeddings/service.py` | texts → validated dense vectors + metadata | test_embeddings | Fixture/fake loader verified; BGE inference/runtime chưa kiểm định |
 | `retrieval/{store,service}.py` | vectors/query/scope → ranked hits/RAGContext | test_retrieval | Local NumPy verified; pgvector/auth caller thuộc Đại |
@@ -66,8 +67,9 @@ Paths dưới đây tương đối với `ai_core/edumind_ai_core/`.
 ## C. Kết quả kiểm thử
 
 Full suite: **296 collected = 294 passed + 0 failed + 2 skipped**.
-Hai skipped: real BGE CPU smoke và real Gemini extraction smoke. Default suite
-không tải model, không gọi paid API. 82 tests nền tảng vẫn nằm trong regression.
+Hai default-suite skips: real BGE CPU smoke và opt-in real Gemini extraction smoke.
+Gemini smoke đã pass khi chạy riêng; default suite không tải model hoặc gọi paid API.
+82 tests nền tảng vẫn nằm trong regression.
 Test count tăng từ baseline audit 255 passed/1 skipped; không bỏ test để tăng pass.
 
 Offline integrations gồm PDF → chunks; extraction/evidence; local index → RAG;
@@ -88,8 +90,9 @@ call/attempt/token usage khi có và export JSON/CSV/Markdown. Baseline A/B/EduM
 `benchmark-evaluate` hỗ trợ review sau inference trên saved outputs, kiểm fingerprint
 answer/citations và rubric để không áp nhãn cũ cho câu trả lời mới; không gọi lại API.
 
-Corpus mục tiêu: chưa cung cấp. Human gold: chưa cung cấp. Real Gemini/BGE: chưa
-chạy. Research baselines/target metrics/API cost/learner outcomes: **NOT YET EVALUATED**.
+Corpus mục tiêu: chưa cung cấp. Human gold: chưa cung cấp. Real Gemini smoke đã pass;
+real BGE và Gemini benchmark chưa chạy. Research baselines/target metrics/API cost/
+learner outcomes: **NOT YET EVALUATED**.
 Report đầy đủ tại [AI_RESEARCH_REPORT.md](../../research/reports/AI_RESEARCH_REPORT.md).
 
 ## E. Phối hợp với Phạm Quốc Đại
@@ -108,7 +111,7 @@ Chi tiết [AI_HANDOVER.md](AI_HANDOVER.md). Các phần này chưa được s�
 ## F. Điều kiện người dùng cần cung cấp
 
 1. Corpus PDF có quyền sử dụng và các quyết định permission được ghi lại.
-2. Gemini key/account access cùng ngân sách được phê duyệt cho smoke/benchmark.
+2. Phê duyệt ngân sách/phạm vi trước khi chạy Gemini benchmark nhiều request.
 3. Phê duyệt và cung cấp local BGE weights/runtime/resources; chốt pinned revision.
 4. Human gold labels, reviewer references, rubric và frozen development/test split.
 5. Review/calibrate thresholds/BKT assumptions; xem xét benchmark/error analysis.
@@ -141,7 +144,7 @@ fixture gate accepted. Không dùng kết quả này để chứng minh quality 
 1. AI Core Engineering đủ checklist 24 deliverables với evidence offline nêu trên.
 2. PDF synthetic thực, local processing/search/quality math và BKT/selection đã chạy.
 3. Extraction/generation trong default suite dùng deterministic provider; Gemini
-   transport/BGE loader mới kiểm bằng injected responses/fake model.
+   có thêm một real extraction smoke, còn BGE loader mới kiểm bằng fake model.
 4. Chờ real models, pilot corpus và human gold cho nghiệm thu thực nghiệm.
 5. Đại tiếp nhận API/database/vector adapter/transactions/UI/deployment.
 6. Có thể bắt đầu tích hợp service contracts; chưa coi production/model research

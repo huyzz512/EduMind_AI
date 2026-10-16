@@ -13,13 +13,14 @@ from urllib.request import Request, urlopen
 
 from pydantic import Field, SecretStr, field_validator
 
+from edumind_ai_core.config import DEFAULT_GEMINI_MODEL
 from edumind_ai_core.contracts.base import ContractModel, NonEmptyStr
 from edumind_ai_core.contracts.errors import AICoreError, fail
 from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
 
 
 class GeminiProviderConfig(ContractModel):
-    model: NonEmptyStr = "gemini-2.5-flash"
+    model: NonEmptyStr = DEFAULT_GEMINI_MODEL
     api_key: SecretStr = Field(exclude=True, repr=False)
     timeout_seconds: Annotated[float, Field(gt=0, le=300, allow_inf_nan=False)] = 30.0
     max_retries: Annotated[int, Field(strict=True, ge=0, le=5)] = 2
@@ -51,7 +52,7 @@ class GeminiProviderConfig(ContractModel):
         try:
             return cls(
                 api_key=SecretStr(key),
-                model=env.get("EDUMIND_AI_LLM_MODEL", "gemini-2.5-flash"),
+                model=env.get("EDUMIND_AI_LLM_MODEL", DEFAULT_GEMINI_MODEL),
                 timeout_seconds=float(env.get("EDUMIND_AI_LLM_TIMEOUT_SECONDS", "30")),
                 max_retries=int(env.get("EDUMIND_AI_LLM_MAX_RETRIES", "2")),
             )

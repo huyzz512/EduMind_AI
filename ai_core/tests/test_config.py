@@ -28,6 +28,7 @@ def test_environment_overrides_are_explicit_and_unrelated_variables_are_ignored(
 def test_empty_environment_uses_documented_proposal_defaults():
     config = AIConfig.from_env({})
     assert config.ocr_enabled is False
+    assert config.llm_model == "gemini-3.5-flash-lite"
     assert config.llm_max_retries == 2
     assert config.max_document_bytes == 52428800
 

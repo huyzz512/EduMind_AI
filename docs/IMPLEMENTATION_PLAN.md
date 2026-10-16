@@ -43,7 +43,7 @@ Docker được kết luận theo các vị trí và registry đã kiểm tra; c
 
 ## 3. Kiến trúc và cấu trúc thư mục đề xuất
 
-Frontend Next.js/TypeScript/Tailwind gọi API FastAPI. Backend chịu trách nhiệm nghiệp vụ, xử lý PDF bằng PyMuPDF, RAG, Quality Gate và BKT. PostgreSQL lưu dữ liệu nghiệp vụ cùng vector qua pgvector; BGE-M3 tạo embedding; Gemini 2.5 Flash được truy cập qua LLM Gateway. React Flow hiển thị mindmap. File storage dùng S3-compatible hoặc MinIO; PaddleOCR là nhánh dự phòng cho PDF scan theo tài liệu.
+Frontend Next.js/TypeScript/Tailwind gọi API FastAPI. Backend chịu trách nhiệm nghiệp vụ, xử lý PDF bằng PyMuPDF, RAG, Quality Gate và BKT. PostgreSQL lưu dữ liệu nghiệp vụ cùng vector qua pgvector; BGE-M3 tạo embedding; Gemini 3.5 Flash-Lite được truy cập qua LLM Gateway. React Flow hiển thị mindmap. File storage dùng S3-compatible hoặc MinIO; PaddleOCR là nhánh dự phòng cho PDF scan theo tài liệu.
 
 Cấu trúc dưới đây là **đề xuất cho các Sprint**, chưa phải các thư mục/mã nguồn đã được tạo:
 
@@ -136,7 +136,7 @@ Các quyết định kỹ thuật dưới đây là đề xuất triển khai c�
 **Công việc:**
 
 - Tạo JSON Schema cho concept, definition, fact, relation và procedure; có difficulty, topic, confidence và source link.
-- Xây LLM Gateway cho Gemini 2.5 Flash, prompt extraction có phiên bản và validation trước lưu.
+- Xây LLM Gateway cho Gemini 3.5 Flash-Lite, prompt extraction có phiên bản và validation trước lưu.
 - Evidence phải tham chiếu chunk có thật và span/page tương ứng; nội dung thiếu nguồn hoặc sai schema được giữ để xem xét, không đưa vào tập đã đạt kiểm định.
 - Tạo embedding BGE-M3 cho chunk và knowledge unit đạt yêu cầu; lưu model/version và thiết kế pgvector index sau khi xác minh dimension/metric.
 - Xây retrieval theo câu hỏi/concept, bộ lọc tài liệu và context có evidence ID. Chuẩn bị Q-A-Evidence triples để đánh giá retrieval/grounding.
@@ -254,7 +254,7 @@ Phân biệt kiểm tra evidence ID hợp lệ với đánh giá nội dung th�
 - Thiết lập WSL2, distro và Docker Desktop/Compose; xác minh virtualization và tài nguyên máy ở bước chuẩn bị môi trường được người dùng chấp thuận.
 - Chọn PDF pilot có quyền sử dụng, lập manifest và quy trình gán nhãn gold set.
 - Chọn S3-compatible/MinIO, cách chạy job/worker và phạm vi tài khoản người học cho MVP.
-- Xác minh Gemini 2.5 Flash qua tài khoản API thực tế, cấu hình secret bên ngoài Git, chốt ngân sách và fallback khi API lỗi. Chưa gọi API hoặc kiểm tra khả dụng model ở bước này.
+- Gemini 3.5 Flash-Lite đã pass extraction smoke qua tài khoản API thực tế; tiếp tục giữ secret bên ngoài Git, chốt ngân sách và fallback trước benchmark hoặc vận hành.
 - Chốt dependency và cách triển khai embedding theo CPU/GPU/RAM thực tế; cấu hình OCR dự phòng theo nhu cầu dataset.
 
 Các mục này là điều kiện và quyết định cho bước tiếp theo, không phải yêu cầu cài đặt ngay. Chờ người dùng xác nhận trước khi tạo ứng dụng hoặc thay đổi môi trường.

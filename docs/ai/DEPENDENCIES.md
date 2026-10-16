@@ -12,7 +12,7 @@ Không thay Python/PATH hay cấu hình hệ thống.
 | NumPy | >=2,<3 | 2.5.4 | Local vectors/search và validation |
 | pytest | >=8.3,<10; test extra | 9.1.1 | 294 passed, 2 skipped |
 | FlagEmbedding | optional embedding extra | Chưa cài/xác minh | Fake loader tests; real BGE smoke chờ approved assets/runtime |
-| Gemini REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests, real smoke chờ API authorization/key |
+| Gemini REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests và real extraction smoke với gemini-3.5-flash-lite đã pass |
 | OCR engine | Chưa thêm | Không có | Chỉ detection; opt-in OCR trả ocr_unavailable |
 | PostgreSQL/pgvector | Ngoài AI package | Không triển khai | Đại cung cấp adapter và schema/migrations |
 
@@ -26,7 +26,7 @@ công cần chốt riêng versions/wheels/device và snapshot runtime phù hợp
 
 AIConfig đọc `EDUMIND_AI_*` khi caller gọi `from_env()`; không tự nạp .env.
 Default: max bytes 50 MiB, max pages 500, chunk target/max 512 words, overlap 64,
-OCR false, proposed LLM model gemini-2.5-flash, timeout 30s, retries 2, embedding
+OCR false, default LLM model gemini-3.5-flash-lite, timeout 30s, retries 2, embedding
 model BAAI/bge-m3 và batch 8. Chưa tuning. Pipeline chunker kế thừa chunk policy từ
 recorded AIConfig khi không truyền ChunkConfig riêng. CLI flags/config override
 được mô tả tại [CLI_GUIDE.md](CLI_GUIDE.md).

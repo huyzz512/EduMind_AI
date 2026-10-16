@@ -14,7 +14,7 @@ validation hoặc hoàn thành production integration.
 | Nhóm | Trạng thái engineering | Kiểm chứng / giới hạn |
 | --- | --- | --- |
 | Dataset/PDF/clean/chunk/source | Implemented + Verified | PDF fixture thực, JSON/JSONL/hash/rights/split; OCR engine chưa có |
-| Knowledge/evidence/providers | Implemented + adapter/fixture Verified | Không real Gemini inference |
+| Knowledge/evidence/providers | Implemented + Verified | Adapter/fixture và real Gemini extraction smoke với gemini-3.5-flash-lite đã pass |
 | Embedding/local vectors/RAG | Implemented + adapter/local Verified | Không real BGE inference; pgvector Đại tích hợp |
 | 5 generators/Quality Gate/DQS | Implemented + fixture Verified | Default thresholds uncalibrated; semantic uncertain cần review |
 | BKT/recommendation | Implemented + math/simulation Verified | Parameters assumed; chưa learner study |
@@ -25,7 +25,8 @@ validation hoặc hoàn thành production integration.
 ## Kiểm chứng gần nhất
 
 - Full suite: **294 passed, 0 failed, 2 skipped** (296 tests).
-- Skips: optional real BGE-M3 CPU và real Gemini extraction smoke.
+- Default-suite skips: optional real BGE-M3 CPU và opt-in real Gemini extraction smoke.
+- Real Gemini smoke đã được chạy riêng và pass với `gemini-3.5-flash-lite` ngày 16/10/2026.
 - Baseline lúc bắt đầu lượt tiếp tục: 255 passed, 1 skipped; giữ regression nền tảng.
 - `pip check`: No broken requirements found.
 - CPython3.13.12 AMD64, PyMuPDF1.28.2, NumPy2.5.4, Pydantic2.14.1, pytest9.1.1.
@@ -60,7 +61,7 @@ completion report và handover; xem Git log cho hash của chính commit đó.
 
 1. Corpus PDF hợp pháp và permission decisions, development/test split đã review.
 2. Human reviewers/gold labels và rubric; calibrate gate/semantic/BKT trên development.
-3. Gemini API credentials/account/model access và ngân sách đã được phê duyệt.
+3. Phê duyệt ngân sách/phạm vi trước khi chạy Gemini benchmark nhiều request.
 4. Approved local BGE weights, pinned revision, optional runtime và máy đủ tài nguyên.
 5. Đại tích hợp storage/API/jobs/pgvector/persistence/transactions/auth/UI/deployment.
 

@@ -5,8 +5,9 @@ cleaning/chunking có nguồn, extraction/evidence, Gemini và BGE adapters, loc
 retrieval/RAG, năm loại học liệu, Quality Gate/DQS, BKT/recommendation, gold metrics,
 benchmark A/B/EduMind và CLI end-to-end.
 
-Nghiệm thu 16/10/2026: **294 passed, 2 skipped**. Hai smoke test thật chờ Gemini
-API và BGE-M3 local. Các kết quả model trong default suite là fixture/injected
+Nghiệm thu 16/10/2026: **294 passed, 2 skipped** trong default suite; smoke test
+Gemini thật đã pass riêng với `gemini-3.5-flash-lite`, còn BGE-M3 local chưa chạy.
+Các kết quả model trong default suite là fixture/injected
 responses; PDF, thuật toán và local vector math chạy thật. Chưa có benchmark nghiên
 cứu trên corpus mục tiêu, human gold hoặc người học thật.
 
@@ -60,9 +61,11 @@ terminal và pytest, bao gồm từng loại học liệu, BKT, benchmark và ex
 ## Cấu hình model thật
 
 Fixture mode không đọc key hoặc tải model. Gemini lấy `GEMINI_API_KEY` hoặc
-`GOOGLE_API_KEY`; model qua `EDUMIND_AI_LLM_MODEL`, timeout/retry qua provider
+`GOOGLE_API_KEY`; model mặc định là `gemini-3.5-flash-lite` và có thể ghi đè qua
+`EDUMIND_AI_LLM_MODEL`, timeout/retry qua provider
 environment. `--mode real` và `--allow-paid-inference` là opt-in rõ ràng cho LLM.
-Không commit credentials hoặc ghi chúng trong prompt. Chưa gọi paid API trong lượt này.
+Không commit credentials hoặc ghi chúng trong prompt. Smoke thật chỉ xác minh kết
+nối/schema trên nguồn synthetic nhỏ, không phải benchmark chất lượng.
 
 BGE cần extra `embedding`, existing local weights, `EDUMIND_BGE_LOCAL_PATH` và
 `EDUMIND_BGE_REVISION` là pinned 40-hex commit. Extra này chưa được cài/kiểm định
