@@ -15,7 +15,7 @@
   ],
   "document_id": "developer-fixture",
   "extraction_model": "extractive-fixture-v1",
-  "prompt_version": "knowledge-extraction-v1",
+  "prompt_version": "knowledge-extraction-v2",
   "validation_status": "valid",
   "mode": "fixture_test",
   "dataset_version": "contract-fixture-v1",

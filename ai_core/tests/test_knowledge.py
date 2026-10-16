@@ -104,6 +104,29 @@ def test_invalid_evidence_never_valid_knowledge(field,value,expected):
     assert any(expected in issue.code for issue in result.issues)
 
 
+def test_unique_exact_quote_realigns_bad_provider_offsets_conservatively():
+    text = "TCP is a transport protocol.\nUDP is a datagram protocol.\nIP is a network protocol."
+    def mutate(data):
+        data["units"][-1]["evidence"][0]["chunk_end"] -= 1
+    result = extract([source(text)], provider=OutputProvider(mutate=mutate), topic="networks")
+    reference = result.evidence[-1]
+    assert result.status == "valid"
+    assert reference.quote == "IP is a network protocol."
+    assert reference.chunk_start == 57 and reference.chunk_end == len(text)
+    assert "evidence_offsets_realigned" in result.units[-1].warnings
+    request = result.units[-1].prompt_version
+    assert request == "knowledge-extraction-v2"
+
+
+def test_repeated_quote_with_bad_offsets_is_not_silently_realigned():
+    text = "Cell is a unit. Cell is a unit."
+    def mutate(data):
+        data["units"][0]["evidence"][0].update(chunk_start=1, chunk_end=16)
+    result = extract([source(text)], provider=OutputProvider(mutate=mutate))
+    assert result.status == "invalid"
+    assert any(issue.code == "invalid_evidence_quote" for issue in result.issues)
+
+
 def test_existing_reference_not_proof_paraphrase_is_uncertain():
     def mutate(data):
         data["units"][0]["content"]="Plants produce energy using sunlight."

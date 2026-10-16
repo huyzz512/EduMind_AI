@@ -91,11 +91,20 @@ class EvidenceLinker:
         if draft.document_id != document_id:
             raise fail("evidence_document_mismatch", "Evidence and claim documents differ", "evidence")
         chunk = SourceChunkMatcher().match(chunks, draft.source_chunk_id, document_id)
-        spans = SourceSpanValidator.slice_source_spans(chunk, draft.chunk_start, draft.chunk_end)
+        start, end = draft.chunk_start, draft.chunk_end
+        if end > len(chunk.text) or chunk.text[start:end] != draft.quote:
+            # Character arithmetic is error-prone for providers. Realign only when
+            # the exact verbatim quote has one unambiguous position in this chunk.
+            # Repeated or absent quotes still fail closed in the validator below.
+            first = chunk.text.find(draft.quote)
+            second = chunk.text.find(draft.quote, first + 1) if first >= 0 else -1
+            if first >= 0 and second < 0:
+                start, end = first, first + len(draft.quote)
+        spans = SourceSpanValidator.slice_source_spans(chunk, start, end)
         status, relevance, method = self.checker.assess(claim, draft.quote)
         reference = EvidenceReference(
             evidence_id=draft.evidence_id, document_id=document_id, source_chunk_id=chunk.chunk_id,
-            quote=draft.quote, chunk_start=draft.chunk_start, chunk_end=draft.chunk_end,
+            quote=draft.quote, chunk_start=start, chunk_end=end,
             page_from=min(span.page_number for span in spans) if spans else chunk.page_from,
             page_to=max(span.page_number for span in spans) if spans else chunk.page_to,
             source_spans=spans, reference_status="valid_reference", relevance=relevance,

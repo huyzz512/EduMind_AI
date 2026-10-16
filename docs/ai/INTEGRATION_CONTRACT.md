@@ -67,6 +67,8 @@ liên kết là payload JSON fixture có thể parse trực tiếp bằng model 
    `unsupported_knowledge_claim` và `uncertain_knowledge_claim` là diagnostics.
 4. **EvidenceReference:** quote đúng chunk offsets, source spans và page range;
    forged quote/document/page/version bị từ chối bởi EvidenceReferenceValidator.
+   Provider offset sai chỉ được realign khi quote verbatim xuất hiện đúng một lần
+   trong chunk; quote lặp hoặc không tồn tại vẫn bị từ chối.
    `valid_reference` không tự chuyển thành `supported_claim`.
 5. **RetrievalResult / RAGContext:** ranks liên tục, IDs unique, metadata model khớp;
    caller cung cấp allowed_document_ids, service lấy giao scope và kiểm tra lại hit.
