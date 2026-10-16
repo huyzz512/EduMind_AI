@@ -10,6 +10,7 @@ from edumind_ai_core.embeddings import FixtureEmbeddingService
 from edumind_ai_core.evaluation.benchmark import BenchmarkConfig, BenchmarkRunner
 from edumind_ai_core.providers.fixture import FixtureLLMProvider
 from edumind_ai_core.evaluation.gold import GoldDataset, HumanEvaluationRecord
+from edumind_ai_core.evaluation.review import evaluate_saved_run
 
 
 def corpus(tmp_path):
@@ -132,3 +133,14 @@ def test_gold_retrieval_labels_and_reviewed_correctness_are_measured(tmp_path):
     with pytest.raises(ValueError, match="prediction fingerprint"):
         runner.run(query_config, manifest, base_directory=tmp_path, output_directory=tmp_path / "stale-label",
                    gold=gold, human_evaluations=(changed_review,))
+    reviewed = evaluate_saved_run(tmp_path / "labelled", reviews, output_directory=tmp_path / "reviewed")
+    assert reviewed["evaluation_source"]["paid_inference_rerun"] is False
+    assert reviewed["provider_call_count"] == 4
+    assert all(g["metrics"]["human_labelled_artifact_rate"]["value"] == 1 for g in reviewed["comparison"].values())
+    with pytest.raises(ValueError, match="fingerprint"):
+        evaluate_saved_run(tmp_path / "labelled", (changed_review,), output_directory=tmp_path / "bad-review")
+    from edumind_ai_core.__main__ import main
+    review_file = tmp_path / "annotations.json"
+    review_file.write_text(json.dumps([r.model_dump(mode="json") for r in reviews]), encoding="utf-8")
+    assert main(["benchmark-evaluate", str(tmp_path / "labelled"), "--human-evaluations", str(review_file),
+                 "--output", str(tmp_path / "cli-review")]) == 0

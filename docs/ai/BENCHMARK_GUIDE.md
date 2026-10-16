@@ -1,5 +1,26 @@
 # Benchmark A/B/EduMind
 
+## Human review sau inference
+
+Chạy benchmark với frozen gold/question IDs trước; người review đọc
+`raw_predictions.json` rồi tạo `HumanEvaluationRecord` JSON/JSONL. Mỗi record dùng
+artifact_id, gold_record_id, prediction_sha256 từ đúng prediction, rubric_version,
+correctness/grounding, concept_ids và review status. Human-reviewed records cần
+annotator_ref và reviewed_at; draft/uncertain không được giả thành nhãn quyết định.
+
+```powershell
+& '.\.venv\Scripts\python.exe' -m edumind_ai_core benchmark-evaluate data/exports/run-001 --human-evaluations data/exports/annotations.json --output data/exports/evaluated-001
+```
+
+Command template này được exercise với saved fixture predictions trong tests.
+`evaluation.review.evaluate_saved_run` tính lại correctness, human grounding,
+gold concept coverage và annotation coverage, xuất JSON/CSV/Markdown vào thư mục
+mới. Không chạy lại inference hoặc tải model. Fingerprint/rubric/source experiment
+identity được kiểm tra, tránh việc sinh câu trả lời mới sau khi người đã chấm câu
+cũ. Báo cáo giữ hash của raw predictions gốc để truy lại dữ liệu đã đánh giá.
+
+## Runner
+
 `evaluation/benchmark.py` supplies `BenchmarkConfig`, `BenchmarkQuery` and
 `BenchmarkRunner.run(config, manifest, base_directory=..., output_directory=...)`.
 Outputs are created exclusively in a new directory. Each prediction is saved

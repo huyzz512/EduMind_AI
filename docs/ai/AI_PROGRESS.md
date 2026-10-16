@@ -48,6 +48,11 @@ Review bổ sung: human labels của benchmark được buộc vào fingerprint 
 và đúng rubric version, tránh áp label cũ cho output mới khi chạy lại cùng query ID.
 Test stale-label đã được bổ sung; schema HumanEvaluationRecord cập nhật tương ứng.
 
+Đã bổ sung saved-run human evaluation (`benchmark-evaluate`) để người đánh giá chấm
+raw predictions sau inference rồi tính metric mà không sinh câu trả lời mới/chi phí
+mới. Fingerprint/rubric/annotation coverage được kiểm tra. Targeted benchmark tests:
+**5 passed**. Tài liệu hướng dẫn có workflow annotation sau inference.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).

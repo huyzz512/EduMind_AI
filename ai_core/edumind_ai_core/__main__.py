@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     except ParserError as error:
         print(json.dumps({"error": error.code.value, "stage": "parsing"}), file=sys.stderr)
         return 2
-    except (ValueError, TypeError, RuntimeError):
+    except (ValueError, TypeError, RuntimeError, KeyError):
         print('{"error": "invalid_input"}', file=sys.stderr)
         return 2
     except OSError:

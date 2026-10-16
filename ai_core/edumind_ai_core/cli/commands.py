@@ -119,6 +119,9 @@ def register_commands(commands) -> None:
     p.add_argument("--human-evaluations", type=Path)
     p.add_argument("--allow-paid-inference", action="store_true")
     p.add_argument("--device", default="cpu")
+    p = command("benchmark-evaluate", "Apply human annotations to saved predictions without inference")
+    p.add_argument("run", type=Path)
+    p.add_argument("--human-evaluations", type=Path, required=True)
     p = command("report-generate", "Render quality or benchmark JSON as Markdown")
     p.add_argument("input", type=Path)
     p = command("demo", "Run PDF-to-content pipeline; defaults to developer-authored fixture PDF")
@@ -253,6 +256,10 @@ def execute(args) -> int:
             gold=GoldDataset.model_validate(read_json(args.gold)) if args.gold else None,
             human_evaluations=tuple(HumanEvaluationRecord.model_validate(r) for r in read_records(args.human_evaluations)) if args.human_evaluations else ())
         return 1 if result["error_counts"] else 0
+    elif args.command == "benchmark-evaluate":
+        from ..evaluation.review import evaluate_saved_run
+        reviews = tuple(HumanEvaluationRecord.model_validate(r) for r in read_records(args.human_evaluations))
+        evaluate_saved_run(args.run, reviews, output_directory=args.output)
     elif args.command == "report-generate":
         raw = read_json(args.input)
         if "comparison" in raw and "experiment_id" in raw:

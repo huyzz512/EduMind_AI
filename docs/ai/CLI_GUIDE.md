@@ -1,5 +1,9 @@
 # AI Core CLI
 
+Ngoài các stage bên dưới, `benchmark-evaluate RUN --human-evaluations LABELS.json
+--output NEW_DIR` áp nhãn vào saved predictions mà không chạy lại model. Xem
+[BENCHMARK_GUIDE.md](BENCHMARK_GUIDE.md) cho fingerprints và annotation workflow.
+
 Run from `D:\EduMind_AI` with the workspace interpreter. All new output paths
 must be unused; each demo/benchmark creates a new directory. JSON/JSONL output is
 UTF-8. Save private input/output under ignored `data/exports/`, never commit it.
