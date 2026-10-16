@@ -1,0 +1,645 @@
+{
+  "$defs": {
+    "AIError": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "default": false,
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "stage": {
+          "minLength": 1,
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "stage"
+      ],
+      "title": "AIError",
+      "type": "object"
+    },
+    "Concept": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "concept_id": {
+          "minLength": 1,
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "minLength": 1,
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "normalized_name": {
+          "minLength": 1,
+          "title": "Normalized Name",
+          "type": "string"
+        },
+        "relationships": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ConceptRelationship"
+          },
+          "title": "Relationships",
+          "type": "array"
+        },
+        "validation_status": {
+          "default": "valid",
+          "enum": [
+            "valid",
+            "needs_review",
+            "invalid"
+          ],
+          "title": "Validation Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "concept_id",
+        "concept_name",
+        "normalized_name"
+      ],
+      "title": "Concept",
+      "type": "object"
+    },
+    "ConceptRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "object_concept_id": {
+          "minLength": 1,
+          "title": "Object Concept Id",
+          "type": "string"
+        },
+        "predicate": {
+          "minLength": 1,
+          "title": "Predicate",
+          "type": "string"
+        },
+        "subject_concept_id": {
+          "minLength": 1,
+          "title": "Subject Concept Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject_concept_id",
+        "predicate",
+        "object_concept_id"
+      ],
+      "title": "ConceptRelationship",
+      "type": "object"
+    },
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_end": {
+          "minimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "claim_status": {
+          "default": "uncertain_claim",
+          "enum": [
+            "supported_claim",
+            "unsupported_claim",
+            "uncertain_claim"
+          ],
+          "title": "Claim Status",
+          "type": "string"
+        },
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "page_from": {
+          "exclusiveMinimum": 0,
+          "title": "Page From",
+          "type": "integer"
+        },
+        "page_to": {
+          "exclusiveMinimum": 0,
+          "title": "Page To",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "reference_status": {
+          "default": "valid_reference",
+          "enum": [
+            "valid_reference",
+            "invalid_reference"
+          ],
+          "title": "Reference Status",
+          "type": "string"
+        },
+        "relevance": {
+          "default": "uncertain_evidence",
+          "enum": [
+            "relevant_evidence",
+            "uncertain_evidence"
+          ],
+          "title": "Relevance",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_chunk_id": {
+          "minLength": 1,
+          "title": "Source Chunk Id",
+          "type": "string"
+        },
+        "source_spans": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Source Spans",
+          "type": "array"
+        },
+        "support_method": {
+          "default": "not_evaluated",
+          "enum": [
+            "exact_extractive",
+            "independent_evaluator",
+            "not_evaluated"
+          ],
+          "title": "Support Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "document_id",
+        "source_chunk_id",
+        "quote",
+        "page_from",
+        "page_to",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    },
+    "KnowledgeUnit": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {
+          "minLength": 1,
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "concept_name": {
+          "minLength": 1,
+          "title": "Concept Name",
+          "type": "string"
+        },
+        "content": {
+          "minLength": 1,
+          "title": "Content",
+          "type": "string"
+        },
+        "dataset_version": {
+          "default": "unspecified",
+          "minLength": 1,
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard",
+            "unknown"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "extraction_model": {
+          "minLength": 1,
+          "title": "Extraction Model",
+          "type": "string"
+        },
+        "knowledge_unit_id": {
+          "minLength": 1,
+          "title": "Knowledge Unit Id",
+          "type": "string"
+        },
+        "mode": {
+          "default": "fixture_test",
+          "enum": [
+            "fixture_test",
+            "real_model"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "pipeline_version": {
+          "default": "0.1.0",
+          "minLength": 1,
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "prompt_version": {
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "relation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConceptRelationship"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_chunk_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Chunk Ids",
+          "type": "array"
+        },
+        "steps": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "topic": {
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        },
+        "unit_type": {
+          "enum": [
+            "concept",
+            "definition",
+            "fact",
+            "relation",
+            "procedure"
+          ],
+          "title": "Unit Type",
+          "type": "string"
+        },
+        "validation_status": {
+          "enum": [
+            "valid",
+            "needs_review",
+            "invalid"
+          ],
+          "title": "Validation Status",
+          "type": "string"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "knowledge_unit_id",
+        "concept_id",
+        "concept_name",
+        "unit_type",
+        "content",
+        "topic",
+        "difficulty",
+        "evidence_ids",
+        "source_chunk_ids",
+        "document_id",
+        "extraction_model",
+        "prompt_version",
+        "validation_status"
+      ],
+      "title": "KnowledgeUnit",
+      "type": "object"
+    },
+    "ProviderMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "latency_ms": {
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "mode": {
+          "enum": [
+            "fixture_test",
+            "real_model"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "prompt_version": {
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "provider_response_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider Response Id"
+        },
+        "total_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Tokens"
+        }
+      },
+      "required": [
+        "model",
+        "mode",
+        "prompt_version",
+        "latency_ms"
+      ],
+      "title": "ProviderMetadata",
+      "type": "object"
+    },
+    "SourceSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "minLength": 1,
+          "title": "Block Id",
+          "type": "string"
+        },
+        "chunk_end": {
+          "exclusiveMinimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "mapping_status": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "unknown"
+          ],
+          "title": "Mapping Status",
+          "type": "string"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw End"
+        },
+        "raw_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Start"
+        }
+      },
+      "required": [
+        "block_id",
+        "page_number",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "concepts": {
+      "items": {
+        "$ref": "#/$defs/Concept"
+      },
+      "title": "Concepts",
+      "type": "array"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/EvidenceReference"
+      },
+      "title": "Evidence",
+      "type": "array"
+    },
+    "issues": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AIError"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "mode": {
+      "enum": [
+        "fixture_test",
+        "real_model"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "provider_metadata": {
+      "$ref": "#/$defs/ProviderMetadata"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "valid",
+        "needs_review",
+        "invalid"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/KnowledgeUnit"
+      },
+      "title": "Units",
+      "type": "array"
+    }
+  },
+  "required": [
+    "units",
+    "evidence",
+    "concepts",
+    "provider_metadata",
+    "mode",
+    "status"
+  ],
+  "title": "ExtractionResult",
+  "type": "object"
+}

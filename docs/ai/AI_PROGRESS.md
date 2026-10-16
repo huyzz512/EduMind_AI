@@ -38,6 +38,12 @@ EduMind benchmark theo đúng thứ tự extract → embedding/retrieval → gen
 Gemini adapter giới hạn byte request; smoke extraction API thật opt-in đã có.
 Full suite: **291 passed, 2 skipped** (Gemini/BGE chưa được bật). `pip check` sạch.
 
+Nhóm integration: thêm DocumentInput và PDFPipeline.run_input kiểm tra quyền trước
+parse; registry **30 JSON Schemas**, **12 payload examples** được sinh từ pipeline
+fixture và kiểm định lại qua model. INTEGRATION_CONTRACT.md đã thay tài liệu đề xuất
+cũ bằng contract hiện có, error cases, Python call sites và việc Đại tiếp nhận.
+Full suite: **294 passed, 2 skipped**.
+
 Các đoạn dưới đây là nhật ký lịch sử ngày 13/10, không phải trạng thái mới nhất.
 
 Ngày bắt đầu lượt triển khai: 13/10/2026 (Asia/Saigon).

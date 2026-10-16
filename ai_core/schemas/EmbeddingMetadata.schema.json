@@ -1,0 +1,69 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "dimension": {
+      "exclusiveMinimum": 0,
+      "title": "Dimension",
+      "type": "integer"
+    },
+    "metric": {
+      "default": "cosine",
+      "enum": [
+        "cosine",
+        "dot"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "mode": {
+      "enum": [
+        "fixture_test",
+        "real_model"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "model_fingerprint": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Fingerprint"
+    },
+    "model_id": {
+      "minLength": 1,
+      "title": "Model Id",
+      "type": "string"
+    },
+    "model_revision": {
+      "minLength": 1,
+      "title": "Model Revision",
+      "type": "string"
+    },
+    "normalized": {
+      "title": "Normalized",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "model_id",
+    "model_revision",
+    "dimension",
+    "normalized",
+    "mode"
+  ],
+  "title": "EmbeddingMetadata",
+  "type": "object"
+}

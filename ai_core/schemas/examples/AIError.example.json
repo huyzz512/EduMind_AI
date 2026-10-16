@@ -1,0 +1,8 @@
+{
+  "schema_version": "0.1.0",
+  "code": "example_error",
+  "message": "Developer-defined error example",
+  "stage": "example",
+  "retryable": false,
+  "details": []
+}

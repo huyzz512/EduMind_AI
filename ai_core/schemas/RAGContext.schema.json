@@ -1,0 +1,531 @@
+{
+  "$defs": {
+    "EmbeddingMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "exclusiveMinimum": 0,
+          "title": "Dimension",
+          "type": "integer"
+        },
+        "metric": {
+          "default": "cosine",
+          "enum": [
+            "cosine",
+            "dot"
+          ],
+          "title": "Metric",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "fixture_test",
+            "real_model"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model_fingerprint": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Fingerprint"
+        },
+        "model_id": {
+          "minLength": 1,
+          "title": "Model Id",
+          "type": "string"
+        },
+        "model_revision": {
+          "minLength": 1,
+          "title": "Model Revision",
+          "type": "string"
+        },
+        "normalized": {
+          "title": "Normalized",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id",
+        "model_revision",
+        "dimension",
+        "normalized",
+        "mode"
+      ],
+      "title": "EmbeddingMetadata",
+      "type": "object"
+    },
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_end": {
+          "minimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "claim_status": {
+          "default": "uncertain_claim",
+          "enum": [
+            "supported_claim",
+            "unsupported_claim",
+            "uncertain_claim"
+          ],
+          "title": "Claim Status",
+          "type": "string"
+        },
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "minLength": 1,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "page_from": {
+          "exclusiveMinimum": 0,
+          "title": "Page From",
+          "type": "integer"
+        },
+        "page_to": {
+          "exclusiveMinimum": 0,
+          "title": "Page To",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "reference_status": {
+          "default": "valid_reference",
+          "enum": [
+            "valid_reference",
+            "invalid_reference"
+          ],
+          "title": "Reference Status",
+          "type": "string"
+        },
+        "relevance": {
+          "default": "uncertain_evidence",
+          "enum": [
+            "relevant_evidence",
+            "uncertain_evidence"
+          ],
+          "title": "Relevance",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_chunk_id": {
+          "minLength": 1,
+          "title": "Source Chunk Id",
+          "type": "string"
+        },
+        "source_spans": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Source Spans",
+          "type": "array"
+        },
+        "support_method": {
+          "default": "not_evaluated",
+          "enum": [
+            "exact_extractive",
+            "independent_evaluator",
+            "not_evaluated"
+          ],
+          "title": "Support Method",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "document_id",
+        "source_chunk_id",
+        "quote",
+        "page_from",
+        "page_to",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    },
+    "RetrievalHit": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk": {
+          "$ref": "#/$defs/SourceChunk"
+        },
+        "concept_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Concept Ids",
+          "type": "array"
+        },
+        "embedding_metadata": {
+          "$ref": "#/$defs/EmbeddingMetadata"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "retrieval_rank": {
+          "exclusiveMinimum": 0,
+          "title": "Retrieval Rank",
+          "type": "integer"
+        },
+        "similarity_score": {
+          "title": "Similarity Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "chunk",
+        "similarity_score",
+        "retrieval_rank",
+        "embedding_metadata"
+      ],
+      "title": "RetrievalHit",
+      "type": "object"
+    },
+    "SourceChunk": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "minLength": 1,
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "chunk_index": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Chunk Index",
+          "type": "integer"
+        },
+        "chunker_version": {
+          "default": "structure-v1",
+          "minLength": 1,
+          "title": "Chunker Version",
+          "type": "string"
+        },
+        "content_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Sha256"
+        },
+        "dataset_version": {
+          "default": "unspecified",
+          "minLength": 1,
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "heading": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Heading"
+        },
+        "page_from": {
+          "exclusiveMinimum": 0,
+          "title": "Page From",
+          "type": "integer"
+        },
+        "page_to": {
+          "exclusiveMinimum": 0,
+          "title": "Page To",
+          "type": "integer"
+        },
+        "parser_version": {
+          "default": "manual-v1",
+          "minLength": 1,
+          "title": "Parser Version",
+          "type": "string"
+        },
+        "pipeline_version": {
+          "default": "0.1.0",
+          "minLength": 1,
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Section"
+        },
+        "source_block_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Source Block Ids",
+          "type": "array"
+        },
+        "source_spans": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SourceSpan"
+          },
+          "title": "Source Spans",
+          "type": "array"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "token_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Token Count"
+        },
+        "tokenizer_version": {
+          "const": "whitespace-v1",
+          "default": "whitespace-v1",
+          "title": "Tokenizer Version",
+          "type": "string"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "chunk_id",
+        "document_id",
+        "text",
+        "page_from",
+        "page_to",
+        "source_block_ids"
+      ],
+      "title": "SourceChunk",
+      "type": "object"
+    },
+    "SourceSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "minLength": 1,
+          "title": "Block Id",
+          "type": "string"
+        },
+        "chunk_end": {
+          "exclusiveMinimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "mapping_status": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "unknown"
+          ],
+          "title": "Mapping Status",
+          "type": "string"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw End"
+        },
+        "raw_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Start"
+        }
+      },
+      "required": [
+        "block_id",
+        "page_number",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "embedding_metadata": {
+      "$ref": "#/$defs/EmbeddingMetadata"
+    },
+    "evidence_references": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EvidenceReference"
+      },
+      "title": "Evidence References",
+      "type": "array"
+    },
+    "passages": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RetrievalHit"
+      },
+      "title": "Passages",
+      "type": "array"
+    },
+    "query": {
+      "minLength": 1,
+      "title": "Query",
+      "type": "string"
+    },
+    "query_id": {
+      "minLength": 1,
+      "title": "Query Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ready",
+        "insufficient_context"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "token_count": {
+      "minimum": 0,
+      "title": "Token Count",
+      "type": "integer"
+    },
+    "tokenizer_version": {
+      "const": "whitespace-v1",
+      "default": "whitespace-v1",
+      "title": "Tokenizer Version",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "query_id",
+    "query",
+    "status",
+    "token_count",
+    "embedding_metadata"
+  ],
+  "title": "RAGContext",
+  "type": "object"
+}

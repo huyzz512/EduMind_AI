@@ -1,0 +1,92 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "annotation_status": {
+      "enum": [
+        "draft",
+        "human_reviewed",
+        "developer_fixture"
+      ],
+      "title": "Annotation Status",
+      "type": "string"
+    },
+    "annotator_ref": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Annotator Ref"
+    },
+    "artifact_id": {
+      "minLength": 1,
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "concept_ids": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Concept Ids",
+      "type": "array"
+    },
+    "correctness": {
+      "enum": [
+        "correct",
+        "incorrect",
+        "uncertain"
+      ],
+      "title": "Correctness",
+      "type": "string"
+    },
+    "gold_record_id": {
+      "minLength": 1,
+      "title": "Gold Record Id",
+      "type": "string"
+    },
+    "grounding": {
+      "enum": [
+        "supported",
+        "unsupported",
+        "uncertain"
+      ],
+      "title": "Grounding",
+      "type": "string"
+    },
+    "reviewed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reviewed At"
+    },
+    "rubric_version": {
+      "minLength": 1,
+      "title": "Rubric Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "gold_record_id",
+    "correctness",
+    "grounding",
+    "annotation_status",
+    "rubric_version"
+  ],
+  "title": "HumanEvaluationRecord",
+  "type": "object"
+}

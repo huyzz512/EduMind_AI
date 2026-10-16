@@ -1,0 +1,26 @@
+{
+  "schema_version": "0.1.0",
+  "evidence_id": "evidence-95d5fd8b17ede1d96c3b",
+  "document_id": "developer-fixture",
+  "source_chunk_id": "chunk-17b7297b00dd53f276cb9817e8ed51c4",
+  "quote": "TCP is a transport protocol.",
+  "page_from": 1,
+  "page_to": 1,
+  "chunk_start": 0,
+  "chunk_end": 28,
+  "source_spans": [
+    {
+      "block_id": "developer-fixture-p1-b0",
+      "page_number": 1,
+      "raw_start": 0,
+      "raw_end": 28,
+      "chunk_start": 0,
+      "chunk_end": 28,
+      "mapping_status": "exact"
+    }
+  ],
+  "reference_status": "valid_reference",
+  "relevance": "relevant_evidence",
+  "claim_status": "supported_claim",
+  "support_method": "exact_extractive"
+}

@@ -1,0 +1,255 @@
+{
+  "$defs": {
+    "GoldEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "source_chunk_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Chunk Id"
+        },
+        "source_document": {
+          "minLength": 1,
+          "title": "Source Document",
+          "type": "string"
+        },
+        "source_page": {
+          "exclusiveMinimum": 0,
+          "title": "Source Page",
+          "type": "integer"
+        },
+        "source_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Source Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_document",
+        "source_page",
+        "source_sha256",
+        "quote"
+      ],
+      "title": "GoldEvidence",
+      "type": "object"
+    },
+    "GoldRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "annotation_status": {
+          "enum": [
+            "draft",
+            "developer_fixture",
+            "human_reviewed"
+          ],
+          "title": "Annotation Status",
+          "type": "string"
+        },
+        "annotator_ref": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Annotator Ref"
+        },
+        "concept_id": {
+          "minLength": 1,
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "correct_option_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Correct Option Id"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/GoldEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Options"
+        },
+        "query": {
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "record_id": {
+          "minLength": 1,
+          "title": "Record Id",
+          "type": "string"
+        },
+        "record_type": {
+          "enum": [
+            "flashcard",
+            "mcq",
+            "qa_evidence",
+            "concept"
+          ],
+          "title": "Record Type",
+          "type": "string"
+        },
+        "reference_answer": {
+          "minLength": 1,
+          "title": "Reference Answer",
+          "type": "string"
+        },
+        "relevance_labels_complete": {
+          "default": false,
+          "title": "Relevance Labels Complete",
+          "type": "boolean"
+        },
+        "relevant_chunk_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Relevant Chunk Ids",
+          "type": "array"
+        },
+        "relevant_chunks_by_method": {
+          "additionalProperties": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Relevant Chunks By Method",
+          "type": "object"
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed At"
+        },
+        "source_document": {
+          "minLength": 1,
+          "title": "Source Document",
+          "type": "string"
+        },
+        "source_page": {
+          "exclusiveMinimum": 0,
+          "title": "Source Page",
+          "type": "integer"
+        },
+        "split": {
+          "enum": [
+            "development",
+            "test"
+          ],
+          "title": "Split",
+          "type": "string"
+        }
+      },
+      "required": [
+        "record_id",
+        "record_type",
+        "source_document",
+        "source_page",
+        "concept_id",
+        "query",
+        "reference_answer",
+        "evidence",
+        "split",
+        "annotation_status"
+      ],
+      "title": "GoldRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dataset_version": {
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "developer_fixture",
+        "human_annotated"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/GoldRecord"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "rubric_version": {
+      "minLength": 1,
+      "title": "Rubric Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "dataset_version",
+    "rubric_version",
+    "provenance",
+    "records"
+  ],
+  "title": "GoldDataset",
+  "type": "object"
+}

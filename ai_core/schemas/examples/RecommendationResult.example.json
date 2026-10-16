@@ -1,0 +1,38 @@
+{
+  "schema_version": "0.1.0",
+  "learner_id": "simulated-learner",
+  "requested_count": 1,
+  "selected_question_ids": [
+    "example-question"
+  ],
+  "selected_concept_ids": [
+    "concept-26ef1f4040100a2fcae0"
+  ],
+  "requested_distribution": {
+    "weak": 0.6,
+    "medium": 0.3,
+    "strong": 0.1
+  },
+  "requested_counts": {
+    "weak": 1,
+    "medium": 0,
+    "strong": 0
+  },
+  "actual_counts": {
+    "weak": 0,
+    "medium": 1,
+    "strong": 0
+  },
+  "actual_distribution": {
+    "weak": 0.0,
+    "medium": 1.0,
+    "strong": 0.0
+  },
+  "fallback_reasons": [
+    "insufficient_weak_pool"
+  ],
+  "status": "complete",
+  "seed": 42,
+  "policy_version": "primary-hamilton-v1",
+  "threshold_version": "assumed-v1"
+}

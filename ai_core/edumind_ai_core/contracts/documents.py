@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, StrictBool, model_validator
 
 from edumind_ai_core.config import AIConfig
+from edumind_ai_core.contracts.dataset import PermissionStatus
 
 from edumind_ai_core.contracts.base import (
     SHA256,
@@ -29,6 +30,22 @@ class DocumentReference(ContractModel):
     title: NonEmptyStr | None = None
     language: NonEmptyStr | None = None
     page_count: PositiveInt | None = None
+
+
+class DocumentInput(ContractModel):
+    """JSON request metadata; PDF bytes/path are supplied separately by the caller."""
+
+    schema_version: Literal["0.1.0"] = "0.1.0"
+    reference: DocumentReference
+    permission_status: PermissionStatus = PermissionStatus.UNVERIFIED
+    permission_evidence: NonEmptyStr | None = None
+    content_type: Literal["application/pdf"] = "application/pdf"
+
+    @model_validator(mode="after")
+    def explicit_rights_decision(self) -> "DocumentInput":
+        if self.permission_status == PermissionStatus.PERMITTED and self.permission_evidence is None:
+            raise ValueError("Permitted input requires a recorded permission decision")
+        return self
 
 
 class BoundingBox(ContractModel):

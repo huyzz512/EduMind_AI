@@ -1,0 +1,314 @@
+{
+  "$defs": {
+    "ClaimAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "exact_extractive",
+            "injected_judge",
+            "not_evaluated"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "uncertain"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "status",
+        "method"
+      ],
+      "title": "ClaimAssessment",
+      "type": "object"
+    },
+    "ComponentScores": {
+      "additionalProperties": false,
+      "properties": {
+        "completeness": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completeness"
+        },
+        "consistency": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consistency"
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage"
+        },
+        "format_validity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format Validity"
+        },
+        "grounding": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grounding"
+        },
+        "uniqueness": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uniqueness"
+        }
+      },
+      "title": "ComponentScores",
+      "type": "object"
+    },
+    "DuplicateMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "minLength": 1,
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "duplicate_type": {
+          "enum": [
+            "exact",
+            "normalized",
+            "semantic"
+          ],
+          "title": "Duplicate Type",
+          "type": "string"
+        },
+        "similarity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Similarity"
+        },
+        "status": {
+          "enum": [
+            "confirmed_duplicate",
+            "candidate_for_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "duplicate_type",
+        "status"
+      ],
+      "title": "DuplicateMatch",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "artifact_id": {
+      "minLength": 1,
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "component_scores": {
+      "$ref": "#/$defs/ComponentScores"
+    },
+    "coverage_scope_id": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Coverage Scope Id"
+    },
+    "dqs": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Dqs"
+    },
+    "duplicate_matches": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DuplicateMatch"
+      },
+      "title": "Duplicate Matches",
+      "type": "array"
+    },
+    "evaluator_version": {
+      "default": "quality-v1",
+      "minLength": 1,
+      "title": "Evaluator Version",
+      "type": "string"
+    },
+    "evidence_ids": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "grounding_claims": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ClaimAssessment"
+      },
+      "title": "Grounding Claims",
+      "type": "array"
+    },
+    "hard_failures": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Hard Failures",
+      "type": "array"
+    },
+    "rejection_reasons": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Rejection Reasons",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "threshold_calibrated": {
+      "const": false,
+      "default": false,
+      "title": "Threshold Calibrated",
+      "type": "boolean"
+    },
+    "threshold_version": {
+      "minLength": 1,
+      "title": "Threshold Version",
+      "type": "string"
+    },
+    "validation_status": {
+      "enum": [
+        "accepted",
+        "rejected",
+        "needs_review"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "validation_timestamp": {
+      "format": "date-time",
+      "title": "Validation Timestamp",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "validation_status",
+    "dqs",
+    "component_scores",
+    "validation_timestamp",
+    "threshold_version"
+  ],
+  "title": "QualityGateResult",
+  "type": "object"
+}

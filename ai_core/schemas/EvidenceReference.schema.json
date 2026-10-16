@@ -1,0 +1,179 @@
+{
+  "$defs": {
+    "SourceSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "minLength": 1,
+          "title": "Block Id",
+          "type": "string"
+        },
+        "chunk_end": {
+          "exclusiveMinimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "mapping_status": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "unknown"
+          ],
+          "title": "Mapping Status",
+          "type": "string"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw End"
+        },
+        "raw_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Start"
+        }
+      },
+      "required": [
+        "block_id",
+        "page_number",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "chunk_end": {
+      "minimum": 0,
+      "title": "Chunk End",
+      "type": "integer"
+    },
+    "chunk_start": {
+      "minimum": 0,
+      "title": "Chunk Start",
+      "type": "integer"
+    },
+    "claim_status": {
+      "default": "uncertain_claim",
+      "enum": [
+        "supported_claim",
+        "unsupported_claim",
+        "uncertain_claim"
+      ],
+      "title": "Claim Status",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "evidence_id": {
+      "minLength": 1,
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "page_from": {
+      "exclusiveMinimum": 0,
+      "title": "Page From",
+      "type": "integer"
+    },
+    "page_to": {
+      "exclusiveMinimum": 0,
+      "title": "Page To",
+      "type": "integer"
+    },
+    "quote": {
+      "minLength": 1,
+      "title": "Quote",
+      "type": "string"
+    },
+    "reference_status": {
+      "default": "valid_reference",
+      "enum": [
+        "valid_reference",
+        "invalid_reference"
+      ],
+      "title": "Reference Status",
+      "type": "string"
+    },
+    "relevance": {
+      "default": "uncertain_evidence",
+      "enum": [
+        "relevant_evidence",
+        "uncertain_evidence"
+      ],
+      "title": "Relevance",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_chunk_id": {
+      "minLength": 1,
+      "title": "Source Chunk Id",
+      "type": "string"
+    },
+    "source_spans": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SourceSpan"
+      },
+      "title": "Source Spans",
+      "type": "array"
+    },
+    "support_method": {
+      "default": "not_evaluated",
+      "enum": [
+        "exact_extractive",
+        "independent_evaluator",
+        "not_evaluated"
+      ],
+      "title": "Support Method",
+      "type": "string"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "document_id",
+    "source_chunk_id",
+    "quote",
+    "page_from",
+    "page_to",
+    "chunk_start",
+    "chunk_end"
+  ],
+  "title": "EvidenceReference",
+  "type": "object"
+}

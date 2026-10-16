@@ -1,0 +1,533 @@
+{
+  "$defs": {
+    "ClaimAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "minLength": 1,
+          "title": "Claim",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "exact_extractive",
+            "injected_judge",
+            "not_evaluated"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "uncertain"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "status",
+        "method"
+      ],
+      "title": "ClaimAssessment",
+      "type": "object"
+    },
+    "ComponentScores": {
+      "additionalProperties": false,
+      "properties": {
+        "completeness": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completeness"
+        },
+        "consistency": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consistency"
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage"
+        },
+        "format_validity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Format Validity"
+        },
+        "grounding": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Grounding"
+        },
+        "uniqueness": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uniqueness"
+        }
+      },
+      "title": "ComponentScores",
+      "type": "object"
+    },
+    "CoverageResult": {
+      "additionalProperties": false,
+      "properties": {
+        "covered_concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Covered Concept Ids",
+          "type": "array"
+        },
+        "method": {
+          "enum": [
+            "set_of_schema_valid_candidates",
+            "set_of_accepted_artifacts",
+            "not_evaluated"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "missing_concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Missing Concept Ids",
+          "type": "array"
+        },
+        "reference_concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Reference Concept Ids",
+          "type": "array"
+        },
+        "scope_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scope Id"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        }
+      },
+      "required": [
+        "scope_id",
+        "reference_concept_ids",
+        "covered_concept_ids",
+        "missing_concept_ids",
+        "score",
+        "method"
+      ],
+      "title": "CoverageResult",
+      "type": "object"
+    },
+    "DuplicateMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "minLength": 1,
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "duplicate_type": {
+          "enum": [
+            "exact",
+            "normalized",
+            "semantic"
+          ],
+          "title": "Duplicate Type",
+          "type": "string"
+        },
+        "similarity": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": -1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Similarity"
+        },
+        "status": {
+          "enum": [
+            "confirmed_duplicate",
+            "candidate_for_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "duplicate_type",
+        "status"
+      ],
+      "title": "DuplicateMatch",
+      "type": "object"
+    },
+    "QualityGateResult": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_id": {
+          "minLength": 1,
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "component_scores": {
+          "$ref": "#/$defs/ComponentScores"
+        },
+        "coverage_scope_id": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Coverage Scope Id"
+        },
+        "dqs": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dqs"
+        },
+        "duplicate_matches": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DuplicateMatch"
+          },
+          "title": "Duplicate Matches",
+          "type": "array"
+        },
+        "evaluator_version": {
+          "default": "quality-v1",
+          "minLength": 1,
+          "title": "Evaluator Version",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "grounding_claims": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ClaimAssessment"
+          },
+          "title": "Grounding Claims",
+          "type": "array"
+        },
+        "hard_failures": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Hard Failures",
+          "type": "array"
+        },
+        "rejection_reasons": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Rejection Reasons",
+          "type": "array"
+        },
+        "schema_version": {
+          "const": "0.1.0",
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "threshold_calibrated": {
+          "const": false,
+          "default": false,
+          "title": "Threshold Calibrated",
+          "type": "boolean"
+        },
+        "threshold_version": {
+          "minLength": 1,
+          "title": "Threshold Version",
+          "type": "string"
+        },
+        "validation_status": {
+          "enum": [
+            "accepted",
+            "rejected",
+            "needs_review"
+          ],
+          "title": "Validation Status",
+          "type": "string"
+        },
+        "validation_timestamp": {
+          "format": "date-time",
+          "title": "Validation Timestamp",
+          "type": "string"
+        },
+        "warnings": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "validation_status",
+        "dqs",
+        "component_scores",
+        "validation_timestamp",
+        "threshold_version"
+      ],
+      "title": "QualityGateResult",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "accepted_count": {
+      "minimum": 0,
+      "title": "Accepted Count",
+      "type": "integer"
+    },
+    "candidate_count": {
+      "minimum": 0,
+      "title": "Candidate Count",
+      "type": "integer"
+    },
+    "concept_coverage": {
+      "$ref": "#/$defs/CoverageResult"
+    },
+    "denominator_policy": {
+      "const": "all_candidates_including_rejections",
+      "default": "all_candidates_including_rejections",
+      "title": "Denominator Policy",
+      "type": "string"
+    },
+    "dqs_evaluated_count": {
+      "minimum": 0,
+      "title": "Dqs Evaluated Count",
+      "type": "integer"
+    },
+    "duplicate_rate": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Duplicate Rate"
+    },
+    "evaluator_version": {
+      "default": "quality-v1",
+      "minLength": 1,
+      "title": "Evaluator Version",
+      "type": "string"
+    },
+    "groundedness": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Groundedness"
+    },
+    "groundedness_assessed_claim_count": {
+      "minimum": 0,
+      "title": "Groundedness Assessed Claim Count",
+      "type": "integer"
+    },
+    "grounding_claim_count": {
+      "minimum": 0,
+      "title": "Grounding Claim Count",
+      "type": "integer"
+    },
+    "invalid_schema_rate": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Invalid Schema Rate"
+    },
+    "mean_dqs": {
+      "anyOf": [
+        {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Mean Dqs"
+    },
+    "needs_review_count": {
+      "minimum": 0,
+      "title": "Needs Review Count",
+      "type": "integer"
+    },
+    "rejected_count": {
+      "minimum": 0,
+      "title": "Rejected Count",
+      "type": "integer"
+    },
+    "rejection_reason_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Rejection Reason Counts",
+      "type": "object"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/QualityGateResult"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "candidate_count",
+    "accepted_count",
+    "rejected_count",
+    "needs_review_count",
+    "invalid_schema_rate",
+    "duplicate_rate",
+    "groundedness",
+    "groundedness_assessed_claim_count",
+    "grounding_claim_count",
+    "concept_coverage",
+    "mean_dqs",
+    "dqs_evaluated_count",
+    "rejection_reason_counts",
+    "results"
+  ],
+  "title": "DataQualityReport",
+  "type": "object"
+}

@@ -1,0 +1,204 @@
+{
+  "$defs": {
+    "ConceptRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "object_concept_id": {
+          "minLength": 1,
+          "title": "Object Concept Id",
+          "type": "string"
+        },
+        "predicate": {
+          "minLength": 1,
+          "title": "Predicate",
+          "type": "string"
+        },
+        "subject_concept_id": {
+          "minLength": 1,
+          "title": "Subject Concept Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject_concept_id",
+        "predicate",
+        "object_concept_id"
+      ],
+      "title": "ConceptRelationship",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "concept_id": {
+      "minLength": 1,
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "concept_name": {
+      "minLength": 1,
+      "title": "Concept Name",
+      "type": "string"
+    },
+    "content": {
+      "minLength": 1,
+      "title": "Content",
+      "type": "string"
+    },
+    "dataset_version": {
+      "default": "unspecified",
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "difficulty": {
+      "enum": [
+        "easy",
+        "medium",
+        "hard",
+        "unknown"
+      ],
+      "title": "Difficulty",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "evidence_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "extraction_model": {
+      "minLength": 1,
+      "title": "Extraction Model",
+      "type": "string"
+    },
+    "knowledge_unit_id": {
+      "minLength": 1,
+      "title": "Knowledge Unit Id",
+      "type": "string"
+    },
+    "mode": {
+      "default": "fixture_test",
+      "enum": [
+        "fixture_test",
+        "real_model"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "pipeline_version": {
+      "default": "0.1.0",
+      "minLength": 1,
+      "title": "Pipeline Version",
+      "type": "string"
+    },
+    "prompt_version": {
+      "minLength": 1,
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "relation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ConceptRelationship"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_chunk_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Source Chunk Ids",
+      "type": "array"
+    },
+    "steps": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Steps",
+      "type": "array"
+    },
+    "topic": {
+      "minLength": 1,
+      "title": "Topic",
+      "type": "string"
+    },
+    "unit_type": {
+      "enum": [
+        "concept",
+        "definition",
+        "fact",
+        "relation",
+        "procedure"
+      ],
+      "title": "Unit Type",
+      "type": "string"
+    },
+    "validation_status": {
+      "enum": [
+        "valid",
+        "needs_review",
+        "invalid"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "knowledge_unit_id",
+    "concept_id",
+    "concept_name",
+    "unit_type",
+    "content",
+    "topic",
+    "difficulty",
+    "evidence_ids",
+    "source_chunk_ids",
+    "document_id",
+    "extraction_model",
+    "prompt_version",
+    "validation_status"
+  ],
+  "title": "KnowledgeUnit",
+  "type": "object"
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": "0.1.0",
+  "document_id": "developer-fixture",
+  "sha256": "7b2266548e682ae84a226bda86bebfb3f3d83706ef5cbce2184903e3556aa127",
+  "dataset_version": "contract-fixture-v1",
+  "pipeline_version": "0.1.0",
+  "parser_version": "pymupdf-1.28.2-blocks-v1",
+  "created_at": "2026-10-16T08:55:23.079998Z",
+  "processing_config": {
+    "pipeline_version": "0.1.0",
+    "max_document_bytes": 52428800,
+    "max_pages": 500,
+    "ocr_enabled": false,
+    "chunk_size_tokens": 512,
+    "chunk_overlap_tokens": 64,
+    "llm_model": "gemini-2.5-flash",
+    "llm_timeout_seconds": 30.0,
+    "llm_max_retries": 2,
+    "embedding_model": "BAAI/bge-m3",
+    "embedding_batch_size": 8
+  },
+  "page_count": 1,
+  "pages": [
+    {
+      "page_number": 1,
+      "raw_text": "TCP is a transport protocol.\nUDP is a datagram protocol.\nIP is a network protocol.\n",
+      "blocks": [
+        {
+          "block_id": "developer-fixture-p1-b0",
+          "page_number": 1,
+          "block_index": 0,
+          "text": "TCP is a transport protocol.\nUDP is a datagram protocol.\nIP is a network protocol.\n",
+          "bbox": {
+            "x0": 40.0,
+            "y0": 38.17499923706055,
+            "x1": 178.15997314453125,
+            "y1": 83.51702880859375
+          },
+          "raw_start": 0,
+          "raw_end": 83
+        }
+      ],
+      "needs_ocr": false,
+      "extraction_method": "text_layer",
+      "warnings": [
+        "reading_order_unverified"
+      ]
+    }
+  ],
+  "status": "parsed",
+  "warnings": []
+}

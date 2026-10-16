@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "RecommendationDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "medium": {
+          "default": 0.3,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Medium",
+          "type": "number"
+        },
+        "strong": {
+          "default": 0.1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strong",
+          "type": "number"
+        },
+        "weak": {
+          "default": 0.6,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Weak",
+          "type": "number"
+        }
+      },
+      "title": "RecommendationDistribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "actual_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Actual Counts",
+      "type": "object"
+    },
+    "actual_distribution": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecommendationDistribution"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fallback_reasons": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Fallback Reasons",
+      "type": "array"
+    },
+    "learner_id": {
+      "minLength": 1,
+      "title": "Learner Id",
+      "type": "string"
+    },
+    "policy_version": {
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "requested_count": {
+      "minimum": 0,
+      "title": "Requested Count",
+      "type": "integer"
+    },
+    "requested_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Requested Counts",
+      "type": "object"
+    },
+    "requested_distribution": {
+      "$ref": "#/$defs/RecommendationDistribution"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "selected_concept_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Selected Concept Ids",
+      "type": "array"
+    },
+    "selected_question_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Selected Question Ids",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "insufficient_pool"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "threshold_version": {
+      "minLength": 1,
+      "title": "Threshold Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "learner_id",
+    "requested_count",
+    "selected_question_ids",
+    "selected_concept_ids",
+    "requested_distribution",
+    "requested_counts",
+    "actual_counts",
+    "actual_distribution",
+    "fallback_reasons",
+    "status",
+    "seed",
+    "policy_version",
+    "threshold_version"
+  ],
+  "title": "RecommendationResult",
+  "type": "object"
+}

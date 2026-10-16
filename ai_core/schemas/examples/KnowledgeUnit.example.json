@@ -1,0 +1,26 @@
+{
+  "schema_version": "0.1.0",
+  "knowledge_unit_id": "knowledge-95d5fd8b17ede1d96c3b",
+  "concept_id": "concept-26ef1f4040100a2fcae0",
+  "concept_name": "TCP",
+  "unit_type": "definition",
+  "content": "TCP is a transport protocol.",
+  "topic": "networks",
+  "difficulty": "unknown",
+  "evidence_ids": [
+    "evidence-95d5fd8b17ede1d96c3b"
+  ],
+  "source_chunk_ids": [
+    "chunk-17b7297b00dd53f276cb9817e8ed51c4"
+  ],
+  "document_id": "developer-fixture",
+  "extraction_model": "extractive-fixture-v1",
+  "prompt_version": "knowledge-extraction-v1",
+  "validation_status": "valid",
+  "mode": "fixture_test",
+  "dataset_version": "contract-fixture-v1",
+  "pipeline_version": "0.1.0",
+  "relation": null,
+  "steps": [],
+  "warnings": []
+}

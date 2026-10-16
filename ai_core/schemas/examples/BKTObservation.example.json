@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1.0",
+  "observation_id": "example-observation",
+  "learner_id": "simulated-learner",
+  "question_id": "example-question",
+  "primary_concept_id": "concept-26ef1f4040100a2fcae0",
+  "concept_ids": [],
+  "is_correct": true,
+  "observed_at": "2026-01-01T00:00:00Z",
+  "prior_mastery": null,
+  "parameters": {
+    "p_l0": 0.4,
+    "p_t": 0.1,
+    "p_s": 0.1,
+    "p_g": 0.25,
+    "parameter_version": "assumed-v1",
+    "calibration_status": "assumed"
+  }
+}

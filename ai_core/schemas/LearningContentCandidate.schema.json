@@ -1,0 +1,548 @@
+{
+  "$defs": {
+    "ArtifactLineage": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "dataset_version": {
+          "minLength": 1,
+          "title": "Dataset Version",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "fixture_test",
+            "real_model"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "pipeline_version": {
+          "minLength": 1,
+          "title": "Pipeline Version",
+          "type": "string"
+        },
+        "prompt_version": {
+          "minLength": 1,
+          "title": "Prompt Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "prompt_version",
+        "dataset_version",
+        "pipeline_version",
+        "created_at",
+        "mode"
+      ],
+      "title": "ArtifactLineage",
+      "type": "object"
+    },
+    "FlashcardContent": {
+      "additionalProperties": false,
+      "properties": {
+        "back": {
+          "minLength": 1,
+          "title": "Back",
+          "type": "string"
+        },
+        "concept_id": {
+          "minLength": 1,
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard",
+            "unknown"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "flashcard_id": {
+          "minLength": 1,
+          "title": "Flashcard Id",
+          "type": "string"
+        },
+        "front": {
+          "minLength": 1,
+          "title": "Front",
+          "type": "string"
+        },
+        "kind": {
+          "const": "flashcard",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "flashcard_id",
+        "front",
+        "back",
+        "concept_id",
+        "difficulty",
+        "evidence_ids"
+      ],
+      "title": "FlashcardContent",
+      "type": "object"
+    },
+    "MCQContent": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Concept Ids",
+          "type": "array"
+        },
+        "correct_option_id": {
+          "minLength": 1,
+          "title": "Correct Option Id",
+          "type": "string"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard",
+            "unknown"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "explanation": {
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "kind": {
+          "const": "mcq",
+          "title": "Kind",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/MCQOption"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "title": "Options",
+          "type": "array"
+        },
+        "question_id": {
+          "minLength": 1,
+          "title": "Question Id",
+          "type": "string"
+        },
+        "question_text": {
+          "minLength": 1,
+          "title": "Question Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "question_id",
+        "question_text",
+        "options",
+        "correct_option_id",
+        "explanation",
+        "concept_ids",
+        "difficulty",
+        "evidence_ids"
+      ],
+      "title": "MCQContent",
+      "type": "object"
+    },
+    "MCQOption": {
+      "additionalProperties": false,
+      "properties": {
+        "option_id": {
+          "minLength": 1,
+          "title": "Option Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "option_id",
+        "text"
+      ],
+      "title": "MCQOption",
+      "type": "object"
+    },
+    "MindmapContent": {
+      "additionalProperties": false,
+      "properties": {
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/MindmapEdge"
+          },
+          "title": "Edges",
+          "type": "array"
+        },
+        "kind": {
+          "const": "mindmap",
+          "title": "Kind",
+          "type": "string"
+        },
+        "nodes": {
+          "items": {
+            "$ref": "#/$defs/MindmapNode"
+          },
+          "minItems": 1,
+          "title": "Nodes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "nodes",
+        "edges"
+      ],
+      "title": "MindmapContent",
+      "type": "object"
+    },
+    "MindmapEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "label",
+        "evidence_ids"
+      ],
+      "title": "MindmapEdge",
+      "type": "object"
+    },
+    "MindmapNode": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_id": {
+          "minLength": 1,
+          "title": "Concept Id",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "node_id": {
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "label",
+        "concept_id",
+        "evidence_ids"
+      ],
+      "title": "MindmapNode",
+      "type": "object"
+    },
+    "PracticeQuestionContent": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Concept Ids",
+          "type": "array"
+        },
+        "difficulty": {
+          "enum": [
+            "easy",
+            "medium",
+            "hard",
+            "unknown"
+          ],
+          "title": "Difficulty",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "kind": {
+          "const": "practice_question",
+          "title": "Kind",
+          "type": "string"
+        },
+        "question_id": {
+          "minLength": 1,
+          "title": "Question Id",
+          "type": "string"
+        },
+        "question_text": {
+          "minLength": 1,
+          "title": "Question Text",
+          "type": "string"
+        },
+        "reference_answer": {
+          "minLength": 1,
+          "title": "Reference Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "question_id",
+        "question_text",
+        "reference_answer",
+        "concept_ids",
+        "difficulty",
+        "evidence_ids"
+      ],
+      "title": "PracticeQuestionContent",
+      "type": "object"
+    },
+    "SummaryContent": {
+      "additionalProperties": false,
+      "properties": {
+        "concept_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Concept Ids",
+          "type": "array"
+        },
+        "evidence_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "key_points": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Key Points",
+          "type": "array"
+        },
+        "kind": {
+          "const": "summary",
+          "title": "Kind",
+          "type": "string"
+        },
+        "summary_text": {
+          "minLength": 1,
+          "title": "Summary Text",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "topic": {
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "title",
+        "topic",
+        "summary_text",
+        "key_points",
+        "concept_ids",
+        "evidence_ids"
+      ],
+      "title": "SummaryContent",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "artifact_id": {
+      "minLength": 1,
+      "title": "Artifact Id",
+      "type": "string"
+    },
+    "artifact_type": {
+      "enum": [
+        "summary",
+        "flashcard",
+        "mcq",
+        "mindmap",
+        "practice_question"
+      ],
+      "title": "Artifact Type",
+      "type": "string"
+    },
+    "concept_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Concept Ids",
+      "type": "array"
+    },
+    "evidence_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "knowledge_unit_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Knowledge Unit Ids",
+      "type": "array"
+    },
+    "lineage": {
+      "$ref": "#/$defs/ArtifactLineage"
+    },
+    "payload": {
+      "discriminator": {
+        "mapping": {
+          "flashcard": "#/$defs/FlashcardContent",
+          "mcq": "#/$defs/MCQContent",
+          "mindmap": "#/$defs/MindmapContent",
+          "practice_question": "#/$defs/PracticeQuestionContent",
+          "summary": "#/$defs/SummaryContent"
+        },
+        "propertyName": "kind"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SummaryContent"
+        },
+        {
+          "$ref": "#/$defs/FlashcardContent"
+        },
+        {
+          "$ref": "#/$defs/MCQContent"
+        },
+        {
+          "$ref": "#/$defs/MindmapContent"
+        },
+        {
+          "$ref": "#/$defs/PracticeQuestionContent"
+        }
+      ],
+      "title": "Payload"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "const": "candidate",
+      "default": "candidate",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "artifact_id",
+    "artifact_type",
+    "payload",
+    "concept_ids",
+    "knowledge_unit_ids",
+    "evidence_ids",
+    "lineage"
+  ],
+  "title": "LearningContentCandidate",
+  "type": "object"
+}

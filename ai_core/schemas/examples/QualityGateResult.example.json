@@ -1,0 +1,48 @@
+{
+  "schema_version": "0.1.0",
+  "artifact_id": "artifact-685244d3376bd906f696",
+  "validation_status": "accepted",
+  "dqs": 1.0,
+  "component_scores": {
+    "grounding": 1.0,
+    "completeness": 1.0,
+    "consistency": 1.0,
+    "coverage": 1.0,
+    "uniqueness": 1.0,
+    "format_validity": 1.0
+  },
+  "hard_failures": [],
+  "warnings": [
+    "acceptance_thresholds_not_calibrated",
+    "answer_content_grounding_rubric"
+  ],
+  "evidence_ids": [
+    "evidence-95d5fd8b17ede1d96c3b",
+    "evidence-6eebfbb89d1b86518216",
+    "evidence-59b0a660724e642ee4fd"
+  ],
+  "evaluator_version": "quality-v1",
+  "rejection_reasons": [],
+  "grounding_claims": [
+    {
+      "claim": "TCP is a transport protocol.",
+      "status": "supported",
+      "method": "exact_extractive"
+    },
+    {
+      "claim": "UDP is a datagram protocol.",
+      "status": "supported",
+      "method": "exact_extractive"
+    },
+    {
+      "claim": "IP is a network protocol.",
+      "status": "supported",
+      "method": "exact_extractive"
+    }
+  ],
+  "duplicate_matches": [],
+  "coverage_scope_id": "developer-fixture-artifact-set",
+  "validation_timestamp": "2026-10-16T08:55:23.086899Z",
+  "threshold_version": "uncalibrated-engineering-v1",
+  "threshold_calibrated": false
+}

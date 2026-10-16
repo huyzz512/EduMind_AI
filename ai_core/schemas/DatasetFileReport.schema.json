@@ -1,0 +1,206 @@
+{
+  "$defs": {
+    "DatasetFileFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_bytes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Bytes"
+        },
+        "actual_page_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Page Count"
+        },
+        "actual_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Sha256"
+        },
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "issues": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "permission_status": {
+          "$ref": "#/$defs/PermissionStatus"
+        },
+        "status": {
+          "enum": [
+            "valid",
+            "invalid",
+            "duplicate",
+            "permission_unknown",
+            "parsing_failed",
+            "needs_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "topic": {
+          "minLength": 1,
+          "title": "Topic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "status",
+        "permission_status",
+        "topic"
+      ],
+      "title": "DatasetFileFinding",
+      "type": "object"
+    },
+    "InvalidManifestRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "error_codes": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Error Codes",
+          "type": "array"
+        },
+        "record_number": {
+          "exclusiveMinimum": 0,
+          "title": "Record Number",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "record_number",
+        "error_codes"
+      ],
+      "title": "InvalidManifestRecord",
+      "type": "object"
+    },
+    "PermissionStatus": {
+      "description": "A recorded rights decision, never inferred from a URL or title.",
+      "enum": [
+        "unverified",
+        "permitted",
+        "restricted"
+      ],
+      "title": "PermissionStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "dataset_version": {
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "duplicate_groups": {
+      "default": [],
+      "items": {
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Duplicate Groups",
+      "type": "array"
+    },
+    "evaluation_type": {
+      "const": "file_validation",
+      "default": "file_validation",
+      "title": "Evaluation Type",
+      "type": "string"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/DatasetFileFinding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "invalid_records": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/InvalidManifestRecord"
+      },
+      "title": "Invalid Records",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Status Counts",
+      "type": "object"
+    },
+    "topic_counts": {
+      "additionalProperties": {
+        "minimum": 0,
+        "type": "integer"
+      },
+      "title": "Topic Counts",
+      "type": "object"
+    },
+    "total_documents": {
+      "minimum": 0,
+      "title": "Total Documents",
+      "type": "integer"
+    },
+    "total_verified_pages": {
+      "minimum": 0,
+      "title": "Total Verified Pages",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "dataset_version",
+    "findings",
+    "total_documents",
+    "total_verified_pages",
+    "status_counts",
+    "topic_counts"
+  ],
+  "title": "DatasetFileReport",
+  "type": "object"
+}

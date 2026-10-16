@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "ConceptRelationship": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ids": {
+          "default": [],
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "object_concept_id": {
+          "minLength": 1,
+          "title": "Object Concept Id",
+          "type": "string"
+        },
+        "predicate": {
+          "minLength": 1,
+          "title": "Predicate",
+          "type": "string"
+        },
+        "subject_concept_id": {
+          "minLength": 1,
+          "title": "Subject Concept Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject_concept_id",
+        "predicate",
+        "object_concept_id"
+      ],
+      "title": "ConceptRelationship",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "aliases": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Aliases",
+      "type": "array"
+    },
+    "concept_id": {
+      "minLength": 1,
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "concept_name": {
+      "minLength": 1,
+      "title": "Concept Name",
+      "type": "string"
+    },
+    "normalized_name": {
+      "minLength": 1,
+      "title": "Normalized Name",
+      "type": "string"
+    },
+    "relationships": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ConceptRelationship"
+      },
+      "title": "Relationships",
+      "type": "array"
+    },
+    "validation_status": {
+      "default": "valid",
+      "enum": [
+        "valid",
+        "needs_review",
+        "invalid"
+      ],
+      "title": "Validation Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "concept_id",
+    "concept_name",
+    "normalized_name"
+  ],
+  "title": "Concept",
+  "type": "object"
+}

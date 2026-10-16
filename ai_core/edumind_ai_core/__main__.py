@@ -15,12 +15,7 @@ from edumind_ai_core.dataset.validation import DataPreparationReport
 from edumind_ai_core.cli.commands import register_commands, execute
 from edumind_ai_core.contracts.errors import AICoreError
 from edumind_ai_core.parsing import ParserError
-
-SCHEMA_MODELS = (
-    AIConfig, DocumentReference, ParsedDocument,
-    DatasetDocument, DatasetManifest, DataPreparationReport,
-)
-
+from edumind_ai_core.contracts.catalog import SCHEMA_MODELS, contract_examples
 
 def main(argv: list[str] | None = None) -> int:
     """Return 2 for invalid input/I/O, 1 for metadata errors, otherwise 0."""
@@ -31,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     validate.add_argument("--output", type=Path, help="Optional report JSON file")
     export = commands.add_parser("export-schemas", help="Export current AI JSON Schemas")
     export.add_argument("--output", type=Path, required=True)
+    export.add_argument("--with-examples", action="store_true", help="Generate twelve developer-fixture integration payloads")
     register_commands(commands)
     arguments = parser.parse_args(argv)
     try:
@@ -41,6 +37,11 @@ def main(argv: list[str] | None = None) -> int:
             for model in SCHEMA_MODELS:
                 schema = json.dumps(model.model_json_schema(), ensure_ascii=False, indent=2, sort_keys=True)
                 (arguments.output / f"{model.__name__}.schema.json").write_text(schema + "\n", encoding="utf-8")
+            if arguments.with_examples:
+                examples = arguments.output / "examples"
+                examples.mkdir(exist_ok=True)
+                for name, value in contract_examples().items():
+                    (examples / f"{name}.example.json").write_text(value.model_dump_json(indent=2) + "\n", encoding="utf-8")
             return 0
         report = validate_dataset_manifest(load_dataset_manifest(arguments.manifest))
         json_report = report.model_dump_json(indent=2)

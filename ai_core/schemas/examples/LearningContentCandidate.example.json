@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1.0",
+  "artifact_id": "artifact-685244d3376bd906f696",
+  "artifact_type": "summary",
+  "payload": {
+    "kind": "summary",
+    "title": "Source summary: networks",
+    "topic": "networks",
+    "summary_text": "TCP is a transport protocol.\nUDP is a datagram protocol.\nIP is a network protocol.",
+    "key_points": [
+      "TCP is a transport protocol.",
+      "UDP is a datagram protocol.",
+      "IP is a network protocol."
+    ],
+    "concept_ids": [
+      "concept-26ef1f4040100a2fcae0",
+      "concept-90c83296dde460cc2b6e",
+      "concept-d6354381f37d7c77ff38"
+    ],
+    "evidence_ids": [
+      "evidence-95d5fd8b17ede1d96c3b",
+      "evidence-6eebfbb89d1b86518216",
+      "evidence-59b0a660724e642ee4fd"
+    ]
+  },
+  "concept_ids": [
+    "concept-26ef1f4040100a2fcae0",
+    "concept-90c83296dde460cc2b6e",
+    "concept-d6354381f37d7c77ff38"
+  ],
+  "knowledge_unit_ids": [
+    "knowledge-95d5fd8b17ede1d96c3b",
+    "knowledge-6eebfbb89d1b86518216",
+    "knowledge-59b0a660724e642ee4fd"
+  ],
+  "evidence_ids": [
+    "evidence-95d5fd8b17ede1d96c3b",
+    "evidence-6eebfbb89d1b86518216",
+    "evidence-59b0a660724e642ee4fd"
+  ],
+  "lineage": {
+    "model": "extractive-fixture-v1",
+    "prompt_version": "learning-content-v1:summary",
+    "dataset_version": "contract-fixture-v1",
+    "pipeline_version": "0.1.0",
+    "created_at": "2026-10-16T08:55:23.086495Z",
+    "mode": "fixture_test"
+  },
+  "status": "candidate"
+}

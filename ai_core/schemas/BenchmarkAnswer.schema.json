@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "AnswerCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "chunk_id": {
+          "minLength": 1,
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chunk_id",
+        "quote",
+        "start",
+        "end"
+      ],
+      "title": "AnswerCitation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Common answer contract: no gold answers or extracted units for baselines.",
+  "properties": {
+    "answer": {
+      "minLength": 1,
+      "title": "Answer",
+      "type": "string"
+    },
+    "citations": {
+      "items": {
+        "$ref": "#/$defs/AnswerCitation"
+      },
+      "title": "Citations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "answer",
+    "citations"
+  ],
+  "title": "BenchmarkAnswer",
+  "type": "object"
+}

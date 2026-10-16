@@ -1,0 +1,16 @@
+{
+  "schema_version": "0.1.0",
+  "observation_id": "example-observation",
+  "learner_id": "simulated-learner",
+  "concept_id": "concept-26ef1f4040100a2fcae0",
+  "prior_mastery": 0.4,
+  "posterior_mastery": 0.7058823529411765,
+  "mastery_next": 0.7352941176470589,
+  "predicted_correct_probability": 0.51,
+  "mastery_category": "medium",
+  "parameter_version": "assumed-v1",
+  "threshold_version": "assumed-v1",
+  "algorithm_version": "bkt-v1",
+  "observed_at": "2026-01-01T00:00:00Z",
+  "multi_concept_policy": "primary_only"
+}

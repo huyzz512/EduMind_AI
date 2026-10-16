@@ -1,0 +1,101 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "algorithm_version": {
+      "default": "bkt-v1",
+      "minLength": 1,
+      "title": "Algorithm Version",
+      "type": "string"
+    },
+    "concept_id": {
+      "minLength": 1,
+      "title": "Concept Id",
+      "type": "string"
+    },
+    "learner_id": {
+      "minLength": 1,
+      "title": "Learner Id",
+      "type": "string"
+    },
+    "mastery_category": {
+      "enum": [
+        "weak",
+        "medium",
+        "strong"
+      ],
+      "title": "Mastery Category",
+      "type": "string"
+    },
+    "mastery_next": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Mastery Next",
+      "type": "number"
+    },
+    "multi_concept_policy": {
+      "const": "primary_only",
+      "default": "primary_only",
+      "title": "Multi Concept Policy",
+      "type": "string"
+    },
+    "observation_id": {
+      "minLength": 1,
+      "title": "Observation Id",
+      "type": "string"
+    },
+    "observed_at": {
+      "format": "date-time",
+      "title": "Observed At",
+      "type": "string"
+    },
+    "parameter_version": {
+      "minLength": 1,
+      "title": "Parameter Version",
+      "type": "string"
+    },
+    "posterior_mastery": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Posterior Mastery",
+      "type": "number"
+    },
+    "predicted_correct_probability": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Predicted Correct Probability",
+      "type": "number"
+    },
+    "prior_mastery": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Prior Mastery",
+      "type": "number"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "threshold_version": {
+      "minLength": 1,
+      "title": "Threshold Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "observation_id",
+    "learner_id",
+    "concept_id",
+    "prior_mastery",
+    "posterior_mastery",
+    "mastery_next",
+    "predicted_correct_probability",
+    "mastery_category",
+    "parameter_version",
+    "threshold_version",
+    "observed_at"
+  ],
+  "title": "BKTMasteryResult",
+  "type": "object"
+}

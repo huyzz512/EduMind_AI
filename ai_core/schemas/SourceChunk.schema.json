@@ -1,0 +1,230 @@
+{
+  "$defs": {
+    "SourceSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "minLength": 1,
+          "title": "Block Id",
+          "type": "string"
+        },
+        "chunk_end": {
+          "exclusiveMinimum": 0,
+          "title": "Chunk End",
+          "type": "integer"
+        },
+        "chunk_start": {
+          "minimum": 0,
+          "title": "Chunk Start",
+          "type": "integer"
+        },
+        "mapping_status": {
+          "default": "exact",
+          "enum": [
+            "exact",
+            "unknown"
+          ],
+          "title": "Mapping Status",
+          "type": "string"
+        },
+        "page_number": {
+          "exclusiveMinimum": 0,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "raw_end": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw End"
+        },
+        "raw_start": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Raw Start"
+        }
+      },
+      "required": [
+        "block_id",
+        "page_number",
+        "chunk_start",
+        "chunk_end"
+      ],
+      "title": "SourceSpan",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "chunk_id": {
+      "minLength": 1,
+      "title": "Chunk Id",
+      "type": "string"
+    },
+    "chunk_index": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Chunk Index",
+      "type": "integer"
+    },
+    "chunker_version": {
+      "default": "structure-v1",
+      "minLength": 1,
+      "title": "Chunker Version",
+      "type": "string"
+    },
+    "content_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Sha256"
+    },
+    "dataset_version": {
+      "default": "unspecified",
+      "minLength": 1,
+      "title": "Dataset Version",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "title": "Document Id",
+      "type": "string"
+    },
+    "heading": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Heading"
+    },
+    "page_from": {
+      "exclusiveMinimum": 0,
+      "title": "Page From",
+      "type": "integer"
+    },
+    "page_to": {
+      "exclusiveMinimum": 0,
+      "title": "Page To",
+      "type": "integer"
+    },
+    "parser_version": {
+      "default": "manual-v1",
+      "minLength": 1,
+      "title": "Parser Version",
+      "type": "string"
+    },
+    "pipeline_version": {
+      "default": "0.1.0",
+      "minLength": 1,
+      "title": "Pipeline Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "0.1.0",
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "section": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Section"
+    },
+    "source_block_ids": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Source Block Ids",
+      "type": "array"
+    },
+    "source_spans": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/SourceSpan"
+      },
+      "title": "Source Spans",
+      "type": "array"
+    },
+    "text": {
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "token_count": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Token Count"
+    },
+    "tokenizer_version": {
+      "const": "whitespace-v1",
+      "default": "whitespace-v1",
+      "title": "Tokenizer Version",
+      "type": "string"
+    },
+    "warnings": {
+      "default": [],
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "chunk_id",
+    "document_id",
+    "text",
+    "page_from",
+    "page_to",
+    "source_block_ids"
+  ],
+  "title": "SourceChunk",
+  "type": "object"
+}

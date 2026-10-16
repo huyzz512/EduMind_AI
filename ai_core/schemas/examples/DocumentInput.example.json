@@ -1,0 +1,16 @@
+{
+  "schema_version": "0.1.0",
+  "reference": {
+    "schema_version": "0.1.0",
+    "document_id": "developer-fixture",
+    "source_ref": "developer-authored-example",
+    "sha256": "7b2266548e682ae84a226bda86bebfb3f3d83706ef5cbce2184903e3556aa127",
+    "dataset_version": "contract-fixture-v1",
+    "title": null,
+    "language": null,
+    "page_count": null
+  },
+  "permission_status": "permitted",
+  "permission_evidence": "Developer-authored synthetic fixture; not a research corpus",
+  "content_type": "application/pdf"
+}

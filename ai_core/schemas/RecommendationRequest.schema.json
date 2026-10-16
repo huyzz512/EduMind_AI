@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "MasteryThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "strong_from": {
+          "default": 0.8,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strong From",
+          "type": "number"
+        },
+        "threshold_version": {
+          "default": "assumed-v1",
+          "minLength": 1,
+          "title": "Threshold Version",
+          "type": "string"
+        },
+        "weak_below": {
+          "default": 0.5,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Weak Below",
+          "type": "number"
+        }
+      },
+      "title": "MasteryThresholds",
+      "type": "object"
+    },
+    "RecommendationDistribution": {
+      "additionalProperties": false,
+      "properties": {
+        "medium": {
+          "default": 0.3,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Medium",
+          "type": "number"
+        },
+        "strong": {
+          "default": 0.1,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Strong",
+          "type": "number"
+        },
+        "weak": {
+          "default": 0.6,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Weak",
+          "type": "number"
+        }
+      },
+      "title": "RecommendationDistribution",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "cold_start_mastery": {
+      "default": 0.4,
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Cold Start Mastery",
+      "type": "number"
+    },
+    "learner_id": {
+      "minLength": 1,
+      "title": "Learner Id",
+      "type": "string"
+    },
+    "policy_version": {
+      "default": "primary-hamilton-v1",
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "requested_count": {
+      "minimum": 0,
+      "title": "Requested Count",
+      "type": "integer"
+    },
+    "requested_distribution": {
+      "$ref": "#/$defs/RecommendationDistribution"
+    },
+    "seed": {
+      "default": 42,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "thresholds": {
+      "$ref": "#/$defs/MasteryThresholds"
+    }
+  },
+  "required": [
+    "learner_id",
+    "requested_count"
+  ],
+  "title": "RecommendationRequest",
+  "type": "object"
+}
