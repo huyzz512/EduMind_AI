@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { ErrorMessage } from "@/components/error-message";
+import { UiIcon } from "@/components/ui-icon";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -30,24 +31,23 @@ export default function LoginPage() {
   }
 
   return (
-    <section className="mx-auto max-w-lg space-y-6">
-      <div className="text-center">
-        <p className="mb-2 font-semibold text-teal-700">Chào mừng trở lại</p>
-        <h1 className="text-3xl font-extrabold text-navy">Đăng nhập EduMind AI</h1>
-        <p className="mt-2 text-sm text-slate-600">Sử dụng tài khoản đã tạo ở Backend Bước 4.</p>
+    <section className="mx-auto grid max-w-5xl overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-panel lg:grid-cols-2">
+      <div className="relative hidden min-h-[565px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b3246] via-[#11595c] to-violet-700 p-10 text-white lg:flex">
+        <div aria-hidden className="pointer-events-none absolute -right-32 top-20 h-96 w-96 rounded-full border border-white/10 bg-white/[.06]"/>
+        <span className="relative inline-flex items-center gap-2 text-sm font-bold text-violet-100"><UiIcon name="sparkles" size={18}/> KHÔNG GIAN HỌC TẬP</span>
+        <div className="relative space-y-5"><span className="grid h-16 w-16 place-items-center rounded-[20px] border border-white/20 bg-white/10"><UiIcon name="brain" size={35}/></span><h2 className="text-4xl font-bold leading-tight tracking-tight">Chào mừng bạn<br/>trở lại!</h2><p className="max-w-xs leading-8 text-violet-50/85">Tiếp tục học từ tài liệu, ôn tập kiến thức và theo dõi tiến bộ mỗi ngày.</p></div>
+        <p className="relative text-xs text-violet-100/70">EduMind AI · Học tập thông minh hơn</p>
       </div>
-      <div className="panel">
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-16">
+        <div className="mb-9"><p className="section-eyebrow">Rất vui được gặp lại</p><h1 className="mt-3 text-3xl font-bold text-navy sm:text-4xl">Đăng nhập</h1><p className="mt-3 text-sm leading-6 text-slate-500">Nhập thông tin tài khoản để tiếp tục hành trình học tập.</p></div>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <ErrorMessage message={error} />
-          <div><label htmlFor="email" className="input-label">Email</label>
-            <input id="email" className="input-field" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@gmail.com" /></div>
-          <div><label htmlFor="password" className="input-label">Mật khẩu</label>
-            <input id="password" className="input-field" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Nhập mật khẩu" /></div>
-          <button className="btn-primary w-full" disabled={loading}>{loading ? "Đang đăng nhập..." : "Đăng nhập →"}</button>
+          <ErrorMessage message={error}/>
+          <div><label htmlFor="email" className="input-label">Địa chỉ email</label><input id="email" className="input-field" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="tenban@example.com" /></div>
+          <div><label htmlFor="password" className="input-label">Mật khẩu</label><input id="password" className="input-field" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nhập mật khẩu" /></div>
+          <button className="btn-primary mt-2 w-full" disabled={loading}>{loading ? "Đang đăng nhập..." : <>Đăng nhập <UiIcon name="arrow-right" size={18}/></>}</button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-600">Chưa có tài khoản? <Link className="font-bold text-teal-700 hover:underline" href="/register">Đăng ký</Link></p>
+        <p className="mt-8 text-center text-sm text-slate-600">Chưa có tài khoản? <Link className="font-bold text-violet-700 hover:underline" href="/register">Đăng ký ngay</Link></p>
       </div>
-      <p className="text-center text-xs text-slate-500">Phiên demo lưu token trong RAM: tải lại trang sẽ cần đăng nhập lại.</p>
     </section>
   );
 }

@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class GenerateLearningRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    artifact_type: Literal["summary", "flashcard", "mindmap"]
+    artifact_type: Literal["summary", "flashcard", "mindmap", "mcq"]
     query: str = Field(min_length=2, max_length=500)
     topic: str = Field(min_length=2, max_length=200)
     top_k: int = Field(default=5, ge=1, le=10)
@@ -16,7 +16,7 @@ class GenerateLearningRequest(BaseModel):
 class LearningArtifactResponse(BaseModel):
     id: str
     document_id: str
-    artifact_type: Literal["summary", "flashcard", "mindmap"]
+    artifact_type: Literal["summary", "flashcard", "mindmap", "mcq"]
     status: Literal["accepted", "needs_review", "rejected"]
     mode: Literal["fixture_test", "real_model"]
     topic: str

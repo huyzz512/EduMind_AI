@@ -5,6 +5,7 @@ from typing import Annotated, Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -171,3 +172,24 @@ def get_document_chunks(
     return list(db.scalars(select(SourceChunk).where(
         SourceChunk.document_id == document_id
     ).order_by(SourceChunk.chunk_index)))
+
+
+@router.get("/{document_id}/file")
+def view_private_pdf(
+    document_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> FileResponse:
+    """Stream the original PDF to its owner, never expose an anonymous static upload URL."""
+    document = _owned_document(db, user.id, document_id)
+    pdf_path = document_path(settings, owner_id=user.id, document_id=document.id)
+    if not pdf_path.is_file():
+        raise HTTPException(status_code=404, detail="Original PDF is unavailable")
+    return FileResponse(
+        pdf_path,
+        media_type="application/pdf",
+        filename=document.original_filename,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )

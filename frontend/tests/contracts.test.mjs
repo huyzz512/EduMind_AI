@@ -48,8 +48,12 @@ test('Step 7 pgvector API and source-only UI are wired', () => {
   assert.ok(api.includes('/retrieval/documents/'));
   const ui = src('components/document-retrieval.tsx');
   assert.ok(ui.includes('embedding_mode'));
-  assert.ok(ui.includes('không phải BGE-M3') || ui.includes('KHÔNG phải BGE-M3'));
-  assert.ok(src('components/document-detail.tsx').includes('DocumentRetrieval'));
+  assert.ok(ui.includes('Kết quả thử nghiệm, chưa phải tìm kiếm ngữ nghĩa thực'), 'Do not misrepresent fixture retrieval as semantic AI');
+  assert.ok(src('components/document-detail.tsx').includes('DocumentReader'));
+  const reader = src('components/document-reader.tsx');
+  assert.ok(reader.includes('api.searchChunks'));
+  assert.ok(reader.includes('Trích từ trang'));
+  assert.ok(reader.includes('generated_answer') === false, 'Reader must not fake an LLM answer');
 });
 
 test('Step 8 learning UI is connected and never shows unapproved payloads', () => {
@@ -62,4 +66,55 @@ test('Step 8 learning UI is connected and never shows unapproved payloads', () =
   assert.ok(component.includes('fixture_test'));
   assert.ok(src('components/document-detail.tsx').includes('DocumentLearning'));
   assert.ok(src('components/learning-mindmap.tsx').includes('@xyflow/react'));
+});
+
+test('Step 9 quiz API and UI never expose answer key before submission', () => {
+  const api = src('lib/api.ts');
+  for (const part of ['/quiz/documents/', '/quiz/sessions/', '/submit', '/quiz/me/mastery', '/quiz/me/history']) assert.ok(api.includes(part), part);
+  const component = src('components/document-quiz.tsx');
+  assert.ok(component.includes('api.startQuiz') && component.includes('api.submitQuiz'));
+  assert.ok(src('components/document-detail.tsx').includes('DocumentQuiz'));
+  const type = src('lib/types.ts');
+  assert.ok(type.includes('export type QuizQuestion'));
+  assert.ok(type.includes('export type GradedQuizAnswer'));
+});
+
+test('Step 10 student dashboard is JWT scoped and UI uses actual API result', () => {
+  const api = src('lib/api.ts');
+  assert.ok(api.includes('/dashboard/me/overview'));
+  assert.match(api, /studentDashboard\(token: string/);
+  const page = src('app/dashboard/page.tsx');
+  assert.ok(page.includes('api.studentDashboard'));
+  assert.ok(page.includes('report.score_trend'));
+  assert.ok(page.includes('report?.mastery_distribution')); 
+  assert.ok(page.includes('<AuthGuard>'));
+  assert.ok(src('components/site-shell.tsx').includes('navItem("/dashboard"')); 
+});
+
+// Step 11: a reported API error can be correlated with a sanitized backend log event.
+test('Step 11 sends no credentials in log and exposes a request ID for troubleshooting', () => {
+  const api = src('lib/api.ts');
+  assert.ok(api.includes('response.headers.get("X-Request-ID")'));
+  assert.ok(api.includes('Mã yêu cầu:'));
+  assert.ok(!api.includes('console.log(options.token)'));
+});
+
+test('Modern workspace is accessible and PDF is fetched with Authorization', () => {
+  const reader = src('components/document-reader.tsx');
+  assert.ok(reader.includes('role="separator"'));
+  assert.ok(reader.includes('aria-orientation="vertical"'));
+  assert.ok(reader.includes('URL.revokeObjectURL'));
+  assert.ok(reader.includes('saveReadingProgress'));
+  const api = src('lib/api.ts');
+  assert.ok(api.includes('getPdfBlob(token: string'));
+  assert.ok(api.includes('Authorization: `Bearer ${token}`'));
+});
+
+test('Dashboard uses genuine data and device-local progress without imaginary records', () => {
+  const dashboard = src('app/dashboard/page.tsx');
+  assert.ok(dashboard.includes('listReadingProgress'));
+  assert.ok(dashboard.includes('listRecentQuestions'));
+  assert.ok(dashboard.includes('api.listLearning'));
+  assert.ok(dashboard.includes('report.score_trend'));
+  assert.ok(src('app/globals.css').includes('font-family: "Be Vietnam Pro"'));
 });

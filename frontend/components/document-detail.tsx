@@ -5,9 +5,11 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { useAuth } from "@/components/auth-provider";
 import { ErrorMessage } from "@/components/error-message";
-import { DocumentRetrieval } from "@/components/document-retrieval";
+import { DocumentReader } from "@/components/document-reader";
 import { DocumentLearning } from "@/components/document-learning";
+import { DocumentQuiz } from "@/components/document-quiz";
 import { StatusBadge } from "@/components/status-badge";
+import { UiIcon } from "@/components/ui-icon";
 import { ApiError, api } from "@/lib/api";
 import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob } from "@/lib/types";
 
@@ -53,47 +55,50 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
   }, [shouldPoll, token, jobId, refresh]);
 
   return (
-    <div className="space-y-6">
-      <Link href="/documents" className="inline-flex items-center gap-2 text-sm font-semibold text-teal-700 hover:underline">← Trở về thư viện</Link>
-      <div className="panel space-y-4">
+    <div className="space-y-7">
+      <Link href="/documents" className="inline-flex items-center gap-2 text-sm font-bold text-violet-700 hover:text-violet-900"><UiIcon name="arrow-left" size={17}/> Trở về thư viện</Link>
+      <div className="panel space-y-5">
         {loading && !document ? <p role="status" className="text-sm text-slate-500">Đang tải chi tiết tài liệu...</p> : (
           <>
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0"><p className="mb-2 text-sm font-semibold text-teal-700">Chi tiết PDF</p>
-                <h1 className="break-all text-2xl font-extrabold text-navy sm:text-3xl">{document?.original_filename ?? "Tài liệu"}</h1>
-                <p className="mt-2 text-sm text-slate-500">{document?.page_count ?? "Chưa rõ"} trang · {pages.length} trang đã lưu · {chunks.length} chunks</p>
+              <div className="min-w-0"><p className="section-eyebrow mb-2">Đang xem tài liệu</p>
+                <h1 className="break-all text-2xl font-bold text-navy sm:text-3xl">{document?.original_filename ?? "Tài liệu"}</h1>
+                <p className="mt-2 text-sm text-slate-500">{document?.page_count ?? "Chưa rõ"} trang · {pages.length} trang đã lưu · {chunks.length} đoạn nội dung</p>
               </div>
               <StatusBadge status={job?.status ?? document?.status ?? "unknown"}/>
             </div>
             {job && (
-              <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
-                <p><strong>Processing Job:</strong> <span className="break-all font-mono text-xs">{job.id}</span></p>
-                <p className="mt-1"><strong>Giai đoạn:</strong> {job.stage || "Chưa xác định"}</p>
+              <div className="rounded-2xl border border-sky-100 bg-sky-50/70 p-4 text-sm text-slate-700">
+                <p className="flex items-center gap-2 font-semibold text-sky-800"><UiIcon name="clock" size={17}/> Tiến trình xử lý tài liệu</p>
+                <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Thông tin yêu cầu</summary><span className="break-all font-mono">{job.id}</span></details>
+                <p className="mt-2"><strong>Giai đoạn:</strong> {job.stage || "Chưa xác định"}</p>
                 {job.error_code && <p className="mt-2 text-rose-700"><strong>Mã lỗi:</strong> {job.error_code}</p>}
                 {job.error_message && <p className="mt-1 text-rose-700">{job.error_message}</p>}
                 {["queued", "running"].includes(job.status) && <p className="mt-2 text-sky-700">Hệ thống tự kiểm tra trạng thái mỗi 3 giây...</p>}
               </div>
             )}
             {!jobId && ["queued", "uploaded", "running"].includes(document?.status ?? "") && (
-              <p className="soft-note">Trang này chưa có Job ID. Bạn có thể nhấn Làm mới để cập nhật thông tin tài liệu; nếu muốn xem job, hãy mở ngay liên kết sau khi upload.</p>
+              <p className="soft-note">Tài liệu vẫn đang xử lý. Nhấn Làm mới để kiểm tra trạng thái.</p>
             )}
-            {job?.status === "needs_ocr" && <p className="soft-note">PDF có trang cần OCR. Backend chưa tự nhận dạng nội dung ảnh; các trang có text vẫn có thể hiển thị.</p>}
-            <button type="button" className="btn-secondary text-sm" onClick={() => { setLoading(true); void refresh(); }}>Làm mới dữ liệu</button>
+            {job?.status === "needs_ocr" && <p className="soft-note">Một số trang là ảnh và chưa có văn bản để đọc. Những trang đã nhận được văn bản vẫn có thể xem.</p>}
+            <button type="button" className="btn-secondary text-sm" onClick={() => { setLoading(true); void refresh(); }}><UiIcon name="refresh" size={16}/> Làm mới</button>
           </>
         )}
       </div>
 
       <ErrorMessage message={error}/>
 
-      <DocumentRetrieval documentId={documentId} hasChunks={chunks.length > 0}/>
+      <DocumentReader documentId={documentId} pages={pages} pageCount={document?.page_count ?? null}/>
       <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0}/>
+      <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>
 
-      <section className="panel">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
-          <div><h2 className="text-xl font-bold text-navy">Nội dung đã trích xuất</h2><p className="text-sm text-slate-500">Văn bản được đọc từ PDF bởi AI Core.</p></div>
+      <details className="panel group">
+        <summary className="cursor-pointer text-base font-semibold text-slate-800 dark:text-white">Xem nội dung đã trích xuất (trang / đoạn)</summary>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+          <div><h2 className="text-xl font-bold text-navy">Nội dung tài liệu</h2><p className="text-sm text-slate-500">Đọc văn bản theo trang hoặc xem những đoạn nội dung đã tách.</p></div>
           <div className="inline-flex rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Kiểu nội dung">
             <button role="tab" aria-selected={activeTab === "pages"} onClick={() => setActiveTab("pages")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "pages" ? "bg-white text-navy shadow-sm" : "text-slate-600"}`}>Trang ({pages.length})</button>
-            <button role="tab" aria-selected={activeTab === "chunks"} onClick={() => setActiveTab("chunks")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "chunks" ? "bg-white text-navy shadow-sm" : "text-slate-600"}`}>Chunks ({chunks.length})</button>
+            <button role="tab" aria-selected={activeTab === "chunks"} onClick={() => setActiveTab("chunks")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "chunks" ? "bg-white text-navy shadow-sm" : "text-slate-600"}`}>Đoạn nội dung ({chunks.length})</button>
           </div>
         </div>
         {activeTab === "pages" ? (
@@ -103,7 +108,7 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-navy">Trang {page.page_number}</h3>{page.needs_ocr && <StatusBadge status="needs_ocr"/>}</div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{page.cleaned_text || page.raw_text || "Trang chưa có văn bản trích xuất."}</p>
                 {page.cleaned_text !== null && page.cleaned_text !== page.raw_text && (
-                  <details className="mt-4 border-t border-slate-200 pt-3"><summary className="cursor-pointer text-sm font-semibold text-teal-700">Xem văn bản gốc (raw_text)</summary>
+                  <details className="mt-4 border-t border-slate-200 pt-3"><summary className="cursor-pointer text-sm font-semibold text-violet-700">Xem nội dung gốc</summary>
                     <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-6 text-slate-600">{page.raw_text}</p></details>
                 )}
               </article>
@@ -111,14 +116,14 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
           </div>
         ) : (
           <div className="mt-5 space-y-4" role="tabpanel">
-            {chunks.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa có chunks. Trước tiên hãy tải PDF có văn bản.</p> : chunks.map((chunk) => (
+            {chunks.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">Chưa có đoạn nội dung. Hãy đợi xử lý xong tài liệu PDF.</p> : chunks.map((chunk) => (
               <article key={chunk.id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-                <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-bold text-navy">Chunk {chunk.chunk_index + 1}{chunk.heading ? ` · ${chunk.heading}` : ""}</h3>
-                  <span className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">Trang {chunk.page_from}–{chunk.page_to}</span></div>
+                <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-bold text-navy">Đoạn {chunk.chunk_index + 1}{chunk.heading ? ` · ${chunk.heading}` : ""}</h3>
+                  <span className="rounded-lg bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">Trang {chunk.page_from}–{chunk.page_to}</span></div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{chunk.text}</p>
-                <details className="mt-4 border-t border-slate-200 pt-3 text-sm"><summary className="cursor-pointer font-semibold text-teal-700">Thông tin nguồn (provenance)</summary>
+                <details className="mt-4 border-t border-slate-200 pt-3 text-sm"><summary className="cursor-pointer font-semibold text-violet-700">Chi tiết nguồn</summary>
                   <div className="mt-3 space-y-2 text-xs text-slate-600"><p className="break-all"><strong>Chunk ID:</strong> {chunk.id}</p>
-                    <p><strong>Source block IDs:</strong> {chunk.source_block_ids.length}</p>
+                    <p><strong>Số đoạn nguồn:</strong> {chunk.source_block_ids.length}</p>
                     <pre className="overflow-x-auto rounded-xl bg-white p-3 text-xs">{JSON.stringify(chunk.source_spans, null, 2)}</pre>
                   </div>
                 </details>
@@ -126,7 +131,7 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
             ))}
           </div>
         )}
-      </section>
+      </details>
     </div>
   );
 }

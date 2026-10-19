@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { ErrorMessage } from "@/components/error-message";
+import { UiIcon } from "@/components/ui-icon";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -35,25 +36,24 @@ export default function RegisterPage() {
   }
 
   return (
-    <section className="mx-auto max-w-lg space-y-6">
-      <div className="text-center">
-        <p className="mb-2 font-semibold text-teal-700">Bắt đầu với EduMind</p>
-        <h1 className="text-3xl font-extrabold text-navy">Tạo tài khoản mới</h1>
+    <section className="mx-auto grid max-w-5xl overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-panel lg:grid-cols-2">
+      <div className="relative hidden min-h-[640px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b3246] via-[#11595c] to-violet-700 p-10 text-white lg:flex">
+        <div aria-hidden className="pointer-events-none absolute -right-32 top-20 h-96 w-96 rounded-full border border-white/10 bg-white/[.06]"/>
+        <span className="relative inline-flex items-center gap-2 text-sm font-bold text-violet-100"><UiIcon name="sparkles" size={18}/> BẮT ĐẦU HÀNH TRÌNH</span>
+        <div className="relative space-y-5"><span className="grid h-16 w-16 place-items-center rounded-[20px] border border-white/20 bg-white/10"><UiIcon name="graduation" size={35}/></span><h2 className="text-4xl font-bold leading-tight tracking-tight">Kiến thức của bạn.<br/>Tương lai của bạn.</h2><p className="max-w-xs leading-8 text-violet-50/85">Lưu tài liệu, tạo học liệu và luyện tập mọi lúc với không gian học tập riêng tư.</p></div>
+        <p className="relative text-xs text-violet-100/70">EduMind AI · Bắt đầu hoàn toàn miễn phí</p>
       </div>
-      <div className="panel">
-        <form onSubmit={submit} className="space-y-5">
+      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-14">
+        <div className="mb-7"><p className="section-eyebrow">Tham gia EduMind</p><h1 className="mt-3 text-3xl font-bold text-navy sm:text-4xl">Tạo tài khoản</h1><p className="mt-3 text-sm text-slate-500">Chỉ vài thao tác để xây dựng không gian học tập của bạn.</p></div>
+        <form onSubmit={submit} className="space-y-4">
           <ErrorMessage message={error}/>
-          <div><label className="input-label" htmlFor="full-name">Họ và tên</label>
-            <input className="input-field" id="full-name" minLength={2} maxLength={150} required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nguyễn Văn A" autoComplete="name" /></div>
-          <div><label className="input-label" htmlFor="register-email">Email</label>
-            <input className="input-field" id="register-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="example@gmail.com" autoComplete="email"/></div>
-          <div><label className="input-label" htmlFor="register-password">Mật khẩu (8–128 ký tự)</label>
-            <input className="input-field" id="register-password" type="password" minLength={8} maxLength={128} required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" /></div>
-          <div><label className="input-label" htmlFor="confirm-password">Nhập lại mật khẩu</label>
-            <input className="input-field" id="confirm-password" type="password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" /></div>
-          <button className="btn-primary w-full" disabled={loading}>{loading ? "Đang tạo tài khoản..." : "Đăng ký & đăng nhập →"}</button>
+          <div><label className="input-label" htmlFor="full-name">Họ và tên</label><input className="input-field" id="full-name" minLength={2} maxLength={150} required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nguyễn Văn A" autoComplete="name" /></div>
+          <div><label className="input-label" htmlFor="register-email">Địa chỉ email</label><input className="input-field" id="register-email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="tenban@example.com" autoComplete="email"/></div>
+          <div><label className="input-label" htmlFor="register-password">Mật khẩu <span className="font-normal text-slate-400">(8–128 ký tự)</span></label><input className="input-field" id="register-password" type="password" minLength={8} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password" placeholder="Tạo mật khẩu"/></div>
+          <div><label className="input-label" htmlFor="confirm-password">Xác nhận mật khẩu</label><input className="input-field" id="confirm-password" type="password" required value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" placeholder="Nhập lại mật khẩu"/></div>
+          <button className="btn-primary mt-3 w-full" disabled={loading}>{loading ? "Đang tạo tài khoản..." : <>Tạo tài khoản <UiIcon name="arrow-right" size={18}/></>}</button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-600">Đã có tài khoản? <Link href="/login" className="font-bold text-teal-700 hover:underline">Đăng nhập</Link></p>
+        <p className="mt-7 text-center text-sm text-slate-600">Đã có tài khoản? <Link href="/login" className="font-bold text-violet-700 hover:underline">Đăng nhập</Link></p>
       </div>
     </section>
   );

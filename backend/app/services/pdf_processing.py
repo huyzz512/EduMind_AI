@@ -3,6 +3,7 @@
 MVP: FastAPI BackgroundTasks is process-local and not a durable queue.
 """
 from datetime import datetime, timezone
+import logging
 from pathlib import Path
 from typing import Callable
 
@@ -16,6 +17,9 @@ from edumind_ai_core.pipeline import PDFPipeline
 from app.core.config import Settings
 from app.db.models import Document, DocumentPage, ProcessingJob, SourceChunk
 from app.services.storage import document_path
+
+# Configured as privacy-safe JSON log by Step 11, no PDF text or stack traces.
+logger = logging.getLogger("edumind.access")
 
 
 def process_document_job(
@@ -41,6 +45,7 @@ def process_document_job(
         job.started_at = datetime.now(timezone.utc)
         document.status = "processing"
         db.commit()
+        logger.info("pdf_processing_started", extra={"safe_fields": {"job_id": job_id, "stage": "parsing"}})
         # Copy IDs/metadata before closing the session, not a user-supplied path.
         owner_id, document_id = document.owner_id, document.id
         sha256_hex = document.sha256
@@ -119,6 +124,10 @@ def process_document_job(
             }
             job.finished_at = datetime.now(timezone.utc)
             db.commit()  # Pages, chunks, document and job transition are ONE transaction.
+            logger.info("pdf_processing_finished", extra={"safe_fields": {
+                "job_id": job_id, "stage": job.stage,
+                "page_count": result.parsed_document.page_count, "chunk_count": len(result.chunks),
+            }})
 
     except Exception as exc:
         # Convert known parser errors to stable codes, never echo internal errors
@@ -135,3 +144,6 @@ def process_document_job(
                 job.finished_at = datetime.now(timezone.utc)
                 document.status = "failed"
                 db.commit()
+                logger.warning("pdf_processing_failed", extra={"safe_fields": {
+                    "job_id": job_id, "stage": "failed", "error_code": code,
+                }})

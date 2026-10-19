@@ -1,6 +1,6 @@
 import type {
   DocumentChunk, DocumentItem, DocumentPage,
-  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType,
+  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard,
 } from "@/lib/types";
 
 // NEXT_PUBLIC_* la bien PUBLIC, khong de mat khau PostgreSQL/JWT_SECRET_KEY o day.
@@ -9,8 +9,13 @@ const BASE_URL = (
 ).replace(/\/$/, "");
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, message: string) {
-    super(message);
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly requestId?: string,
+  ) {
+    // Step 11: show a server-generated trace ID without exposing internal errors.
+    super(requestId ? `${message} (Mã yêu cầu: ${requestId})` : message);
     this.name = "ApiError";
   }
 }
@@ -59,7 +64,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (!response.ok) {
     const detail = payload && typeof payload === "object" && "detail" in payload
       ? payload.detail : undefined;
-    throw new ApiError(response.status, describeError(detail));
+    // CORS expose_headers in FastAPI makes X-Request-ID readable by browser JS.
+    const requestId = response.headers.get("X-Request-ID") ?? undefined;
+    throw new ApiError(response.status, describeError(detail), requestId);
   }
   return payload as T;
 }
@@ -87,6 +94,18 @@ export const api = {
 
   listDocuments(token: string, signal?: AbortSignal): Promise<DocumentItem[]> {
     return request<DocumentItem[]>("/documents", { token, signal });
+  },
+
+  /** Secure download: a bearer token is required, then use a temporary object URL in the browser. */
+  async getPdfBlob(token: string, documentId: string, signal?: AbortSignal): Promise<Blob> {
+    const response = await fetch(`${BASE_URL}/documents/${encodeURIComponent(documentId)}/file`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/pdf" },
+      cache: "no-store", signal,
+    });
+    if (!response.ok) throw new ApiError(response.status, response.status === 404
+      ? "Không tìm thấy file PDF gốc." : "Không thể mở PDF. Vui lòng thử lại.",
+      response.headers.get("X-Request-ID") ?? undefined);
+    return response.blob();
   },
 
   getDocument(token: string, id: string): Promise<DocumentItem> {
@@ -145,6 +164,40 @@ export const api = {
         body: JSON.stringify({ artifact_type: kind, query, topic, top_k: 5, token_budget: 1024, allow_external_processing: consent }),
       },
     );
+  },
+
+  // Step 10: backend always derives user_id from JWT (never a client-provided id).
+  studentDashboard(token: string, signal?: AbortSignal): Promise<StudentDashboard> {
+    return request<StudentDashboard>("/dashboard/me/overview", { token, signal });
+  },
+
+  // Step 9: no answer keys returned by startQuiz / getQuiz.
+  startQuiz(token: string, docId: string, count: number): Promise<QuizSession> {
+    return request<QuizSession>(`/quiz/documents/${encodeURIComponent(docId)}/sessions`, {
+      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: 42 }),
+      headers: { "Content-Type": "application/json" },
+    });
+  },
+  getQuiz(token: string, id: string): Promise<QuizSession> {
+    return request<QuizSession>(`/quiz/sessions/${encodeURIComponent(id)}`, { token });
+  },
+  submitQuiz(token: string, id: string, answers: { item_id: string; selected_option_id: string }[]): Promise<QuizResult> {
+    return request<QuizResult>(`/quiz/sessions/${encodeURIComponent(id)}/submit`, {
+      method: "POST", token, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    });
+  },
+  quizHistory(token: string): Promise<QuizHistory[]> {
+    return request<QuizHistory[]>("/quiz/me/history", { token });
+  },
+  myMastery(token: string): Promise<MasteryRecord[]> {
+    return request<MasteryRecord[]>("/quiz/me/mastery", { token });
+  },
+  quizRecommendation(token: string, docId: string, count: number): Promise<QuizRecommendation> {
+    return request<QuizRecommendation>(`/quiz/documents/${encodeURIComponent(docId)}/recommendations`, {
+      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: 42 }),
+      headers: { "Content-Type": "application/json" },
+    });
   },
 
   getChunks(token: string, docId: string): Promise<DocumentChunk[]> {

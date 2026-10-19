@@ -179,3 +179,17 @@ def test_windows_style_filename_is_not_used_as_disk_path(environment):
     doc = client.get(f"/api/v1/documents/{doc_id}", headers=tokens["alice"]).json()
     assert doc["original_filename"] == "lecture.pdf"
     assert len(list(settings.upload_dir.rglob("*.pdf"))) == 1
+
+
+def test_original_pdf_preview_requires_document_owner(environment):
+    client, _sessions, _settings, tokens = environment
+    content = pdf_bytes("Secure document reader")
+    doc_id = upload(client, tokens["alice"], content).json()["document_id"]
+    path = f"/api/v1/documents/{doc_id}/file"
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=tokens["bob"]).status_code == 404
+    response = client.get(path, headers=tokens["alice"])
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/pdf")
+    assert "no-store" in response.headers["cache-control"]
+    assert response.content == content

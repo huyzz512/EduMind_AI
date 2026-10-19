@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from edumind_ai_core.contracts.errors import AICoreError
 from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
-from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator
+from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
 
@@ -25,6 +25,7 @@ GENERATOR_BY_TYPE = {
     "summary": SummaryGenerator,
     "flashcard": FlashcardGenerator,
     "mindmap": MindmapDataGenerator,
+    "mcq": MCQGenerator,
 }
 
 
@@ -48,7 +49,9 @@ def to_public_response(row: LearningArtifact) -> LearningArtifactResponse:
         created_at=row.created_at, dqs=decision.get("dqs"),
         warnings=list(decision.get("warnings", [])),
         rejection_reasons=list(decision.get("rejection_reasons", [])),
-        payload=row.candidate_json["payload"] if row.validation_status == "accepted" else None,
+        payload=(row.candidate_json["payload"]
+            if row.validation_status == "accepted" and row.artifact_type != "mcq" else None),
+        # Correct MCQ option and explanation remain private until quiz submission.
         evidence_ids=list(decision.get("evidence_ids", [])),
     )
 

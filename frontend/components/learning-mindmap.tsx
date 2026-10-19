@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import ReactFlow, { Background, Controls, MarkerType } from "@xyflow/react";
+import { ReactFlow, Background, Controls, MarkerType } from "@xyflow/react";
 import type { Node, Edge } from "@xyflow/react";
 import type { MindmapPayload } from "@/lib/types";
 
@@ -12,7 +12,7 @@ export function LearningMindmap({ content }: { content: MindmapPayload }) {
     position: { x: (i % 3) * 250, y: Math.floor(i / 3) * 155 },
     data: { label: node.label },
     type: "default",
-    style: { padding: 12, borderRadius: 12, maxWidth: 225, fontSize: 13, whiteSpace: "normal" },
+    style: { padding: 14, borderRadius: 16, maxWidth: 225, fontSize: 13, fontWeight: 600, whiteSpace: "normal", borderColor: "#ddd6fe", background: "#f5f3ff", color: "#4c1d95", boxShadow: "0 5px 20px rgba(109, 40, 217, .07)" },
   })), [content]);
   const edges = useMemo<Edge[]>(() => content.edges.map((edge, i) => ({
     id: `${edge.source}-${edge.target}-${i}`,
@@ -21,13 +21,13 @@ export function LearningMindmap({ content }: { content: MindmapPayload }) {
   })), [content]);
   return (
     <div>
-      <div className="h-[380px] overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="h-[420px] overflow-hidden rounded-[22px] border border-violet-100 bg-gradient-to-br from-violet-50/50 to-white">
         <ReactFlow nodes={nodes} edges={edges} nodesDraggable={false} nodesConnectable={false} fitView>
           <Background />
           <Controls showInteractive={false}/>
         </ReactFlow>
       </div>
-      <p className="mt-2 text-xs text-slate-500">Chỉ hiện quan hệ có nguồn xác thực. Sơ đồ có thể có nút không nối cạnh khi AI không tìm thấy bằng chứng quan hệ.</p>
+      <p className="mt-2 text-xs text-slate-500">Sơ đồ thể hiện những mối liên hệ tìm được trong tài liệu. Một số ý có thể chưa có liên kết.</p>
     </div>
   );
 }
