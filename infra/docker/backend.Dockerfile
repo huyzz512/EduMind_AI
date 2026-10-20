@@ -20,6 +20,12 @@ RUN python -m pip install --upgrade pip \
  && mkdir -p /app/backend/uploads \
  && chown -R edumind:edumind /app/backend/uploads
 
+# Real BGE-M3 requires the optional FlagEmbedding/Torch dependency stack.
+ARG INSTALL_REAL_EMBEDDING=false
+RUN if [ "$INSTALL_REAL_EMBEDDING" = "true" ]; then \
+      python -m pip install '/app/ai_core[embedding]'; \
+    fi
+
 USER edumind
 WORKDIR /app/backend
 EXPOSE 8000

@@ -14,8 +14,22 @@ import { ApiError, api } from "@/lib/api";
 import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob } from "@/lib/types";
 
 type Tab = "pages" | "chunks";
+export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources";
 
-function DetailContent({ documentId, jobId }: { documentId: string; jobId: string | null }) {
+const sections = [
+  { id:"reader", label:"Đọc PDF & hỏi đáp", icon:"book", summary:"Đọc tài liệu và tìm đoạn nguồn liên quan" },
+  { id:"summary", label:"Tóm tắt", icon:"file", summary:"Các nội dung chính của tài liệu" },
+  { id:"flashcards", label:"Thẻ ghi nhớ", icon:"bookmark", summary:"Ôn tập bằng thẻ hỏi và đáp" },
+  { id:"mindmap", label:"Sơ đồ tư duy", icon:"layers", summary:"Xem cấu trúc kiến thức có nguồn" },
+  { id:"quiz", label:"Trắc nghiệm", icon:"graduation", summary:"Làm bài và theo dõi tiến độ" },
+  { id:"sources", label:"Nội dung gốc", icon:"list", summary:"Xem các trang và đoạn trích xuất" },
+] as const;
+function sectionLink(documentId:string, section:WorkspaceSection) {
+  const base = `/documents/${encodeURIComponent(documentId)}`;
+  return section === "reader" ? base : `${base}/${section}`;
+}
+
+function DetailContent({ documentId, jobId, section }: { documentId: string; jobId: string | null; section: WorkspaceSection }) {
   const { token, signOut } = useAuth();
   const [document, setDocument] = useState<DocumentItem | null>(null);
   const [job, setJob] = useState<ProcessingJob | null>(null);
@@ -88,9 +102,20 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
 
       <ErrorMessage message={error}/>
 
-      <DocumentReader documentId={documentId} pages={pages} pageCount={document?.page_count ?? null}/>
-      <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0}/>
-      <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>
+      <nav aria-label="Các trang chức năng của tài liệu" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {sections.map(item => <Link key={item.id} href={sectionLink(documentId,item.id)} aria-current={section===item.id?"page":undefined}
+          className={`flex items-center gap-3 rounded-2xl border px-4 py-4 shadow-sm transition hover:border-violet-400 ${section===item.id ? "border-violet-500 bg-violet-50 text-violet-900 ring-2 ring-violet-300/40 dark:border-violet-400 dark:bg-violet-500/20 dark:text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-violet-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"}`}>
+          <span className="icon-tile !h-10 !w-10"><UiIcon name={item.icon} size={19}/></span><span className="min-w-0"><span className="block text-sm font-bold">{item.label}</span><span className={`mt-0.5 block text-xs leading-5 ${section===item.id?"text-violet-700 dark:text-violet-200":"text-slate-500 dark:text-slate-300"}`}>{item.summary}</span></span>
+        </Link>)}
+      </nav>
+
+      {section === "reader" && <DocumentReader documentId={documentId} pages={pages} pageCount={document?.page_count ?? null}/>}
+      {section === "summary" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="summary"/>}
+      {section === "flashcards" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="flashcard"/>}
+      {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
+      {section === "quiz" && <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>}
+
+      {section === "sources" && (
 
       <details className="panel group">
         <summary className="cursor-pointer text-base font-semibold text-slate-800 dark:text-white">Xem nội dung đã trích xuất (trang / đoạn)</summary>
@@ -132,10 +157,11 @@ function DetailContent({ documentId, jobId }: { documentId: string; jobId: strin
           </div>
         )}
       </details>
+      )}
     </div>
   );
 }
 
-export default function DocumentDetail(props: { documentId: string; jobId: string | null }) {
-  return <AuthGuard><DetailContent {...props}/></AuthGuard>;
+export default function DocumentDetail(props: { documentId: string; jobId: string | null; section?: WorkspaceSection }) {
+  return <AuthGuard><DetailContent documentId={props.documentId} jobId={props.jobId} section={props.section ?? "reader"}/></AuthGuard>;
 }

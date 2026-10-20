@@ -1,9 +1,11 @@
 import type {
   DocumentChunk, DocumentItem, DocumentPage,
-  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard,
+  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer,
 } from "@/lib/types";
 
-// NEXT_PUBLIC_* la bien PUBLIC, khong de mat khau PostgreSQL/JWT_SECRET_KEY o day.
+// HttpOnly cookie authentication. This marker is NOT a secret or a JWT.
+export const SESSION_AUTH_MARKER = "@browser-session";
+// NEXT_PUBLIC_* are public; never put DB passwords, JWT signing keys or Gemini secrets here.
 const BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
@@ -44,7 +46,7 @@ type RequestOptions = {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
-  if (options.token) headers.set("Authorization", `Bearer ${options.token}`);
+  if (options.token && options.token !== SESSION_AUTH_MARKER) headers.set("Authorization", `Bearer ${options.token}`);
 
   let response: Response;
   try {
@@ -53,6 +55,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       headers,
       body: options.body,
       cache: "no-store",
+      credentials: "include",
       signal: options.signal,
     });
   } catch (error) {
@@ -81,6 +84,18 @@ export const api = {
     });
   },
 
+  // Unlike the Swagger Bearer endpoint, browser login returns profile only.
+  sessionLogin(email: string, password: string): Promise<User> {
+    return request<User>("/auth/session-login", {
+      method: "POST", body: new URLSearchParams({ username: email, password }),
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+  },
+
+  async sessionLogout(): Promise<void> {
+    await request<void>("/auth/session-logout", { method: "POST" });
+  },
+
   register(data: { email: string; full_name: string; password: string }): Promise<User> {
     return request<User>("/auth/register", {
       method: "POST", body: JSON.stringify(data),
@@ -99,8 +114,8 @@ export const api = {
   /** Secure download: a bearer token is required, then use a temporary object URL in the browser. */
   async getPdfBlob(token: string, documentId: string, signal?: AbortSignal): Promise<Blob> {
     const response = await fetch(`${BASE_URL}/documents/${encodeURIComponent(documentId)}/file`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/pdf" },
-      cache: "no-store", signal,
+      headers: { ...(token === SESSION_AUTH_MARKER ? {} : { Authorization: `Bearer ${token}` }), Accept: "application/pdf" },
+      credentials: "include", cache: "no-store", signal,
     });
     if (!response.ok) throw new ApiError(response.status, response.status === 404
       ? "Không tìm thấy file PDF gốc." : "Không thể mở PDF. Vui lòng thử lại.",
@@ -146,6 +161,18 @@ export const api = {
       method: "POST", token,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, document_ids: [docId], top_k: 5, token_budget: 1024 }),
+    });
+  },
+
+  /** Gemini answers only when user explicitly agrees to external processing. */
+  answerQuestion(token: string, docId: string, query: string): Promise<CitedAnswer> {
+    return request<CitedAnswer>("/retrieval/answer", {
+      method: "POST", token,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query, document_ids: [docId], top_k: 5, token_budget: 1024,
+        allow_external_processing: true,
+      }),
     });
   },
 

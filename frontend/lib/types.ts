@@ -59,6 +59,14 @@ export type DocumentChunk = {
 };
 
 // Source-preserving Retrieval/RAG response. No answer generation in Step 7.
+export type CitedAnswer = {
+  answer: string;
+  citations: { chunk_id: string; page_from: number; page_to: number }[];
+  context: RetrievalSearchResponse["context"];
+  embedding_mode: "real_model";
+  llm_mode: "real_model";
+};
+
 export type IndexResponse = {
   document_id: string;
   status: "indexed" | "already_indexed";

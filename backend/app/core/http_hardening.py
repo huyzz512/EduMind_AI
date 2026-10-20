@@ -40,7 +40,7 @@ def install_http_hardening(app: FastAPI, settings: Settings) -> None:
         started = perf_counter()
         response: Response
         if (settings.auth_rate_limit_enabled and request.method == "POST"
-                and request.url.path in {f"{settings.api_v1_prefix}/auth/login", f"{settings.api_v1_prefix}/auth/register"}):
+                and request.url.path in {f"{settings.api_v1_prefix}/auth/login", f"{settings.api_v1_prefix}/auth/session-login", f"{settings.api_v1_prefix}/auth/register"}):
             # Use the actual transport peer; untrusted forwarding headers are ignored.
             peer = request.client.host if request.client is not None else "unknown"
             allowed, retry_after = app.state.auth_rate_limiter.allow(peer)

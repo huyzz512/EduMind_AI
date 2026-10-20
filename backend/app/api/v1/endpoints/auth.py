@@ -1,7 +1,7 @@
 """Register and login APIs. Password never appears in API responses."""
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.core.config import Settings, get_settings
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, create_session_token, hash_password, verify_password
 from app.db.models import User
 from app.db.session import get_db
 from app.schemas.auth import RegisterRequest, TokenResponse, UserResponse
@@ -74,3 +74,38 @@ def login(
 @router.get("/me", response_model=UserResponse)
 def get_my_profile(user: Annotated[User, Depends(get_current_user)]) -> User:
     return user
+
+
+@router.post("/session-login", response_model=UserResponse)
+def browser_session_login(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> User:
+    """Create a persistent HttpOnly cookie for Next.js without exposing a JWT to JS.
+
+    Swagger's existing /auth/login Bearer endpoint stays backward compatible.
+    """
+    email = form.username.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    try:
+        signed = create_session_token(user.id, settings)
+    except RuntimeError:
+        raise HTTPException(status_code=503, detail="JWT signing is not configured") from None
+    response.set_cookie(
+        key="edumind_session", value=signed, httponly=True,
+        max_age=settings.browser_session_hours * 3600,
+        secure=settings.environment == "production", samesite="lax", path="/api/v1",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return user
+
+
+@router.post("/session-logout", status_code=204)
+def browser_session_logout(response: Response) -> None:
+    # Clearing browser cookie works even when the session token already expired.
+    response.delete_cookie(key="edumind_session", path="/api/v1", samesite="lax", httponly=True)
+    return None

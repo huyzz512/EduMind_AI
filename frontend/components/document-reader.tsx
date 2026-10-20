@@ -28,6 +28,7 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
   const [showText, setShowText] = useState(false);
   const [keyword, setKeyword] = useState("");
   const [question, setQuestion] = useState("");
+  const [useRealAi, setUseRealAi] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,11 +91,18 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
     try {
       // Index on demand; indexDocument handles an existing index without duplicating.
       await api.indexDocument(token, documentId);
-      const result = await api.searchChunks(token, documentId, q);
-      const passages = result.context.passages;
-      setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
-        text: passages.length ? `Tìm thấy ${passages.length} đoạn tài liệu liên quan. Chọn nguồn để đọc ở khung bên trái.` : "Chưa tìm thấy đoạn tài liệu phù hợp. Thử hỏi cụ thể hơn.",
-        passages, trial: result.embedding_mode === "fixture_test" }]);
+      if (useRealAi) {
+        // The backend refuses fixture models and validates all cited chunk IDs.
+        const result = await api.answerQuestion(token, documentId, q);
+        setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
+          text: result.answer, passages: result.context.passages, trial: false }]);
+      } else {
+        const result = await api.searchChunks(token, documentId, q);
+        const passages = result.context.passages;
+        setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
+          text: passages.length ? `Tìm thấy ${passages.length} đoạn tài liệu liên quan. Chọn nguồn để đọc ở khung bên trái.` : "Chưa tìm thấy đoạn tài liệu phù hợp. Thử hỏi cụ thể hơn.",
+          passages, trial: result.embedding_mode === "fixture_test" }]);
+      }
       if (user) saveRecentQuestion(user.id, documentId, q);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể tìm kiếm nội dung PDF.");
@@ -161,13 +169,17 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
             <div ref={conversationEnd}/>
           </div>
           <div className="sticky bottom-0 border-t border-slate-100 bg-white/95 p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+            <label className="mb-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+              <input type="checkbox" checked={useRealAi} onChange={e=>setUseRealAi(e.target.checked)} className="mt-1 accent-violet-600"/>
+              <span>Hỏi Gemini bằng nguồn từ PDF (gửi đoạn trích tới dịch vụ AI bên ngoài; có thể phát sinh chi phí). Chỉ hoạt động khi đã cấu hình model thật.</span>
+            </label>
             <div className="mb-3 flex flex-wrap gap-2">{suggestions.map(s=><button key={s} type="button" disabled={busy || !pages.length} onClick={()=>void ask(undefined,s)} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-600 transition hover:border-violet-300 hover:text-violet-700 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">{s}</button>)}</div>
             <form className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-500/10 dark:border-slate-700 dark:bg-slate-800" onSubmit={e=>void ask(e)}>
               <label htmlFor="assistant-question" className="sr-only">Đặt câu hỏi về tài liệu</label>
               <textarea id="assistant-question" rows={2} maxLength={1000} placeholder="Hỏi về nội dung PDF..." value={question} onChange={e=>setQuestion(e.target.value)} className="min-w-0 flex-1 resize-none bg-transparent px-2 py-1 text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-white" onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void ask();}}}/>
               <button type="submit" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-600 text-white transition hover:bg-violet-700 disabled:opacity-40" disabled={busy||!question.trim()||!pages.length} aria-label="Gửi câu hỏi"><UiIcon name="arrow-right" size={18}/></button>
             </form>
-            <p className="mt-2 text-center text-[11px] leading-5 text-slate-400">Hiện hiển thị đoạn trích có nguồn, chưa tạo câu trả lời tổng hợp bằng LLM.</p>
+            <p className="mt-2 text-center text-[11px] leading-5 text-slate-400">{useRealAi ? "Trả lời bởi Gemini thật, luôn kiểm tra lại trích dẫn trong PDF." : "Chế độ tìm nguồn từ PDF; bật Gemini ở trên để tạo câu trả lời tổng hợp."}</p>
           </div>
         </aside>
       </>}

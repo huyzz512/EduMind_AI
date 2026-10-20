@@ -73,8 +73,8 @@ function DocumentsContent() {
     () => documents.filter((doc) => doc.original_filename.toLocaleLowerCase("vi").includes(search.toLocaleLowerCase("vi"))),
     [documents, search],
   );
-  const completed = documents.filter((d) => d.status === "completed").length;
-  const unfinished = documents.filter((d) => ["uploaded", "queued", "running"].includes(d.status)).length;
+  const completed = documents.filter((d) => ["processed", "completed"].includes(d.status)).length;
+  const unfinished = documents.filter((d) => ["uploaded", "queued", "processing"].includes(d.status)).length;
 
   return (
     <div className="space-y-7">

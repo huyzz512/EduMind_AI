@@ -52,15 +52,73 @@ button, input, textarea, select { font: inherit; }
 /* Older screens use semantic text-navy token; stay readable when dark mode is active. */
 .dark .text-navy { color: #f8fafc; }
 
-/* Harmonize older screens that used light-only utility colors. */
-.dark .bg-white { background-color: #0f172a; }
-.dark .bg-slate-50 { background-color: #1e293b; }
-.dark .text-slate-700, .dark .text-slate-800 { color: #e2e8f0; }
-.dark .text-slate-600 { color: #cbd5e1; }
-.dark .text-slate-500 { color: #94a3b8; }
-.dark .border-slate-200, .dark .border-slate-100 { border-color: #334155; }
+/* Dark fallback for legacy elements which have not declared explicit dark:* styles.
+   Explicit dark utilities on modern pages always win. */
+html.dark .bg-white:not([class*="dark:bg-"]) { background-color: #0f172a; }
+html.dark .bg-slate-50:not([class*="dark:bg-"]) { background-color: #1e293b; }
+html.dark .text-slate-700:not([class*="dark:text-"]),
+html.dark .text-slate-800:not([class*="dark:text-"]) { color: #e2e8f0; }
+html.dark .text-slate-600:not([class*="dark:text-"]) { color: #cbd5e1; }
+html.dark .text-slate-500:not([class*="dark:text-"]) { color: #cbd5e1; }
+html.dark .text-violet-900:not([class*="dark:text-"]),
+html.dark .text-violet-800:not([class*="dark:text-"]) { color: #ddd6fe; }
+html.dark .border-slate-200:not([class*="dark:border-"]),
+html.dark .border-slate-100:not([class*="dark:border-"]) { border-color: #334155; }
+
+/* Reader PDF iframe retains its own paper-white appearance. */
+.summary-text { font-size: 15px; line-height: 1.85; overflow-wrap: anywhere; }
+.summary-text p { margin: 0 0 .85rem; }
+@media (max-width: 640px) { .summary-text { font-size: 14px; line-height: 1.8; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Accessible learning workspace colors. These semantic selectors are deliberately
+   more specific than generic Tailwind utilities, including in dark mode. */
+.edm-learning-form {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+.edm-learning-form .input-label { color: #334155; }
+.edm-learning-tab { background: #fff; color: #334155; border-color: #cbd5e1; }
+.edm-learning-tab[data-selected="true"] { background: #f5f3ff; border-color: #8b5cf6; color: #5b21b6; }
+.edm-learning-consent { background: #fff; color: #334155; border-color: #e2e8f0; }
+.edm-learning-card { background: #fff; color: #334155; border-color: #e2e8f0; }
+.edm-learning-card-header { background: #f8fafc; border-color: #e2e8f0; }
+.edm-learning-card-topic { color: #475569; }
+.edm-summary-body { color: #334155; }
+.edm-keypoints { background: #f5f3ff; border-color: #ddd6fe; }
+.edm-keypoint { background: #fff; border-color: #ddd6fe; }
+.edm-keypoint-text {
+  color: #1e293b;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  text-wrap: pretty;
+}
+.edm-keypoint-text p { margin: 0; }
+html.dark .edm-learning-form {
+  background: #172238;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+html.dark .edm-learning-form .input-label { color: #e2e8f0; }
+html.dark .edm-learning-form .input-field {
+  background: #0f172a;
+  border-color: #475569;
+  color: #f8fafc;
+}
+html.dark .edm-learning-form .input-field::placeholder { color: #cbd5e1; }
+html.dark .edm-learning-tab { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+html.dark .edm-learning-tab[data-selected="true"] { background: #312e81; color: #f5f3ff; border-color: #a78bfa; }
+html.dark .edm-learning-consent { background: #0f172a; color: #e2e8f0; border-color: #475569; }
+html.dark .edm-learning-card { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+html.dark .edm-learning-card-header { background: #19263c; border-color: #334155; }
+html.dark .edm-learning-card-topic { color: #cbd5e1; }
+html.dark .edm-summary-body { color: #e2e8f0; }
+html.dark .edm-keypoints { background: #1a1b38; border-color: #4c1d95; }
+html.dark .edm-keypoint { background: #111b30; border-color: #4c1d95; }
+html.dark .edm-keypoint-text { color: #f1f5f9; }

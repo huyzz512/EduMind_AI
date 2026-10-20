@@ -8,5 +8,5 @@ export default async function DocumentDetailPage({
   searchParams: Promise<{ job?: string | string[] }>;
 }) {
   const [route, query] = await Promise.all([params, searchParams]);
-  return <DocumentDetail documentId={route.id} jobId={typeof query.job === "string" ? query.job : null} />;
+  return <DocumentDetail documentId={route.id} jobId={typeof query.job === "string" ? query.job : null} section="reader" />;
 }

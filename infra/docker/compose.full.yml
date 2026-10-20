@@ -25,6 +25,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/backend.Dockerfile
+      args:
+        INSTALL_REAL_EMBEDDING: ${INSTALL_REAL_EMBEDDING:-false}
     image: edumind-backend:local
     command: ["python", "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"]
     restart: "no"
@@ -43,8 +45,14 @@ services:
       CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
       UPLOAD_DIR: /app/backend/uploads
       MAX_UPLOAD_BYTES: "15728640"
-      EMBEDDING_MODE: ${EMBEDDING_MODE:-fixture_test}
-      LLM_MODE: ${LLM_MODE:-fixture_test}
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-disabled}
+      LLM_MODE: ${LLM_MODE:-real_model}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      BGE_MODEL_PATH: ${BGE_MODEL_PATH:-}
+      BGE_MODEL_REVISION: ${BGE_MODEL_REVISION:-}
+      BGE_DEVICE: ${BGE_DEVICE:-cpu}
+      BROWSER_SESSION_HOURS: ${BROWSER_SESSION_HOURS:-72}
     depends_on:
       postgres:
         condition: service_healthy
@@ -56,6 +64,8 @@ services:
     environment: *backend_environment
     volumes:
       - uploads_data:/app/backend/uploads
+      # Local pinned BGE-M3 weights; never copy model/secrets into Docker image.
+      - ../../models:/models:ro
     # API visible only on the SAME host; browser uses Next.js proxy instead.
     ports:
       - "127.0.0.1:8000:8000"

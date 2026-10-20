@@ -28,7 +28,7 @@ test('PDF API paths and form-data field match Bước 5', () => {
   assert.ok(!api.includes('multipart/form-data'), 'Never set multipart/form-data content type explicitly');
 });
 
-test('JWT lives in React state, not browser storage', () => {
+test('JWT lives in HttpOnly cookie, not browser storage', () => {
   const auth = src('components/auth-provider.tsx');
   assert.match(auth, /useState<string \| null>\(null\)/);
   assert.ok(!auth.includes('localStorage.setItem'));
@@ -107,7 +107,7 @@ test('Modern workspace is accessible and PDF is fetched with Authorization', () 
   assert.ok(reader.includes('saveReadingProgress'));
   const api = src('lib/api.ts');
   assert.ok(api.includes('getPdfBlob(token: string'));
-  assert.ok(api.includes('Authorization: `Bearer ${token}`'));
+  assert.ok(api.includes('credentials: "include"')); // HttpOnly session, not JS access token
 });
 
 test('Dashboard uses genuine data and device-local progress without imaginary records', () => {

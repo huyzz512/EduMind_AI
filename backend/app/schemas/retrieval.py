@@ -26,3 +26,22 @@ class SearchResponse(BaseModel):
     context: RAGContext
     generated_answer: None = None
     embedding_mode: Literal["fixture_test", "real_model"]
+
+
+class AnswerRequest(SearchRequest):
+    """Explicit opt-in is required for sending private PDF excerpts to Gemini."""
+    allow_external_processing: bool = False
+
+
+class AnswerCitation(BaseModel):
+    chunk_id: str
+    page_from: int
+    page_to: int
+
+
+class AnswerResponse(BaseModel):
+    answer: str
+    citations: list[AnswerCitation]
+    context: RAGContext
+    embedding_mode: Literal["real_model"] = "real_model"
+    llm_mode: Literal["real_model"] = "real_model"

@@ -13,7 +13,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="vi">
       <body>
-        {/* Provider ở layout để lưu JWT trong RAM khi di chuyển giữa các route. */}
+        {/* Provider dùng HttpOnly session cookie; tải lại trang sẽ tự khôi phục tài khoản. */}
         <AuthProvider><SiteShell>{children}</SiteShell></AuthProvider>
       </body>
     </html>

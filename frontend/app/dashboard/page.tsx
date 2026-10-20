@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
+import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
+import { readableConceptLabel } from "@/lib/vi-labels";
 import { ApiError, api } from "@/lib/api";
 import { listReadingProgress, listRecentQuestions, type ReadingProgress, type RecentQuestion } from "@/lib/learning-local";
 import type { DashboardQuizPoint, DocumentItem, FlashcardPayload, LearningArtifact, StudentDashboard } from "@/lib/types";
@@ -41,6 +43,7 @@ function DashboardContent() {
   const [progress,setProgress] = useState<ReadingProgress[]>([]);
   const [questions,setQuestions] = useState<RecentQuestion[]>([]);
   const [flashcard,setFlashcard] = useState<RecommendedCard|null>(null);
+  const [conceptNames,setConceptNames] = useState<Record<string, string>>({});
   const [flipped,setFlipped] = useState(false);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
@@ -62,6 +65,9 @@ function DashboardContent() {
           if(a.payload?.kind==="flashcard") options.push({artifact:a,data:a.payload,name:completed[i].original_filename});
         });
       });
+      const sourcedNames: Record<string, string> = {};
+      artifacts.forEach(result => { if(result.status === "fulfilled") Object.assign(sourcedNames, conceptLabelsFromArtifacts(result.value)); });
+      setConceptNames(sourcedNames);
       options.sort((a,b)=>b.artifact.created_at.localeCompare(a.artifact.created_at));
       setFlashcard(options[0]??null); setFlipped(false);
     } catch(err) {
@@ -98,7 +104,7 @@ function DashboardContent() {
         </>}</section>
         <section className="saas-card p-5 sm:p-6 lg:col-span-2"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="section-eyebrow">Hoạt động gần đây</p><h2 className="mt-1 text-lg font-bold tracking-tight text-slate-900 dark:text-white">Câu hỏi đã tìm trong tài liệu</h2></div><span className="text-[11px] text-slate-400">Lưu trên thiết bị này</span></div><div className="mt-5 space-y-2">{questions.length===0?<EmptyState title="Chưa có câu hỏi gần đây" note="Đặt câu hỏi ở trang đọc PDF để xem lại tại đây."/>:questions.slice(0,5).map((q,i)=><Link href={`/documents/${encodeURIComponent(q.documentId)}`} key={`${q.at}-${i}`} className="flex items-start gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-violet-200 hover:bg-violet-50/50 dark:border-slate-800 dark:hover:bg-slate-800"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600 dark:bg-violet-500/15"><UiIcon name="search" size={17}/></span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{q.question}</p><p className="mt-1 truncate text-xs text-slate-500">{docName(q.documentId)} · {new Date(q.at).toLocaleString("vi-VN")}</p></div><UiIcon name="chevron-right" size={17} className="mt-2 text-slate-400"/></Link>)}</div></section>
       </div>
-      <section className="saas-card grid gap-5 p-5 sm:p-6 md:grid-cols-3"><div className="md:col-span-1"><p className="section-eyebrow">Định hướng ôn tập</p><h2 className="mt-1 text-lg font-bold tracking-tight text-slate-900 dark:text-white">Nắm vững kiến thức</h2><p className="mt-2 text-xs leading-6 text-slate-500">Dựa trên kết quả BKT từ những lần làm Quiz.</p></div><div className="md:col-span-2">{m.total===0?<EmptyState title="Chưa có dữ liệu BKT" note="Hoàn thành bài Quiz để xem mức độ nắm vững."/>:<><div className="flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><span className="bg-rose-500" style={{width:`${100*m.weak/m.total}%`}}/><span className="bg-amber-400" style={{width:`${100*m.medium/m.total}%`}}/><span className="bg-violet-500" style={{width:`${100*m.strong/m.total}%`}}/></div><div className="mt-3 flex flex-wrap justify-between gap-3 text-xs text-slate-600 dark:text-slate-300"><span>● Cần ôn: {m.weak}</span><span>● Đang học: {m.medium}</span><span>● Vững: {m.strong}</span></div><div className="mt-5 space-y-3">{report.focus_concepts.slice(0,4).map(c=><div key={c.concept_id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">{c.concept_id}</span><span className="shrink-0 font-semibold text-violet-600">{Math.round(c.mastery*100)}%</span></div>)}</div></>}</div></section>
+      <section className="saas-card grid gap-5 p-5 sm:p-6 md:grid-cols-3"><div className="md:col-span-1"><p className="section-eyebrow">Định hướng ôn tập</p><h2 className="mt-1 text-lg font-bold tracking-tight text-slate-900 dark:text-white">Nắm vững kiến thức</h2><p className="mt-2 text-xs leading-6 text-slate-500">Dựa trên kết quả BKT từ những lần làm Quiz.</p></div><div className="md:col-span-2">{m.total===0?<EmptyState title="Chưa có dữ liệu BKT" note="Hoàn thành bài Quiz để xem mức độ nắm vững."/>:<><div className="flex h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><span className="bg-rose-500" style={{width:`${100*m.weak/m.total}%`}}/><span className="bg-amber-400" style={{width:`${100*m.medium/m.total}%`}}/><span className="bg-violet-500" style={{width:`${100*m.strong/m.total}%`}}/></div><div className="mt-3 flex flex-wrap justify-between gap-3 text-xs text-slate-600 dark:text-slate-300"><span>● Cần ôn: {m.weak}</span><span>● Đang học: {m.medium}</span><span>● Vững: {m.strong}</span></div><div className="mt-5 space-y-3">{report.focus_concepts.slice(0,4).map((c, i)=><div key={c.concept_id} className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">{readableConceptLabel(c.concept_id, i, conceptNames)}</span><span className="shrink-0 font-semibold text-violet-600">{Math.round(c.mastery*100)}%</span></div>)}</div></>}</div></section>
     </>}
   </div>;
 }

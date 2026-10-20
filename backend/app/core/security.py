@@ -62,3 +62,23 @@ def decode_access_token(token: str, settings: Settings) -> str:
     if data.get("type") != "access" or not isinstance(data.get("sub"), str) or not data["sub"]:
         raise jwt.InvalidTokenError("Invalid access token")
     return data["sub"]
+
+
+# A separate, short-lived-in-practice browser session. The cookie is HttpOnly;
+# the browser never writes a JWT to localStorage. Expiry is configurable.
+def create_session_token(user_id: str, settings: Settings) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode({
+        "sub": user_id, "iat": now,
+        "exp": now + timedelta(hours=settings.browser_session_hours),
+        "iss": JWT_ISSUER, "aud": JWT_AUDIENCE, "type": "browser_session",
+    }, jwt_signing_key(settings), algorithm=JWT_ALGORITHM)
+
+
+def decode_session_token(token: str, settings: Settings) -> str:
+    payload = jwt.decode(token, jwt_signing_key(settings), algorithms=[JWT_ALGORITHM],
+                         issuer=JWT_ISSUER, audience=JWT_AUDIENCE,
+                         options={"require": ["sub", "exp", "iat", "iss", "aud", "type"]})
+    if payload.get("type") != "browser_session" or not isinstance(payload.get("sub"), str) or not payload["sub"]:
+        raise jwt.InvalidTokenError("Invalid browser session")
+    return payload["sub"]

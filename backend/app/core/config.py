@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Bắt buộc >= 32 ký tự. Không để giá trị thật vào Git.
     jwt_secret_key: str | None = None
     jwt_access_token_minutes: int = Field(default=30, ge=1, le=1440)
+    browser_session_hours: int = Field(default=72, ge=1, le=168)  # 1..7 days, HttpOnly cookie
 
     # Private development file storage (not exposed as StaticFiles).
     # In Docker/production use persistent volume or object storage adapter.
