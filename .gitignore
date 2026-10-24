@@ -58,7 +58,7 @@ backend/storage/
 *.sqlite3-journal
 
 # Downloaded AI models and caches
-models/
+/models/
 model_cache/
 .cache/
 .huggingface/

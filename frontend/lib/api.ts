@@ -22,18 +22,44 @@ export class ApiError extends Error {
   }
 }
 
-function describeError(detail: unknown): string {
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) {
-    return detail.map((x: unknown) => {
-      if (typeof x === "object" && x !== null && "msg" in x) {
-        return String(x.msg);
-      }
-      return "Dữ liệu không hợp lệ";
-    }).join("; ");
+
+function describeError(
+  detail: unknown,
+  status?: number
+): string {
+  if (status === 500) {
+    return "Máy chủ gặp lỗi khi xử lý yêu cầu. Hãy thử lại hoặc kiểm tra nhật ký hệ thống.";
   }
+
+  if (typeof detail === "string") {
+    if (
+      detail.includes(
+        "No validated knowledge extracted"
+      )
+    ) {
+      return "AI chưa trích xuất được kiến thức đủ điều kiện từ PDF. Hãy chọn một chủ đề và câu hỏi cụ thể hơn.";
+    }
+
+    if (
+      detail.includes("No indexed RAG context")
+    ) {
+      return "Tài liệu chưa được lập chỉ mục AI. Hãy lập chỉ mục PDF trước khi tạo học liệu.";
+    }
+
+    return detail;
+  }
+
+  if (status === 503) {
+    return "Dịch vụ AI hiện chưa sẵn sàng.";
+  }
+
+  if (status === 422) {
+    return "Dữ liệu yêu cầu không hợp lệ. Hãy kiểm tra chủ đề và câu hỏi.";
+  }
+
   return "Yêu cầu không thành công.";
 }
+
 
 type RequestOptions = {
   method?: "GET" | "POST";
@@ -69,7 +95,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       ? payload.detail : undefined;
     // CORS expose_headers in FastAPI makes X-Request-ID readable by browser JS.
     const requestId = response.headers.get("X-Request-ID") ?? undefined;
-    throw new ApiError(response.status, describeError(detail), requestId);
+    throw new ApiError(response.status,describeError(detail, response.status),requestId);
   }
   return payload as T;
 }

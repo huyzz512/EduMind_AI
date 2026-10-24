@@ -8,6 +8,7 @@ import { LearningMindmap } from "@/components/learning-mindmap";
 import { UiIcon } from "@/components/ui-icon";
 import { reasonsForUser } from "@/lib/vi-labels";
 import { readableSentence, summaryBlocks, readableParagraphs, displayKeyPoints, displaySummaryTitle } from "@/lib/text";
+import { aiTopicRequest, buildTopicSuggestions, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
 import type { ArtifactType, LearningArtifact, SummaryPayload } from "@/lib/types";
 
 const labels: Record<ArtifactType, string> = {
@@ -74,24 +75,125 @@ export function DocumentLearning({ documentId, hasChunks, fixedKind }: { documen
   const activeKind = fixedKind ?? kind;
   const [page, setPage] = useState(1);
   const pageSize = activeKind === "flashcard" ? 6 : activeKind === "mindmap" ? 2 : 4;
-  const [query, setQuery] = useState("Nội dung trọng tâm của tài liệu");
-  const [topic, setTopic] = useState("Kiến thức trong PDF");
+  const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState("");
+  const [topicOptions, setTopicOptions] = useState<string[]>([]);
+  const [loadingTopics, setLoadingTopics] = useState(false);
+  const [suggestingAI, setSuggestingAI] = useState(false);
+  const [topicNote, setTopicNote] = useState("");
   const [items, setItems] = useState<LearningArtifact[]>([]);
   const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [error, setError] = useState<string|null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     if (!token) return;
-    try { setItems(await api.listLearning(token, documentId)); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) signOut(); else setError(e instanceof Error ? e.message : "Không tải được học liệu."); }
+    try {
+      setItems(await api.listLearning(token, documentId));
+      setError(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setError(e instanceof Error ? e.message : "Không tải được học liệu.");
+    }
   }, [token, documentId, signOut]);
+
   useEffect(() => { void load(); }, [load]);
+
+  // A single fetch per document/token, not on each keystroke or React re-render.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    setTopicOptions([]);
+    setTopic("");
+    setQuery("");
+    setTopicNote("");
+    setLoadingTopics(true);
+    void Promise.all([
+      api.getDocument(token, documentId),
+      api.getChunks(token, documentId),
+      api.listLearning(token, documentId),
+    ]).then(([info, chunks, artifacts]) => {
+      if (cancelled) return;
+      setTopicOptions(buildTopicSuggestions(info.original_filename, chunks, artifacts));
+    }).catch((e: unknown) => {
+      if (cancelled) return;
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setTopicNote("Chưa tải được gợi ý từ tài liệu. Bạn vẫn có thể nhập chủ đề thủ công.");
+    }).finally(() => { if (!cancelled) setLoadingTopics(false); });
+    return () => { cancelled = true; };
+  }, [token, documentId, signOut]);
+
+  function selectTopic(chosen: string) {
+    setTopic(chosen);
+    if (chosen.trim()) setQuery(topicQuestion(activeKind, chosen));
+    setTopicNote("");
+    setError(null);
+  }
+
+  async function suggestTopicsByAI() {
+    if (!token || suggestingAI || busy || !hasChunks) return;
+    if (!consent) {
+      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu Gemini gợi ý.");
+      return;
+    }
+    setSuggestingAI(true);
+    setError(null);
+    setTopicNote("");
+    try {
+      // Existing /retrieval/answer endpoint: Gemini, actual PDF passages,
+      // source IDs checked in FastAPI; not an unverified client-side mock.
+      const answer = await api.answerQuestion(token, documentId, aiTopicRequest());
+      if (!answer.citations?.length) {
+        setTopicNote("Gemini không tìm được bằng chứng đủ rõ để đề xuất chủ đề. Hãy chọn từ các mục trong PDF.");
+        return;
+      }
+      const suggestions = parseAiTopicSuggestions(answer.answer);
+      if (!suggestions.length) {
+        setTopicNote("Gemini không trả danh sách chủ đề phù hợp. Bạn có thể dùng gợi ý có sẵn hoặc nhập thủ công.");
+        return;
+      }
+      setTopicOptions((previous) => mergeTopicSuggestions(suggestions, previous));
+      setTopicNote(`Đã thêm gợi ý Gemini, dựa trên ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để học.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setError(learningErrorMessage(e, "Không thể lấy gợi ý Gemini. Bạn vẫn có thể chọn chủ đề từ PDF."));
+    } finally {
+      setSuggestingAI(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!token) return;
-    setBusy(true); setError(null);
-    try { await api.generateLearning(token, documentId, activeKind, query.trim(), topic.trim(), consent); setPage(1); await load(); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) signOut(); else setError(e instanceof Error ? e.message : "Không tạo được học liệu."); }
-    finally { setBusy(false); }
+    event.preventDefault();
+    if (!token || busy || suggestingAI) return;
+    if (!consent) {
+      setError("Hãy xác nhận quyền sử dụng tài liệu và đồng ý xử lý AI trước khi tạo học liệu.");
+      return;
+    }
+    const selectedTopic = topic.trim();
+    const selectedQuery = query.trim();
+    if (selectedTopic.length < 2 || selectedQuery.length < 2) {
+      setError("Vui lòng chọn hoặc nhập chủ đề và một câu hỏi cụ thể từ PDF.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const artifact = await api.generateLearning(
+        token, documentId, activeKind, selectedQuery, selectedTopic, consent,
+      );
+      setPage(1);
+      await load();
+      if (artifact.status !== "accepted") {
+        setTopicNote("Học liệu đã tạo nhưng cần kiểm tra thêm bằng chứng PDF. Hãy xem nguyên nhân bên dưới.");
+      } else {
+        setTopicNote("Đã tạo học liệu và vượt qua kiểm tra chất lượng.");
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setError(learningErrorMessage(e, "Không tạo được học liệu."));
+    } finally {
+      setBusy(false);
+    }
   }
   const filteredItems = items.filter(item => item.artifact_type === activeKind);
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
@@ -101,9 +203,32 @@ export function DocumentLearning({ documentId, hasChunks, fixedKind }: { documen
     <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="sparkles" size={24}/></span><div><p className="section-eyebrow">Ôn tập dễ dàng hơn</p><h2 className="section-title mt-1">{fixedKind ? labels[fixedKind] : "Học liệu của bạn"}</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{fixedKind ? `Tạo và xem ${labels[fixedKind].toLowerCase()} cho tài liệu này.` : "Tạo bản tóm tắt, thẻ ghi nhớ hoặc sơ đồ từ tài liệu hiện tại."}</p></div></div>
     <form onSubmit={e => void submit(e)} className="edm-learning-form space-y-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/50 sm:p-5">
       <div className={`grid gap-3 sm:grid-cols-3 ${fixedKind ? "hidden" : ""}`}>{(["summary", "flashcard", "mindmap"] as const).map(value => <button key={value} type="button" onClick={() => setKind(value)} aria-pressed={activeKind === value} data-selected={activeKind === value ? "true" : "false"} className={`edm-learning-tab flex items-center gap-3 rounded-xl border p-4 text-left text-sm font-bold transition ${activeKind === value ? "border-violet-500 bg-white text-violet-800 shadow-md dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-slate-200 bg-white/70 text-slate-700 hover:border-violet-300 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"}`}><UiIcon name={value === "summary" ? "file" : value === "flashcard" ? "bookmark" : "layers"} size={20}/>{labels[value]}</button>)}</div>
-      <div className="grid gap-4 sm:grid-cols-2"><div><label className="input-label" htmlFor="learning-topic">Chủ đề</label><input id="learning-topic" className="input-field" value={topic} onChange={e => setTopic(e.target.value)} required minLength={2} maxLength={200}/></div><div><label className="input-label" htmlFor="learning-query">Bạn muốn tìm hiểu điều gì?</label><input id="learning-query" className="input-field" value={query} onChange={e => setQuery(e.target.value)} required minLength={2} maxLength={500}/></div></div>
+      <div className="space-y-3 rounded-xl border border-violet-100 bg-white/70 p-4 dark:border-violet-500/20 dark:bg-slate-900/40">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label htmlFor="learning-suggestions" className="input-label m-0">Chủ đề gợi ý của bài</label>
+          <button type="button" className="btn-secondary text-xs" disabled={!hasChunks || !token || busy || suggestingAI || loadingTopics || !consent} onClick={() => void suggestTopicsByAI()}>
+            <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ Gemini..." : "AI đề xuất thêm"}
+          </button>
+        </div>
+        <select id="learning-suggestions" value={topicOptions.includes(topic) ? topic : ""} className="input-field" disabled={!topicOptions.length || busy || suggestingAI} onChange={e => selectTopic(e.target.value)}>
+          <option value="">{loadingTopics ? "Đang đọc đề mục PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Chưa có đề mục phù hợp — hãy nhập bên dưới"}</option>
+          {topicOptions.map(value => <option key={value} value={value}>{value}</option>)}
+        </select>
+        <p className="text-xs leading-6 text-slate-500 dark:text-slate-300">Gợi ý mặc định lấy từ đề mục và nội dung PDF. Nhấn “AI đề xuất thêm” để Gemini gợi ý dựa trên nguồn đã truy xuất (có thể phát sinh chi phí).</p>
+        {topicNote && <p className="text-xs leading-6 text-violet-800 dark:text-violet-200" role="status">{topicNote}</p>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="input-label" htmlFor="learning-topic">Chủ đề (có thể tự sửa)</label>
+          <input id="learning-topic" className="input-field" value={topic} onChange={e => { const next = e.target.value; if (query === topicQuestion(activeKind, topic)) setQuery(next.trim() ? topicQuestion(activeKind, next) : ""); setTopic(next); }} placeholder="Ví dụ: Quan hệ giữa các lớp trong UML" required minLength={2} maxLength={200} disabled={busy}/>
+        </div>
+        <div>
+          <label className="input-label" htmlFor="learning-query">Bạn muốn tìm hiểu điều gì?</label>
+          <input id="learning-query" className="input-field" value={query} onChange={e => setQuery(e.target.value)} placeholder="Câu hỏi cụ thể bám sát PDF" required minLength={2} maxLength={500} disabled={busy}/>
+        </div>
+      </div>
       <label className="edm-learning-consent flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-xs leading-6 text-slate-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 accent-violet-700"/><span>Tôi có quyền sử dụng tài liệu và đồng ý chia sẻ các đoạn trích cần thiết với dịch vụ AI bên ngoài <strong>nếu</strong> chức năng này được bật. Việc sử dụng có thể phát sinh chi phí.</span></label>
-      <div className="flex flex-wrap gap-3"><button type="submit" className="btn-primary" disabled={!hasChunks || !token || busy}><UiIcon name="sparkles" size={18}/>{busy ? "Đang tạo học liệu..." : `Tạo ${labels[activeKind].toLowerCase()}`}</button><button type="button" className="btn-secondary" onClick={() => void load()} disabled={busy}><UiIcon name="refresh" size={17}/> Làm mới</button></div>
+      <div className="flex flex-wrap gap-3"><button type="submit" className="btn-primary" disabled={!hasChunks || !token || busy || suggestingAI || !consent || !topic.trim() || !query.trim()}><UiIcon name="sparkles" size={18}/>{busy ? "Đang tạo học liệu..." : `Tạo ${labels[activeKind].toLowerCase()}`}</button><button type="button" className="btn-secondary" onClick={() => void load()} disabled={busy || suggestingAI}><UiIcon name="refresh" size={17}/> Làm mới</button></div>
     </form>
     {!hasChunks && <p className="text-sm text-amber-700 dark:text-amber-300">Tài liệu cần xử lý xong trước khi tạo học liệu.</p>}
     {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}

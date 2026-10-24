@@ -1,0 +1,122 @@
+import type { ArtifactType, DocumentChunk, LearningArtifact } from "@/lib/types";
+
+/**
+ * Topic candidates are extracted from the user's actual PDF metadata/text.
+ * These are suggestions, NOT independently verified AI-generated facts.
+ * Gemini suggestions use the existing cited-answers API, opt-in only.
+ */
+export function cleanTopic(raw: string): string {
+  return raw
+    .replace(/\.pdf$/i, "")
+    .replace(/[_\u2013\u2014]+/g, " ")
+    .replace(/^[\s*#>\-\u2022\d.)]+/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isUsefulTopic(value: string): boolean {
+  const topic = cleanTopic(value);
+  if (topic.length < 3 || topic.length > 120) return false;
+  if (!/[\p{L}]/u.test(topic)) return false;
+  if (/^(trang|page|mục lục|table of contents|tài liệu|nội dung|chương|phụ lục|giới thiệu|kết luận)$/iu.test(topic)) return false;
+  if (/^https?:\/\//i.test(topic)) return false;
+  return true;
+}
+
+export function mergeTopicSuggestions(...groups: ReadonlyArray<readonly string[]>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const group of groups) {
+    for (const raw of group) {
+      const value = cleanTopic(raw);
+      if (!isUsefulTopic(value)) continue;
+      const key = value.toLocaleLowerCase("vi-VN");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      result.push(value);
+      if (result.length >= 12) return result;
+    }
+  }
+  return result;
+}
+
+export function buildTopicSuggestions(
+  filename: string,
+  chunks: readonly DocumentChunk[],
+  artifacts: readonly LearningArtifact[] = [],
+): string[] {
+  // Prefer source headings, then previously used topics, then PDF title.
+  const headings = chunks.map((chunk) => chunk.heading ?? "");
+  const priorTopics = artifacts.map((artifact) => artifact.topic);
+  const title = cleanTopic(filename);
+  const firstLines: string[] = [];
+
+  for (const chunk of chunks.slice(0, 14)) {
+    const lines = chunk.text.split(/\r?\n/).map(cleanTopic);
+    const headingLike = lines.find((line) =>
+      isUsefulTopic(line) && line.length <= 90 && !/[.!?;:]$/.test(line)
+    );
+    if (headingLike) firstLines.push(headingLike);
+  }
+
+  return mergeTopicSuggestions(headings, priorTopics, firstLines, title ? [title] : []);
+}
+
+/**
+ * Parse numbered/bullet lines from the existing real Gemini cited answer.
+ * Caller MUST require at least one backend-validated citation before using this.
+ */
+export function parseAiTopicSuggestions(answer: string): string[] {
+  const matches: string[] = [];
+  for (const line of answer.split(/\r?\n/)) {
+    const text = line.trim()
+      .replace(/^\*{0,2}(?:\d{1,2}[.)]|[-*\u2022])\s*/u, "")
+      .replace(/^\*{0,2}(?:Chủ đề|Topic)\s*\d*\s*:\s*/iu, "")
+      .replace(/\*\*/g, "")
+      .replace(/\s*\([^)]*trang\s*\d+[^)]*\)\s*$/iu, "")
+      .trim();
+    if (!isUsefulTopic(text) || text.length > 100) continue;
+    if (/^(không đủ|không tìm|tài liệu không|xin lỗi)/iu.test(text)) continue;
+    matches.push(text);
+  }
+  return mergeTopicSuggestions(matches).slice(0, 8);
+}
+
+export function topicQuestion(kind: ArtifactType, topic: string): string {
+  const target = cleanTopic(topic);
+  switch (kind) {
+    case "summary":
+      return `Các khái niệm và kiến thức trọng tâm về ${target} được trình bày như thế nào trong PDF?`;
+    case "flashcard":
+      return `Những định nghĩa, đặc điểm và kiến thức quan trọng về ${target} được nêu trong PDF là gì?`;
+    case "mindmap":
+      return `Các khái niệm và mối quan hệ giữa chúng về ${target} được giải thích như thế nào trong PDF?`;
+    case "mcq":
+      return `Những định nghĩa, đặc điểm và mối quan hệ quan trọng về ${target} trong tài liệu là gì?`;
+  }
+}
+
+export function aiTopicRequest(): string {
+  return "Dựa CHỈ vào các đoạn PDF được truy xuất, hãy liệt kê 5 chủ đề kiến thức cụ thể và quan trọng được thực sự đề cập trong tài liệu, thích hợp để tạo tóm tắt, thẻ ghi nhớ, sơ đồ tư duy hoặc trắc nghiệm. Mỗi dòng đúng một chủ đề, đánh số 1. đến 5. Không giải thích, không thêm kiến thức ngoài PDF. Nếu nguồn không đủ, hãy nói rõ không đủ nguồn.";
+}
+
+/** Learner-friendly status messages; keep any server request ID for debugging. */
+export function learningErrorMessage(error: unknown, fallback = "Không tạo được học liệu."): string {
+  if (!error || typeof error !== "object") return fallback;
+  const info = error as { status?: number; message?: string; requestId?: string };
+  const message = typeof info.message === "string" ? info.message : fallback;
+  const suffix = info.requestId ? ` (Mã yêu cầu: ${info.requestId})` : "";
+  if (info.status === 409) {
+    if (message.includes("No indexed RAG context")) {
+      return `PDF chưa được lập chỉ mục AI. Hãy lập chỉ mục tài liệu trước khi tạo học liệu.${suffix}`;
+    }
+    if (message.includes("No validated knowledge extracted")) {
+      return `AI chưa xác thực được kiến thức có bằng chứng từ các đoạn PDF đã truy xuất. Hãy thử chủ đề khác; nếu tiếp tục lỗi, kiểm tra Backend/AI Core.${suffix}`;
+    }
+    return `${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
+  }
+  if (info.status === 500) return `Máy chủ gặp lỗi khi xử lý học liệu. Kiểm tra log Backend và Next.js.${suffix}`;
+  if (info.status === 503) return `Dịch vụ AI/embedding chưa sẵn sàng. Vui lòng thử lại sau.${suffix}`;
+  if (info.status === 422) return `Yêu cầu hoặc dữ liệu AI không hợp lệ. ${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
+  return message;
+}

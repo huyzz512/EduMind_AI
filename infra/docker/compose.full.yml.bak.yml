@@ -1,0 +1,104 @@
+# Local Windows/Linux DEMO deployment. Not Internet-facing production hardening.
+# Run from repository root: docker compose --env-file .env.docker -f infra/docker/compose.full.yml up -d --build
+name: edumind-ai
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: edumind_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker}
+      POSTGRES_DB: edumind_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # No host DB port: keep credentials and the DB inside Docker network.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edumind_user -d edumind_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [edumind_private]
+
+  # One-off migration job: waits for PostgreSQL; MUST finish before API starts.
+  migrate:
+    build:
+      context: ../..
+      dockerfile: infra/docker/backend.Dockerfile
+      args:
+        INSTALL_REAL_EMBEDDING: ${INSTALL_REAL_EMBEDDING:-false}
+    image: edumind-backend:local
+    command: ["python", "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"]
+    restart: "no"
+    environment: &backend_environment
+      DATABASE_URL: postgresql+psycopg://edumind_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/edumind_db
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.docker}
+      JWT_ACCESS_TOKEN_MINUTES: "30"
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: "false"
+      APP_VERSION: "1.0.0-demo"
+      LOG_LEVEL: INFO
+      AUTH_RATE_LIMIT_ENABLED: "true"
+      # Requests arrive from Next.js proxy; peer-based limiter is shared on MVP.
+      AUTH_RATE_LIMIT_REQUESTS: "30"
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: "60"
+      CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      UPLOAD_DIR: /app/backend/uploads
+      MAX_UPLOAD_BYTES: "15728640"
+      EMBEDDING_MODE: ${EMBEDDING_MODE:-disabled}
+      LLM_MODE: ${LLM_MODE:-real_model}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      BGE_MODEL_PATH: ${BGE_MODEL_PATH:-}
+      BGE_MODEL_REVISION: ${BGE_MODEL_REVISION:-}
+      BGE_DEVICE: ${BGE_DEVICE:-cpu}
+      BROWSER_SESSION_HOURS: ${BROWSER_SESSION_HOURS:-72}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [edumind_private]
+
+  backend:
+  build:
+    context: ../..
+    dockerfile: infra/docker/backend.Dockerfile
+    args:
+      INSTALL_REAL_EMBEDDING: ${INSTALL_REAL_EMBEDDING:-false}
+  image: edumind-backend:local
+  restart: unless-stopped
+  environment: *backend_environment
+  volumes:
+      - uploads_data:/app/backend/uploads
+      # Local pinned BGE-M3 weights; never copy model/secrets into Docker image.
+      - ../../models:/models:ro
+    # API visible only on the SAME host; browser uses Next.js proxy instead.
+  ports:
+      - "127.0.0.1:8000:8000"
+  depends_on:
+      migrate:
+        condition: service_completed_successfully
+  networks: [edumind_private]
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: infra/docker/frontend.Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
+        BACKEND_INTERNAL_URL: http://backend:8000
+    image: edumind-frontend:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [edumind_private]
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+networks:
+  edumind_private:
+    driver: bridge

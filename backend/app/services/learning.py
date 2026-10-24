@@ -3,6 +3,9 @@
 Important: no custom fake summaries or invented citations. Pipeline runs only on
 scoped RAG passages, and Quality Gate decides what can be presented.
 """
+from collections import Counter
+import logging
+
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -20,6 +23,8 @@ from app.schemas.learning import GenerateLearningRequest, LearningArtifactRespon
 from app.services.embedding_provider import get_embedding_service
 from app.services.llm_provider import get_llm_provider
 from app.services.retrieval_pg import PGVectorStore
+
+logger = logging.getLogger(__name__)
 
 GENERATOR_BY_TYPE = {
     "summary": SummaryGenerator,
@@ -83,6 +88,14 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
         evidence_ids = {eid for unit in valid_units for eid in unit.evidence_ids}
         evidence = tuple(ref for ref in extracted.evidence if ref.evidence_id in evidence_ids)
         if not valid_units:
+            # Diagnostic metadata only: never log private PDF snippets or Gemini output.
+            logger.warning(
+                "knowledge_extraction_no_valid_units document_id=%s unit_statuses=%s issue_codes=%s prompt_version=%s",
+                document.id,
+                dict(Counter(unit.validation_status for unit in extracted.units)),
+                sorted({issue.code for issue in extracted.issues}),
+                extracted.units[0].prompt_version if extracted.units else "none",
+            )
             raise HTTPException(status_code=409, detail="No validated knowledge extracted from selected sources")
         generated = GENERATOR_BY_TYPE[request.artifact_type](llm).generate(
             valid_units, context, evidence=evidence,

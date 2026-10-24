@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { api, ApiError } from "@/lib/api";
 import { UiIcon } from "@/components/ui-icon";
 import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
+import { aiTopicRequest, buildTopicSuggestions, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
 import { formatDateTime, formatPercent, masteryLevelLabel, quizStatusLabel, readableConceptLabel, reasonsForUser } from "@/lib/vi-labels";
 import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommendation } from "@/lib/types";
 
@@ -23,6 +24,19 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [query, setQuery] = useState("");
+  const [topicOptions, setTopicOptions] = useState<string[]>([]);
+  const [loadingTopics, setLoadingTopics] = useState(false);
+  const [suggestingAI, setSuggestingAI] = useState(false);
+  const [topicNote, setTopicNote] = useState("");
+  // Count is the number of distinct, Quality-Gate-accepted MCQs, not the number
+  // of LLM calls. /recommendations reports the usable pool without answer keys.
+  const [availableCount, setAvailableCount] = useState<number | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ attempt: number; limit: number; available: number; target: number } | null>(null);
+  const [stopRequested, setStopRequested] = useState(false);
+  const stopBatchRef = useRef(false);
+  const workingRef = useRef(false);
 
   const loadStats = useCallback(async () => {
     if (!token) return;
@@ -40,32 +54,216 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   }, [token, documentId, signOut]);
   useEffect(() => { void loadStats(); }, [loadStats]);
 
-  async function action(operation: () => Promise<void>) {
+  useEffect(() => {
     if (!token) return;
-    setLoading(true); setError("");setMessage("");
+    let cancelled = false;
+    setTopicOptions([]);
+    setTopic("");
+    setQuery("");
+    setTopicNote("");
+    setLoadingTopics(true);
+    void Promise.all([
+      api.getDocument(token, documentId),
+      api.getChunks(token, documentId),
+      api.listLearning(token, documentId),
+    ]).then(([doc, chunks, artifacts]) => {
+      if (cancelled) return;
+      setTopicOptions(buildTopicSuggestions(doc.original_filename, chunks, artifacts));
+    }).catch((e: unknown) => {
+      if (cancelled) return;
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setTopicNote("Không tải được gợi ý chủ đề. Bạn vẫn có thể nhập thủ công.");
+    }).finally(() => { if (!cancelled) setLoadingTopics(false); });
+    return () => { cancelled = true; };
+  }, [token, documentId, signOut]);
+
+  useEffect(() => {
+    if (!token || !hasChunks) {
+      setAvailableCount(null);
+      return;
+    }
+    let alive = true;
+    setAvailableCount(null);
+    void api.quizRecommendation(token, documentId, count)
+      .then(value => { if (alive) setAvailableCount(value.selected_question_ids.length); })
+      .catch(() => { if (alive) setAvailableCount(null); });
+    return () => { alive = false; };
+  }, [token, documentId, count, hasChunks]);
+
+  async function readAvailableCount(): Promise<number> {
+    if (!token) throw new Error("Bạn cần đăng nhập để lấy câu hỏi.");
+    // This is a read-only recommendation: does not start Quiz or leak correct answers.
+    const recommendation = await api.quizRecommendation(token, documentId, count);
+    const available = recommendation.selected_question_ids.length;
+    setAvailableCount(available);
+    return available;
+  }
+
+  // Each generation call produces at most ONE MCQ. Rotate retrieval focus so
+  // different source passages can be used while keeping the selected topic.
+  function queryForAttempt(attempt: number): string {
+    const t = topic.trim();
+    const searches = [
+      query.trim(),
+      `${t}: các định nghĩa và khái niệm được mô tả trong tài liệu`,
+      `${t}: đặc điểm, chức năng và vai trò được giải thích trong tài liệu`,
+      `${t}: mối quan hệ, điều kiện và điểm khác nhau trong tài liệu`,
+      `${t}: quy trình, trình tự hoặc các bước thực hiện trong tài liệu`,
+      `${t}: các trường hợp, nguyên tắc và ứng dụng được nêu trong tài liệu`,
+    ];
+    return searches[attempt % searches.length].slice(0, 500);
+  }
+
+  function selectTopic(chosen: string) {
+    setTopic(chosen);
+    if (chosen.trim()) setQuery(topicQuestion("mcq", chosen));
+    setTopicNote("");
+    setError("");
+  }
+
+  async function suggestTopicsByAI() {
+    if (!token || loading || suggestingAI || !hasChunks) return;
+    if (!consent) {
+      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu Gemini gợi ý.");
+      return;
+    }
+    setSuggestingAI(true);
+    setError("");
+    setTopicNote("");
+    try {
+      const answer = await api.answerQuestion(token, documentId, aiTopicRequest());
+      if (!answer.citations?.length) {
+        setTopicNote("Gemini không có trích dẫn nguồn đủ rõ để đề xuất chủ đề. Bạn vẫn có thể chọn đề mục trong PDF.");
+        return;
+      }
+      const suggestions = parseAiTopicSuggestions(answer.answer);
+      if (!suggestions.length) {
+        setTopicNote("AI không trả danh sách chủ đề phù hợp. Hãy chọn gợi ý có sẵn hoặc nhập thủ công.");
+        return;
+      }
+      setTopicOptions(previous => mergeTopicSuggestions(suggestions, previous));
+      setTopicNote(`Đã thêm gợi ý Gemini từ ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để tạo câu hỏi.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) signOut();
+      else setError(learningErrorMessage(e, "Không lấy được gợi ý chủ đề AI."));
+    } finally {
+      setSuggestingAI(false);
+    }
+  }
+
+  async function action(operation: () => Promise<void>) {
+    if (!token || workingRef.current) return;
+    workingRef.current = true;
+    setLoading(true);
+    setError("");
+    setMessage("");
     try { await operation(); }
     catch (e) {
       if (e instanceof ApiError && e.status === 401) signOut();
-      else setError(e instanceof Error ? e.message : "Có lỗi khi xử lý Quiz.");
-    } finally { setLoading(false); }
+      else setError(learningErrorMessage(e, "Có lỗi khi xử lý Quiz."));
+    } finally {
+      workingRef.current = false;
+      setLoading(false);
+    }
   }
 
-  const generate = () => action(async () => {
-    if (!token) return;
-    const artifact = await api.generateLearning(token, documentId, "mcq", "Tạo câu trắc nghiệm từ kiến thức có nguồn", "Ôn tập PDF", consent);
-    setMessage(artifact.status === "accepted"
-      ? "Đã tạo câu hỏi ôn tập. Bạn có thể bắt đầu bài luyện tập."
-      : `Câu hỏi cần xem lại: ${reasonsForUser(artifact.rejection_reasons).join("; ") || "Chưa đạt kiểm tra chất lượng."}`);
-  });
-
-  const start = () => action(async () => {
-    if (!token) return;
-    const next = await api.startQuiz(token, documentId, count);
-    setSession(next); setResult(null);setAnswers({});
-    if (next.selection_status === "insufficient_pool") {
-      setMessage(`Hiện có ${next.total_questions} câu phù hợp. Bạn có thể tạo thêm câu hỏi từ nội dung khác.`);
+  /** Fill the verified question pool up to the requested count, at most
+   *  one real AI request at a time. Stop on two no-growth results, an API error,
+   *  or user cancellation; never invent unapproved questions.
+   */
+  const generate = () => {
+    if (!consent) {
+      setError("Hãy xác nhận đồng ý xử lý AI trước khi tạo trắc nghiệm.");
+      return;
     }
-  });
+    if (topic.trim().length < 2 || query.trim().length < 2) {
+      setError("Vui lòng chọn chủ đề và câu hỏi cụ thể trong PDF.");
+      return;
+    }
+    stopBatchRef.current = false;
+    setStopRequested(false);
+    void action(async () => {
+      if (!token) return;
+      let available = await readAvailableCount();
+      const target = count;
+      const missing = Math.max(0, target - available);
+      if (!missing) {
+        setMessage(`Ngân hàng đã có đủ ${target} câu đạt kiểm định. Nhấn “Bắt đầu làm bài”.`);
+        return;
+      }
+      // Explicitly bounded: the user opted in, but each AI call may incur cost.
+      const limit = Math.min(20, missing + 2);
+      let noGrowth = 0;
+      let rejection = "";
+      let failure = "";
+      try {
+        for (let attempt = 0; attempt < limit && available < target; attempt++) {
+          if (stopBatchRef.current) break;
+          setBatchProgress({ attempt: attempt + 1, limit, available, target });
+          let artifact;
+          try {
+            artifact = await api.generateLearning(
+              token, documentId, "mcq", queryForAttempt(attempt), topic.trim(), consent,
+            );
+          } catch (err) {
+            // 409 (no validated evidence) is not resolved by repeating Gemini.
+            failure = learningErrorMessage(err, "AI không tạo được câu hỏi.");
+            break;
+          }
+          if (artifact.status !== "accepted") {
+            rejection = reasonsForUser([
+              ...artifact.rejection_reasons, ...artifact.warnings,
+            ]).join(" ; ") || "Câu hỏi chưa vượt qua kiểm định nguồn PDF.";
+          }
+          let updated;
+          try {
+            updated = await readAvailableCount();
+          } catch (err) {
+            failure = learningErrorMessage(err, "Không kiểm tra được ngân hàng câu hỏi.");
+            break;
+          }
+          noGrowth = updated > available ? 0 : noGrowth + 1;
+          available = updated;
+          setBatchProgress({ attempt: attempt + 1, limit, available, target });
+          if (noGrowth >= 2) break;
+        }
+      } finally {
+        setBatchProgress(null);
+        setStopRequested(false);
+      }
+      const finalMessage = available >= target
+        ? `Đã có đủ ${available}/${target} câu hỏi đạt kiểm định. Nhấn “Bắt đầu làm bài” để luyện tập.`
+        : `Hiện có ${available}/${target} câu hỏi đủ điều kiện. ${stopBatchRef.current
+          ? "Đã dừng theo yêu cầu."
+          : "Chưa thể bổ sung đủ câu từ PDF và Quality Gate hiện tại."}`;
+      setMessage(finalMessage);
+      if (failure) setError(failure);
+      else if (rejection && available < target) setError(`Một số câu chưa đạt kiểm định: ${rejection}`);
+    });
+  };
+
+  const start = (allowFewer = false) => {
+    void action(async () => {
+      if (!token) return;
+      const available = await readAvailableCount();
+      if (available === 0) {
+        setError("Chưa có câu hỏi đủ điều kiện. Hãy tạo câu hỏi từ PDF trước.");
+        return;
+      }
+      if (!allowFewer && available < count) {
+        setError(`Bạn chọn ${count} câu nhưng ngân hàng chỉ có ${available} câu đạt kiểm định. Nhấn “Tạo đủ câu” hoặc chọn làm với ${available} câu hiện có.`);
+        return;
+      }
+      const requested = allowFewer ? Math.min(count, available) : count;
+      const next = await api.startQuiz(token, documentId, requested);
+      setSession(next);
+      setResult(null);
+      setAnswers({});
+      if (next.total_questions < requested) {
+        setMessage(`Bộ luyện tập có ${next.total_questions}/${requested} câu đạt điều kiện chọn. Không tạo câu giả.`);
+      }
+    });
+  };
 
   const showRecommendation = () => action(async () => {
     if (!token) return;
@@ -87,14 +285,48 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   return (
     <section className="panel space-y-4">
       <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="graduation" size={24}/></span><div><p className="section-eyebrow">Thử sức với kiến thức</p><h2 className="section-title mt-1">Luyện tập trắc nghiệm</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Làm bài, xem đáp án và khám phá những chủ đề cần ôn thêm.</p></div></div>
+      <div className="space-y-4 rounded-2xl border border-violet-100 bg-violet-50/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-5">
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="input-label" htmlFor="quiz-suggestions">Chủ đề gợi ý của bài</label>
+            <button type="button" className="btn-secondary text-xs" disabled={loading || suggestingAI || loadingTopics || !hasChunks || !token || !consent} onClick={() => void suggestTopicsByAI()}>
+              <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ Gemini..." : "AI đề xuất thêm"}
+            </button>
+          </div>
+          <select id="quiz-suggestions" className="input-field" value={topicOptions.includes(topic) ? topic : ""} disabled={loading || suggestingAI || !topicOptions.length} onChange={e => selectTopic(e.target.value)}>
+            <option value="">{loadingTopics ? "Đang đọc PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Không có gợi ý — hãy nhập thủ công"}</option>
+            {topicOptions.map(value => <option value={value} key={value}>{value}</option>)}
+          </select>
+          <p className="mt-2 text-xs leading-6 text-slate-600 dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để Gemini gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
+          {topicNote && <p role="status" className="mt-2 text-xs leading-6 text-violet-800 dark:text-violet-200">{topicNote}</p>}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="input-label" htmlFor="quiz-topic">Chủ đề (có thể tự sửa)</label>
+            <input id="quiz-topic" className="input-field" value={topic} disabled={loading} onChange={e => { const next = e.target.value; if (query === topicQuestion("mcq", topic)) setQuery(next.trim() ? topicQuestion("mcq", next) : ""); setTopic(next); }} minLength={2} maxLength={200} placeholder="Ví dụ: Các quan hệ trong Class Diagram" required />
+          </div>
+          <div>
+            <label className="input-label" htmlFor="quiz-query">Bạn muốn hỏi về nội dung gì?</label>
+            <input id="quiz-query" className="input-field" value={query} disabled={loading} onChange={e => setQuery(e.target.value)} minLength={2} maxLength={500} placeholder="Câu hỏi truy xuất kiến thức cụ thể từ PDF" required />
+          </div>
+        </div>
+      </div>
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-5">
-        <label className="text-sm font-semibold text-slate-700 dark:text-slate-200" htmlFor="quiz-count">Số câu luyện tập</label>
-        <input id="quiz-count" type="number" min={1} max={20} value={count}
+        <label className="text-sm font-semibold text-slate-700 dark:text-slate-200" htmlFor="quiz-count">Số câu muốn luyện tập</label>
+        <input id="quiz-count" type="number" min={1} max={20} value={count} disabled={loading}
           onChange={e => setCount(Math.min(20, Math.max(1, Number(e.target.value)||1)))}
           className="w-20 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
-        <button type="button" className="btn-secondary text-sm" disabled={loading || !hasChunks} onClick={() => void generate()}><UiIcon name="sparkles" size={17}/> Tạo câu hỏi</button>
-        <button type="button" className="btn-primary text-sm" disabled={loading || !hasChunks} onClick={() => void start()}><UiIcon name="play" size={17}/> Bắt đầu làm bài</button>
-        <button type="button" className="btn-secondary text-sm" disabled={loading || !hasChunks} onClick={() => void showRecommendation()}><UiIcon name="lightbulb" size={17}/> Gợi ý ôn tập</button>
+        <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks || !topic.trim() || !query.trim() || !consent} onClick={generate}><UiIcon name="sparkles" size={17}/>{loading && batchProgress ? "Đang tạo câu..." : "Tạo đủ câu"}</button>
+        <button type="button" className="btn-primary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => start()}><UiIcon name="play" size={17}/> Bắt đầu làm bài</button>
+        <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => void showRecommendation()}><UiIcon name="lightbulb" size={17}/> Gợi ý ôn tập</button>
+        {loading && batchProgress && <button type="button" className="btn-secondary text-sm" disabled={stopRequested} onClick={() => { stopBatchRef.current = true; setStopRequested(true); }}>{stopRequested ? "Sẽ dừng sau yêu cầu này" : "Dừng tạo thêm"}</button>}
+        {availableCount !== null && availableCount > 0 && availableCount < count && !loading &&
+          <button type="button" className="btn-secondary text-sm" onClick={() => start(true)}>Làm với {availableCount} câu hiện có</button>}
+      </div>
+      <div className="space-y-1 text-xs leading-6 text-slate-600 dark:text-slate-300" role="status">
+        <p>Ngân hàng câu hỏi hợp lệ: <strong>{availableCount === null ? "Đang kiểm tra" : `${availableCount}/${count} câu cần luyện`}</strong>. Chỉ câu hỏi được Quality Gate chấp nhận mới được tính.</p>
+        <p>Mỗi lượt gọi AI hiện sinh tối đa 1 câu; tạo đủ số lượng có thể mất thời gian và phát sinh chi phí. Nếu PDF thiếu bằng chứng, hệ thống sẽ dừng, không tạo câu giả.</p>
+        {batchProgress && <p className="font-semibold text-violet-700 dark:text-violet-300">Đang thực hiện lượt {batchProgress.attempt}/{batchProgress.limit} · Đã có {batchProgress.available}/{batchProgress.target} câu đạt kiểm định.</p>}
       </div>
       <label className="flex items-center gap-2 text-xs leading-6 text-slate-700 dark:text-slate-200">
         <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
@@ -106,7 +338,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         <p>Thực tế: yếu {recommendation.actual_counts.weak}, trung bình {recommendation.actual_counts.medium}, khá {recommendation.actual_counts.strong}.</p>
         {recommendation.fallback_reasons.length>0 && <p className="mt-2 text-amber-900 dark:text-amber-200">Lưu ý: {reasonsForUser(recommendation.fallback_reasons).join("; ")}</p>}
       </div>}
-      {loading && <p role="status" className="text-sm text-violet-700 dark:text-violet-300">Đang xử lý...</p>}
+      {loading && !batchProgress && <p role="status" className="text-sm text-violet-700 dark:text-violet-300">Đang xử lý...</p>}
       {message && <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900 dark:bg-violet-500/15 dark:text-violet-100">{message}</p>}
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
       {session && <div className="space-y-5 border-t border-slate-100 pt-6">
@@ -123,7 +355,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
             ))}
           </fieldset>
         ))}
-        {session.status === "in_progress" && <button type="button" disabled={loading} onClick={() => void submit()} className="btn-primary">Nộp bài và chấm điểm</button>}
+        {session.status === "in_progress" && <button type="button" disabled={loading || suggestingAI} onClick={() => void submit()} className="btn-primary">Nộp bài và chấm điểm</button>}
       </div>}
       {result && <section aria-label="Kết quả" className="space-y-4 rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-5 dark:border-violet-500/30 dark:from-violet-950/30 dark:to-slate-900 sm:p-6">
         <p className="section-eyebrow">Kết quả của bạn</p><div className="flex flex-wrap items-center gap-4"><strong className="text-4xl font-bold text-violet-700 dark:text-violet-300">{result.score_percent}%</strong><div><h3 className="font-bold text-navy">Bạn làm đúng {result.correct_count}/{result.total_questions} câu</h3><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Xem đáp án và lời giải chi tiết bên dưới.</p></div></div>
