@@ -48,10 +48,18 @@ class MCQOption(ContractModel):
 class MCQContent(ContractModel):
     kind: Literal["mcq"]
     question_id: Identifier
-    question_text: NonEmptyStr
-    options: Annotated[tuple[MCQOption, ...], Field(min_length=2, max_length=8)]
+    question_text: Annotated[NonEmptyStr, Field(
+        description="One unambiguous question in the source language that does not reveal the correct option.",
+    )]
+    options: Annotated[tuple[MCQOption, ...], Field(
+        min_length=2,
+        max_length=8,
+        description="Prefer exactly four parallel, similarly scoped options with one source-supported answer.",
+    )]
     correct_option_id: Identifier
-    explanation: NonEmptyStr
+    explanation: Annotated[NonEmptyStr, Field(
+        description="Exact source-grounded explanation copied from validated knowledge or evidence.",
+    )]
     concept_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]
     difficulty: Difficulty
     evidence_ids: Annotated[tuple[Identifier, ...], Field(min_length=1)]

@@ -115,7 +115,34 @@ def test_unique_exact_quote_realigns_bad_provider_offsets_conservatively():
     assert reference.chunk_start == 57 and reference.chunk_end == len(text)
     assert "evidence_offsets_realigned" in result.units[-1].warnings
     request = result.units[-1].prompt_version
-    assert request == "knowledge-extraction-v2"
+    assert request == "knowledge-extraction-v4"
+
+
+def test_extraction_prompt_requires_exact_diverse_source_coverage():
+    provider = OutputProvider(text='{"units":[]}')
+    result = extract(provider=provider, topic="general review")
+    request = provider.requests[0]
+    assert result.status == "needs_review"
+    assert "Inspect every supplied chunk" in request.system_instruction
+    assert "up to eight non-duplicate units" in request.system_instruction
+    assert "strictly extractive" in request.system_instruction
+    assert "no paraphrasing" in request.system_instruction
+    units_schema = request.response_schema["properties"]["units"]
+    assert units_schema["maxItems"] == 8
+    assert "covering the supplied chunks" in units_schema["description"]
+
+
+def test_source_quote_wrapper_is_canonicalized_without_accepting_paraphrase():
+    def mutate(data):
+        data["units"][0]["content"] = "According to the source, " + data["units"][0]["content"]
+
+    result = extract(provider=OutputProvider(mutate=mutate))
+    unit, reference = result.units[0], result.evidence[0]
+    assert unit.validation_status == "valid"
+    assert unit.content == reference.quote == source().text
+    assert reference.claim_status == "supported_claim"
+    assert reference.support_method == "exact_extractive"
+    assert "canonicalized_to_exact_source_evidence" in unit.warnings
 
 
 def test_repeated_quote_with_bad_offsets_is_not_silently_realigned():

@@ -4,7 +4,7 @@ from edumind_ai_core.contracts.content import LearningContentCandidate
 from edumind_ai_core.contracts.knowledge import EvidenceReference, KnowledgeUnit
 from edumind_ai_core.contracts.source import SourceChunk, SourceSpan
 from edumind_ai_core.embeddings import FixtureEmbeddingService
-from edumind_ai_core.generation import SummaryGenerator
+from edumind_ai_core.generation import GenerationPromptBuilder, SummaryGenerator
 from edumind_ai_core.providers.fixture import FixtureLLMProvider
 from edumind_ai_core.quality import ConceptCoverageEvaluator, DQSCalculator, QualityGateService
 from edumind_ai_core.retrieval import LocalVectorStore, RetrievalService, SourceAwareRAGService
@@ -111,6 +111,7 @@ def test_source_aware_summary_generation_passes_complete_quality_gate():
     assert report.candidate_count == report.accepted_count == 1
     assert report.rejected_count == report.needs_review_count == 0
     assert report.groundedness == report.concept_coverage.score == report.mean_dqs == 1.0
+    assert candidate.lineage.prompt_version == "learning-content-v3:summary"
     assert report.results[0].component_scores.model_dump() == {
         "grounding": 1.0,
         "completeness": 1.0,
@@ -119,6 +120,24 @@ def test_source_aware_summary_generation_passes_complete_quality_gate():
         "uniqueness": 1.0,
         "format_validity": 1.0,
     }
+
+
+def test_generation_prompt_enforces_grounding_and_mcq_pedagogy():
+    candidate, chunk, unit, evidence = generated_summary()
+    embedding = FixtureEmbeddingService()
+    store = LocalVectorStore(embedding.get_model_metadata())
+    retrieval = RetrievalService(embedding, store)
+    retrieval.index_chunks((chunk,))
+    context = SourceAwareRAGService(retrieval).retrieve(
+        "Create a practice question", allowed_document_ids=(chunk.document_id,),
+    )
+    request = GenerationPromptBuilder().build("mcq", (unit,), context, (evidence,))
+    assert "exactly four" in request.system_instruction
+    assert "plausible misconceptions about the same concept" in request.system_instruction
+    assert "not merely the first unit" in request.system_instruction
+    mcq_schema = request.response_schema["$defs"]["MCQContent"]["properties"]
+    assert "does not reveal the correct option" in mcq_schema["question_text"]["description"]
+    assert "exact source-grounded explanation" in mcq_schema["explanation"]["description"].casefold()
 
 
 def test_quality_gate_rejects_invalid_schema_and_keeps_it_in_report():

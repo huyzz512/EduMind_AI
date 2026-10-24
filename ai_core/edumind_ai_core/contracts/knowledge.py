@@ -113,7 +113,11 @@ class EvidenceDraft(ContractModel):
     evidence_id: Identifier
     document_id: Identifier
     source_chunk_id: Identifier
-    quote: Annotated[str, Field(strict=True, min_length=1)]
+    quote: Annotated[str, Field(
+        strict=True,
+        min_length=1,
+        description="Exact verbatim substring copied from the identified source chunk.",
+    )]
     chunk_start: NonNegativeInt
     chunk_end: NonNegativeInt
 
@@ -122,16 +126,26 @@ class KnowledgeDraft(ContractModel):
     """The provider must supply factual fields; application adds verified lineage."""
 
     knowledge_unit_id: Identifier
-    concept_name: NonEmptyStr
+    concept_name: Annotated[NonEmptyStr, Field(
+        description="Concise source concept explicitly named in the evidence quote.",
+    )]
     unit_type: UnitType
-    content: NonEmptyStr
+    content: Annotated[NonEmptyStr, Field(
+        description="One complete educational claim copied exactly from one evidence quote; never paraphrased.",
+    )]
     topic: NonEmptyStr
     difficulty: Difficulty
     document_id: Identifier
-    evidence: Annotated[tuple[EvidenceDraft, ...], Field(min_length=1)]
+    evidence: Annotated[tuple[EvidenceDraft, ...], Field(
+        min_length=1,
+        description="Source references that exactly support this unit; normally one quote for one claim.",
+    )]
     relation: ConceptRelationship | None = None
     steps: tuple[NonEmptyStr, ...] = ()
 
 
 class ExtractionPayload(ContractModel):
-    units: tuple[KnowledgeDraft, ...]
+    units: Annotated[tuple[KnowledgeDraft, ...], Field(
+        max_length=8,
+        description="Up to eight distinct, source-grounded educational units covering the supplied chunks.",
+    )]

@@ -145,6 +145,7 @@
           "type": "array"
         },
         "explanation": {
+          "description": "Exact source-grounded explanation copied from validated knowledge or evidence.",
           "minLength": 1,
           "title": "Explanation",
           "type": "string"
@@ -155,6 +156,7 @@
           "type": "string"
         },
         "options": {
+          "description": "Prefer exactly four parallel, similarly scoped options with one source-supported answer.",
           "items": {
             "$ref": "#/$defs/MCQOption"
           },
@@ -169,6 +171,7 @@
           "type": "string"
         },
         "question_text": {
+          "description": "One unambiguous question in the source language that does not reveal the correct option.",
           "minLength": 1,
           "title": "Question Text",
           "type": "string"
