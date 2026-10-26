@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from edumind_ai_core.contracts.errors import AICoreError
+from edumind_ai_core.contracts.content import LearningContentCandidate
 from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
 from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
@@ -61,6 +62,32 @@ def to_public_response(row: LearningArtifact) -> LearningArtifactResponse:
     )
 
 
+def accepted_peer_candidates(
+    db: Session, *, document_id: str, artifact_type: str, mode: str,
+) -> tuple[LearningContentCandidate, ...]:
+    """Load only schema-valid accepted peers for cross-request duplicate checks.
+
+    Stored JSON is an audit record and may predate the current contract.  A stale
+    or corrupt row must never weaken the current Quality Gate or abort generation.
+    Fixture and real-model artifacts are deliberately kept in separate pools.
+    """
+    rows = db.scalars(select(LearningArtifact).where(
+        LearningArtifact.document_id == document_id,
+        LearningArtifact.artifact_type == artifact_type,
+        LearningArtifact.validation_status == "accepted",
+        LearningArtifact.mode == mode,
+    ).order_by(LearningArtifact.created_at, LearningArtifact.id)).all()
+    peers = []
+    for row in rows:
+        try:
+            candidate = LearningContentCandidate.model_validate(row.candidate_json)
+        except (TypeError, ValueError):
+            continue
+        if candidate.artifact_type == artifact_type:
+            peers.append(candidate)
+    return tuple(peers)
+
+
 def run_generation(db: Session, document: Document, request: GenerateLearningRequest, settings: Settings) -> LearningArtifactResponse:
     # Document ownership alone does not grant consent to transmit PDF text externally.
     if settings.llm_mode == "real_model" and not request.allow_external_processing:
@@ -101,13 +128,7 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             valid_units, context, evidence=evidence,
         )
         candidate = generated.candidate
-        # Gate is authoritative: never assign 'accepted' in API code.
-        report = QualityGateService().evaluate_set(
-            [candidate], knowledge_units=valid_units, evidence=evidence, chunks=chunks,
-            reference_concept_ids=sorted({unit.concept_id for unit in valid_units}),
-            coverage_scope_id=f"document:{document.id}",
-        )
-        decision = report.results[0]
+        # A retry of the same model candidate is idempotent, not a new duplicate.
         previous = db.scalar(select(LearningArtifact).where(
             LearningArtifact.document_id == document.id,
             LearningArtifact.candidate_id == candidate.artifact_id,
@@ -115,6 +136,18 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
         ))
         if previous is not None:
             return to_public_response(previous)
+        existing_peers = accepted_peer_candidates(
+            db, document_id=document.id, artifact_type=request.artifact_type,
+            mode=generated.mode,
+        )
+        # Gate is authoritative: never assign 'accepted' in API code.
+        report = QualityGateService().evaluate_set(
+            [candidate], knowledge_units=valid_units, evidence=evidence, chunks=chunks,
+            reference_concept_ids=sorted({unit.concept_id for unit in valid_units}),
+            coverage_scope_id=f"document:{document.id}",
+            existing_peers=existing_peers,
+        )
+        decision = report.results[0]
         row = LearningArtifact(
             document_id=document.id, candidate_id=candidate.artifact_id,
             artifact_type=request.artifact_type, mode=generated.mode,

@@ -132,17 +132,58 @@ def test_extraction_prompt_requires_exact_diverse_source_coverage():
     assert "covering the supplied chunks" in units_schema["description"]
 
 
-def test_source_quote_wrapper_is_canonicalized_without_accepting_paraphrase():
+def test_source_quote_wrapper_is_not_silently_promoted():
     def mutate(data):
         data["units"][0]["content"] = "According to the source, " + data["units"][0]["content"]
 
     result = extract(provider=OutputProvider(mutate=mutate))
     unit, reference = result.units[0], result.evidence[0]
-    assert unit.validation_status == "valid"
-    assert unit.content == reference.quote == source().text
-    assert reference.claim_status == "supported_claim"
-    assert reference.support_method == "exact_extractive"
+    assert unit.validation_status == "needs_review"
+    assert unit.content != reference.quote
+    assert reference.claim_status == "uncertain_claim"
+
+
+def test_negating_wrapper_cannot_be_canonicalized_into_valid_claim():
+    def mutate(data):
+        data["units"][0]["content"] = "It is false that " + data["units"][0]["content"]
+
+    result = extract(provider=OutputProvider(mutate=mutate))
+    assert result.status == "needs_review"
+    assert result.units[0].validation_status == "needs_review"
+    assert result.evidence[0].claim_status == "uncertain_claim"
+    assert "canonicalized_to_exact_source_evidence" not in result.units[0].warnings
+
+
+def test_unique_whitespace_only_quote_is_restored_to_exact_source_text():
+    chunk = source("Cell is a  unit of life.")
+
+    def mutate(data):
+        collapsed = "Cell is a unit of life."
+        data["units"][0]["content"] = collapsed
+        data["units"][0]["evidence"][0].update(
+            quote=collapsed, chunk_start=0, chunk_end=len(collapsed),
+        )
+
+    result = extract([chunk], provider=OutputProvider(mutate=mutate))
+    unit, reference = result.units[0], result.evidence[0]
+    assert result.status == unit.validation_status == "valid"
+    assert unit.content == reference.quote == chunk.text
+    assert "evidence_whitespace_canonicalized" in unit.warnings
     assert "canonicalized_to_exact_source_evidence" in unit.warnings
+
+
+def test_failed_evidence_link_reports_only_root_cause_not_unknown_id():
+    def mutate(data):
+        invented = "This quote is absent from the source."
+        data["units"][0]["content"] = invented
+        data["units"][0]["evidence"][0].update(
+            quote=invented, chunk_start=0, chunk_end=len(invented),
+        )
+
+    result = extract(provider=OutputProvider(mutate=mutate))
+    codes = [issue.code for issue in result.issues]
+    assert result.status == result.units[0].validation_status == "invalid"
+    assert codes == ["invalid_evidence_quote"]
 
 
 def test_repeated_quote_with_bad_offsets_is_not_silently_realigned():
@@ -152,6 +193,39 @@ def test_repeated_quote_with_bad_offsets_is_not_silently_realigned():
     result = extract([source(text)], provider=OutputProvider(mutate=mutate))
     assert result.status == "invalid"
     assert any(issue.code == "invalid_evidence_quote" for issue in result.issues)
+
+
+def test_fixture_caps_large_extraction_and_prefers_distinct_chunks():
+    chunks = [source(
+        f"Concept {index} is source fact {index}.",
+        chunk_id=f"chunk-{index}",
+        source_block_ids=(f"block-{index}",),
+        source_spans=(SourceSpan(
+            block_id=f"block-{index}", page_number=2, raw_start=10,
+            raw_end=10 + len(f"Concept {index} is source fact {index}."),
+            chunk_start=0, chunk_end=len(f"Concept {index} is source fact {index}."),
+        ),),
+    ) for index in range(12)]
+
+    result = extract(chunks)
+    assert result.status == "valid"
+    assert len(result.units) == len(result.evidence) == 8
+    assert {unit.source_chunk_ids[0] for unit in result.units} == {
+        f"chunk-{index}" for index in range(8)
+    }
+    by_id = {chunk.chunk_id: chunk for chunk in chunks}
+    for reference in result.evidence:
+        chunk = by_id[reference.source_chunk_id]
+        assert chunk.text[reference.chunk_start:reference.chunk_end] == reference.quote
+
+
+def test_fixture_skips_page_furniture_before_educational_claim():
+    chunk = source("01.\nINTRODUCTION\nCell is the basic unit of life.")
+
+    result = extract([chunk])
+
+    assert result.status == "valid"
+    assert [unit.content for unit in result.units] == ["Cell is the basic unit of life."]
 
 
 def test_existing_reference_not_proof_paraphrase_is_uncertain():

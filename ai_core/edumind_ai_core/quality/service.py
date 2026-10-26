@@ -7,7 +7,7 @@ from typing import Sequence
 import json
 
 from edumind_ai_core.contracts.base import ContractModel
-from edumind_ai_core.contracts.content import LearningContentCandidate
+from edumind_ai_core.contracts.content import LearningContentCandidate, MCQContent
 from edumind_ai_core.contracts.knowledge import EvidenceReference, KnowledgeUnit
 from edumind_ai_core.contracts.quality import ComponentScores, CoverageResult, DataQualityReport, QualityGateResult, Score
 from edumind_ai_core.contracts.source import SourceChunk
@@ -69,11 +69,15 @@ class QualityGateService:
             failures += evidence_failures
             warnings.extend(evidence_warnings)
             if not failures:
-                assessed = self.grounding.evaluate(factual_claims(checked), refs)
+                assessed = self.grounding.evaluate(factual_claims(checked, units), refs)
                 claims = assessed.claims
                 consistent, consistency_failures = self.consistency.evaluate(checked, units, refs, assessed)
                 failures += consistency_failures
                 matches = self.duplicates.detect(checked, peers)
+                if isinstance(checked.payload, MCQContent) and any(
+                    match.status == "confirmed_duplicate" for match in matches
+                ):
+                    failures += ("confirmed_duplicate_mcq",)
                 scores = ComponentScores(
                     grounding=assessed.score, completeness=CompletenessEvaluator().evaluate(checked),
                     consistency=consistent, coverage=coverage.score if coverage else None,
@@ -111,6 +115,7 @@ class QualityGateService:
         self, candidates: Sequence[object], *, knowledge_units: Sequence[KnowledgeUnit],
         evidence: Sequence[EvidenceReference], chunks: Sequence[SourceChunk],
         reference_concept_ids: Sequence[str] | None = None, coverage_scope_id: str | None = None,
+        existing_peers: Sequence[LearningContentCandidate] = (),
     ) -> DataQualityReport:
         valid_candidates = []
         for candidate in candidates:
@@ -122,7 +127,7 @@ class QualityGateService:
         )
         # Uniqueness is against the preceding schema-valid candidates in input order.
         # This counts duplicate excess artifacts and preserves the first occurrence.
-        results, peers = [], []
+        results, peers = [], list(existing_peers)
         for candidate in candidates:
             result = self.evaluate(candidate, knowledge_units=knowledge_units, evidence=evidence,
                                    chunks=chunks, coverage=coverage, peers=peers)

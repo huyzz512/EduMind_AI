@@ -24,6 +24,23 @@ def changed_answer(text, *, artifact_id="paraphrase"):
     return LearningContentCandidate.model_validate(data)
 
 
+def valid_mcq(*, artifact_id="mcq-source", question_text="Which statement defines a cell?"):
+    summary, _, unit, evidence = generated_summary()
+    data = summary.model_dump(mode="json")
+    data.update(artifact_id=artifact_id, artifact_type="mcq", payload={
+        "kind": "mcq", "question_id": artifact_id,
+        "question_text": question_text,
+        "options": [
+            {"option_id": "a", "text": unit.content},
+            {"option_id": "b", "text": "Cell is a planet."},
+        ],
+        "correct_option_id": "a", "explanation": unit.content,
+        "concept_ids": [unit.concept_id], "difficulty": "unknown",
+        "evidence_ids": [evidence.evidence_id],
+    })
+    return LearningContentCandidate.model_validate(data)
+
+
 def test_missing_and_hallucinated_evidence_are_hard_failures():
     assert evaluate(refs=()).validation_status == "rejected"
     candidate, _, _, _ = generated_summary()
@@ -74,6 +91,69 @@ def test_wrong_mcq_answer_conflicts_with_source_and_explanation():
     result = evaluate(data)
     assert result.validation_status == "rejected"
     assert "mcq_correct_option_conflicts_with_supported_answer" in result.hard_failures
+
+
+def test_mcq_duplicate_against_existing_pool_is_rejected():
+    original, chunk, unit, evidence = generated_summary()
+    first = valid_mcq()
+    duplicate = valid_mcq(artifact_id="mcq-duplicate")
+    result = QualityGateService().evaluate_set(
+        (duplicate,), knowledge_units=(unit,), evidence=(evidence,), chunks=(chunk,),
+        reference_concept_ids=(unit.concept_id,), coverage_scope_id="mcq-pool",
+        existing_peers=(first,),
+    ).results[0]
+    assert result.validation_status == "rejected"
+    assert "confirmed_duplicate_mcq" in result.hard_failures
+    assert result.duplicate_matches[0].status == "confirmed_duplicate"
+
+
+def test_mcq_question_cannot_reveal_exact_answer():
+    candidate, _, unit, _ = generated_summary()
+    result = evaluate(valid_mcq(
+        artifact_id="mcq-answer-leak",
+        question_text=f"Is this the answer: {unit.content}",
+    ))
+    assert result.validation_status == "rejected"
+    assert "mcq_answer_revealed_in_question" in result.hard_failures
+
+
+def test_mindmap_short_concept_label_uses_bound_validated_unit():
+    summary, chunk, unit, evidence = generated_summary()
+    data = summary.model_dump(mode="json")
+    data.update(artifact_id="mindmap-cell", artifact_type="mindmap", payload={
+        "kind": "mindmap",
+        "nodes": [{"node_id": "node-cell", "label": unit.concept_name,
+                   "concept_id": unit.concept_id, "evidence_ids": [evidence.evidence_id]}],
+        "edges": [],
+    })
+    candidate = LearningContentCandidate.model_validate(data)
+    result = QualityGateService().evaluate_set(
+        (candidate,), knowledge_units=(unit,), evidence=(evidence,), chunks=(chunk,),
+        reference_concept_ids=(unit.concept_id,), coverage_scope_id="mindmap",
+    ).results[0]
+    assert result.validation_status == "accepted"
+    assert result.component_scores.grounding == 1.0
+    assert "mindmap_no_sourced_relations" in result.warnings
+
+
+def test_mindmap_rejects_unbound_node_and_unsourced_edge():
+    summary, _, unit, evidence = generated_summary()
+    data = summary.model_dump(mode="json")
+    data.update(artifact_id="mindmap-invalid", artifact_type="mindmap", payload={
+        "kind": "mindmap",
+        "nodes": [
+            {"node_id": "node-a", "label": "Invented concept",
+             "concept_id": unit.concept_id, "evidence_ids": [evidence.evidence_id]},
+            {"node_id": "node-b", "label": unit.concept_name,
+             "concept_id": unit.concept_id, "evidence_ids": [evidence.evidence_id]},
+        ],
+        "edges": [{"source": "node-a", "target": "node-b", "label": "causes",
+                   "evidence_ids": [evidence.evidence_id]}],
+    })
+    result = evaluate(LearningContentCandidate.model_validate(data))
+    assert result.validation_status == "rejected"
+    assert "mindmap_node_concept_mismatch" in result.hard_failures
+    assert "mindmap_edge_relation_not_grounded" in result.hard_failures
 
 
 @pytest.mark.parametrize("component,weight", [("grounding", .25), ("completeness", .20), ("consistency", .20),

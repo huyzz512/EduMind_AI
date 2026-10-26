@@ -135,29 +135,28 @@ class KnowledgeExtractionService:
         units, linked, issues = [], [], []
         for draft in payload.units:
             normalized = self.normalizer.normalize(draft.concept_name)
-            refs, local_errors, realigned_offsets = [], [], False
+            refs, local_errors, realigned_offsets, canonicalized_quotes = [], [], False, False
             for item in draft.evidence:
                 try:
                     reference = self.linker.link(item, draft.content, chunks, document_id=draft.document_id)
                     realigned_offsets = realigned_offsets or (
                         reference.chunk_start != item.chunk_start or reference.chunk_end != item.chunk_end
                     )
+                    canonicalized_quotes = canonicalized_quotes or reference.quote != item.quote
                     refs.append(reference)
                 except (AICoreError, ValidationError) as exc:
                     local_errors.append(exc.error if isinstance(exc, AICoreError) else AIError(code="invalid_evidence_schema", message="Evidence offsets failed validation", stage="evidence"))
             chunk_ids = tuple(dict.fromkeys(item.source_chunk_id for item in draft.evidence))
             source = source_by_id.get(chunk_ids[0])
             canonicalized = False
-            # A provider may wrap an otherwise verbatim quote in a short label such
-            # as "According to the source, ...".  When there is exactly one fully
-            # validated quote and that quote is still present verbatim, discard the
-            # provider-authored wrapper and keep only immutable source text.  This
-            # does not treat a semantic paraphrase as proof.
+            # Canonicalize only whitespace/Unicode-equivalent text to the exact
+            # immutable source quote. A generic substring rule is unsafe because a
+            # semantic wrapper such as "It is false that ..." can invert a claim.
             content = draft.content
             if not local_errors and len(refs) == 1:
                 normalized_content = claim_key(content)
                 normalized_quote = claim_key(refs[0].quote)
-                if normalized_content != normalized_quote and normalized_quote in normalized_content:
+                if normalized_content == normalized_quote and content != refs[0].quote:
                     content = refs[0].quote
                     refs[0] = refs[0].model_copy(update={
                         "claim_status": "supported_claim",
@@ -177,17 +176,20 @@ class KnowledgeExtractionService:
                     pipeline_version=source.pipeline_version if source else "0.1.0", relation=draft.relation,
                     steps=draft.steps, warnings=tuple(dict.fromkeys((*normalized.warnings,
                         *(("evidence_offsets_realigned",) if realigned_offsets else ()),
+                        *(("evidence_whitespace_canonicalized",) if canonicalized_quotes else ()),
                         *(("canonicalized_to_exact_source_evidence",) if canonicalized else ())))),
                 )
             except ValidationError:
+                issues.extend(local_errors)
                 issues.append(AIError(code="invalid_knowledge_structure", message="Knowledge unit type details failed validation", stage="knowledge_extraction"))
                 continue
-            validation = KnowledgeUnitValidator().validate(unit, refs, chunks)
+            validation = None if local_errors else KnowledgeUnitValidator().validate(unit, refs, chunks)
             status = "invalid" if local_errors else validation.status
             unit = unit.model_copy(update={"validation_status": status})
             units.append(unit)
             linked.extend(refs)
             issues.extend(local_errors)
-            issues.extend(validation.issues)
+            if validation is not None:
+                issues.extend(validation.issues)
         status = "invalid" if any(unit.validation_status == "invalid" for unit in units) or any(issue.code == "invalid_knowledge_structure" for issue in issues) else "needs_review" if not units or any(unit.validation_status == "needs_review" for unit in units) else "valid"
         return ExtractionResult(units=tuple(units), evidence=tuple(linked), concepts=self.normalizer.concepts, issues=tuple(issues), provider_metadata=response.metadata, mode=response.metadata.mode, status=status)

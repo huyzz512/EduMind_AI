@@ -1,6 +1,6 @@
 # Tiến độ AI Core — Phan Nhật Huy
 
-Cập nhật 16/10/2026 (Asia/Saigon). Source kiểm chứng tại workspace `D:\EduMind_AI`.
+Cập nhật 26/10/2026 (Asia/Saigon). Source kiểm chứng tại workspace `D:\EduMind_AI`.
 Chi tiết nghiệm thu: [PHAN_NHAT_HUY_COMPLETION_REPORT.md](PHAN_NHAT_HUY_COMPLETION_REPORT.md).
 
 ## Trạng thái hiện tại
@@ -14,9 +14,9 @@ validation hoặc hoàn thành production integration.
 | Nhóm | Trạng thái engineering | Kiểm chứng / giới hạn |
 | --- | --- | --- |
 | Dataset/PDF/clean/chunk/source | Implemented + Verified | PDF fixture thực, JSON/JSONL/hash/rights/split; OCR engine chưa có |
-| Knowledge/evidence/providers | Implemented + Verified | Adapter/fixture và real Gemini E2E smoke với gemini-3.5-flash-lite đã pass đến Quality Gate |
-| Embedding/local vectors/RAG | Implemented + adapter/local Verified | Không real BGE inference; pgvector Đại tích hợp |
-| 5 generators/Quality Gate/DQS | Implemented + fixture Verified | Default thresholds uncalibrated; semantic uncertain cần review |
+| Knowledge/evidence/providers | Implemented + real Verified | Gemini post-fix trên PDF C: 4/4 units valid, 4/4 exact evidence, 0 issue |
+| Embedding/local vectors/RAG | Implemented + real local Verified | BGE-M3 pinned revision đã mã hóa 47/47 chunks và truy hồi local trên CPU; pgvector do backend quản lý |
+| 5 generators/Quality Gate/DQS | Implemented + fixture Verified | Mindmap kiểm tra binding concept/relation; MCQ chặn answer leak và duplicate; thresholds vẫn uncalibrated |
 | BKT/recommendation | Implemented + math/simulation Verified | Parameters assumed; chưa learner study |
 | Gold/metrics/benchmark/review | Implemented + labelled-fixture Verified | Frozen gold/source/rubric/prediction checks; chưa human corpus |
 | CLI + schema/contracts | Implemented + Verified offline | 30 schema, 12 examples; stage commands và terminal demo |
@@ -24,12 +24,18 @@ validation hoặc hoàn thành production integration.
 
 ## Kiểm chứng gần nhất
 
-- Full suite: **296 passed, 0 failed, 2 skipped** (298 tests).
+- AI Core: **308 passed, 0 failed, 2 skipped**; backend: **77 passed**; frontend:
+  **12 contract tests passed** và `tsc --noEmit` passed.
 - Default-suite skips: optional real BGE-M3 CPU và opt-in real Gemini extraction smoke.
-- Real Gemini smoke đã chạy extraction v2, fixture retrieval, real summary và Quality
-  Gate với `gemini-3.5-flash-lite` ngày 16/10/2026. Extraction valid 3/3 units và
-  3/3 evidence; summary không có hard failure nhưng `needs_review` vì 1/4 grounding
-  claims chưa có independent evaluator và threshold chưa calibrated.
+- Real Gemini `gemini-3.5-flash-lite` chạy trên PDF C ngày 26/10/2026 trả 8 units:
+  4 valid, 4 invalid do provider chuẩn hóa whitespace làm quote/offset lệch; cả 4
+  claim lỗi có đúng một whitespace-flexible source match. Code sau sửa chỉ realign
+  trường hợp duy nhất này và giữ exact source substring. Một post-fix run được người
+  dùng đồng ý đã trả 4/4 units valid, 4/4 evidence exact-source, 0 issue trong một
+  attempt (`17,623` tokens tổng).
+- Real local BGE-M3 revision `5617a9f61b028005a4858fdac845db406aefb181`
+  đã tạo 47 vector 1024 chiều, normalized cosine; truy vấn C trả mục `1.1 C là gì?`
+  hạng 1. Opt-in embedding suite: **17 passed**; không có download trong lượt chạy.
 - Baseline lúc bắt đầu lượt tiếp tục: 255 passed, 1 skipped; giữ regression nền tảng.
 - `pip check`: No broken requirements found.
 - CPython3.13.12 AMD64, PyMuPDF1.28.2, NumPy2.5.4, Pydantic2.14.1, pytest9.1.1.
@@ -65,11 +71,11 @@ completion report và handover; xem Git log cho hash của chính commit đó.
 1. Corpus PDF hợp pháp và permission decisions, development/test split đã review.
 2. Human reviewers/gold labels và rubric; calibrate gate/semantic/BKT trên development.
 3. Phê duyệt ngân sách/phạm vi trước khi chạy Gemini benchmark nhiều request.
-4. Approved local BGE weights, pinned revision, optional runtime và máy đủ tài nguyên.
-5. Đại tích hợp storage/API/jobs/pgvector/persistence/transactions/auth/UI/deployment.
+4. Consent cụ thể và ngân sách trước mọi Gemini benchmark/lần gửi corpus tiếp theo.
+5. Tiếp tục staging/deployment, human review và calibration cùng backend/frontend.
 
-Không tự gọi paid API, tải model lớn hay sửa phần code của Đại trong lượt này.
-Next step khi đủ điều kiện: real smoke → development calibration → frozen test
+Không tải model; chỉ một post-fix Gemini call được thực hiện theo consent cụ thể.
+Next step khi đủ điều kiện: development calibration → frozen test
 benchmark → human review trên saved predictions → staging integration với Đại.
 Không cần làm lại modules đã có; đọc completion report, kiểm tra Git/test trước
 lượt tiếp tục.

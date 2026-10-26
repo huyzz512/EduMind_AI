@@ -58,9 +58,10 @@ class FixtureLLMProvider:
 
     @staticmethod
     def _extract(data: dict[str, Any]) -> dict[str, Any]:
-        units = []
-        for source in data["sources"]:
+        by_source = []
+        for source_index, source in enumerate(data["sources"]):
             text = source["text"]
+            source_units = []
             # Sentence ranges refer to original chunk chars, never a rewritten string.
             for match in re.finditer(r"[^\n.!?]+(?:[.!?]+|(?=\n)|$)", text):
                 raw = match.group()
@@ -73,7 +74,7 @@ class FixtureLLMProvider:
                 colon_definition = re.match(r"(.{1,120}?):\s+.+", quote)
                 name = (definition or colon_definition).group(1).strip() if definition or colon_definition else " ".join(quote.split()[:4]).rstrip(".!?")
                 evidence_id = stable_id("evidence", source["document_id"], source["chunk_id"], str(start), quote)
-                units.append({
+                source_units.append({
                     "knowledge_unit_id": stable_id("knowledge", source["document_id"], source["chunk_id"], str(start), quote),
                     "concept_name": name, "unit_type": "definition" if definition or colon_definition else "fact",
                     "content": quote, "topic": data["topic"], "difficulty": "unknown",
@@ -82,7 +83,53 @@ class FixtureLLMProvider:
                         "quote": quote, "chunk_start": start, "chunk_end": end,
                     }],
                 })
+            # Test-mode extraction should still exercise useful downstream data.
+            # Prefer sentence-like claims and discard page numbers, headings, and
+            # navigation fragments that happen to appear first in a PDF chunk.
+            ranked = [
+                (FixtureLLMProvider._claim_score(unit["content"]), order, unit)
+                for order, unit in enumerate(source_units)
+            ]
+            ranked = [item for item in ranked if item[0] >= 30]
+            if ranked:
+                ranked.sort(key=lambda item: (-item[0], item[1]))
+                by_source.append((ranked[0][0], source_index, [item[2] for item in ranked]))
+        by_source.sort(key=lambda item: (-item[0], item[1]))
+        source_groups = [item[2] for item in by_source]
+        # Match ExtractionPayload.maxItems while preferring strong, diverse sources.
+        units = []
+        round_index = 0
+        while len(units) < 8 and any(round_index < len(items) for items in source_groups):
+            for items in source_groups:
+                if round_index < len(items):
+                    units.append(items[round_index])
+                    if len(units) == 8:
+                        break
+            round_index += 1
         return {"units": units}
+
+    @staticmethod
+    def _claim_score(text: str) -> int:
+        normalized = " ".join(text.split())
+        if re.fullmatch(r"\d+(?:\.\d+)*\.?", normalized):
+            return -100
+        words = re.findall(r"\w+", normalized, flags=re.UNICODE)
+        if len(words) < 3 or not any(character.isalpha() for character in normalized):
+            return -100
+        score = min(len(words), 20)
+        if len(normalized) >= 24:
+            score += 5
+        if normalized.endswith((".", "!", "?", ";")):
+            score += 20
+        relation = re.search(
+            r"\b(is|are|means|refers|has|have|can|must|should|là|được|dùng|có|gồm|cần|phải)\b",
+            normalized.casefold(),
+        )
+        if relation:
+            score += 15
+        if any(character.isalpha() for character in normalized) and normalized.isupper():
+            score -= 25
+        return score
 
     @staticmethod
     def _generate(kind: str, data: dict[str, Any]) -> dict[str, Any]:

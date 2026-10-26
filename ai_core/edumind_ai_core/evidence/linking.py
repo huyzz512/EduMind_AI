@@ -1,5 +1,6 @@
 """Verify quotes against chunks before evaluating whether they support a claim."""
 
+import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from typing import Literal
@@ -91,20 +92,33 @@ class EvidenceLinker:
         if draft.document_id != document_id:
             raise fail("evidence_document_mismatch", "Evidence and claim documents differ", "evidence")
         chunk = SourceChunkMatcher().match(chunks, draft.source_chunk_id, document_id)
-        start, end = draft.chunk_start, draft.chunk_end
-        if end > len(chunk.text) or chunk.text[start:end] != draft.quote:
+        start, end, quote = draft.chunk_start, draft.chunk_end, draft.quote
+        if end > len(chunk.text) or end <= start or chunk.text[start:end] != quote:
             # Character arithmetic is error-prone for providers. Realign only when
             # the exact verbatim quote has one unambiguous position in this chunk.
-            # Repeated or absent quotes still fail closed in the validator below.
-            first = chunk.text.find(draft.quote)
-            second = chunk.text.find(draft.quote, first + 1) if first >= 0 else -1
+            first = chunk.text.find(quote)
+            second = chunk.text.find(quote, first + 1) if first >= 0 else -1
             if first >= 0 and second < 0:
-                start, end = first, first + len(draft.quote)
+                start, end = first, first + len(quote)
+            elif first < 0:
+                # Providers commonly normalize PDF line breaks into spaces. Recover
+                # only a single case-sensitive match whose non-whitespace tokens are
+                # identical, then retain the exact immutable source substring.
+                tokens = re.findall(r"\S+", quote)
+                pattern = r"\s+".join(re.escape(token) for token in tokens)
+                matches = list(re.finditer(pattern, chunk.text)) if pattern else []
+                if len(matches) == 1:
+                    match = matches[0]
+                    candidate = chunk.text[match.start():match.end()]
+                    if claim_key(candidate) == claim_key(quote):
+                        start, end, quote = match.start(), match.end(), candidate
+            if end > len(chunk.text) or end <= start or chunk.text[start:end] != quote:
+                raise fail("invalid_evidence_quote", "Evidence quote does not have one exact source match", "evidence")
         spans = SourceSpanValidator.slice_source_spans(chunk, start, end)
-        status, relevance, method = self.checker.assess(claim, draft.quote)
+        status, relevance, method = self.checker.assess(claim, quote)
         reference = EvidenceReference(
             evidence_id=draft.evidence_id, document_id=document_id, source_chunk_id=chunk.chunk_id,
-            quote=draft.quote, chunk_start=start, chunk_end=end,
+            quote=quote, chunk_start=start, chunk_end=end,
             page_from=min(span.page_number for span in spans) if spans else chunk.page_from,
             page_to=max(span.page_number for span in spans) if spans else chunk.page_to,
             source_spans=spans, reference_status="valid_reference", relevance=relevance,

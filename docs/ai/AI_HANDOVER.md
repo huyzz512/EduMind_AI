@@ -1,6 +1,6 @@
 # AI Core handover — Phan Nhật Huy → Phạm Quốc Đại
 
-Ngày 16/10/2026. Có thể bắt đầu tích hợp các service Python độc lập. Runtime
+Ngày cập nhật 26/10/2026. Có thể tiếp tục tích hợp các service Python độc lập. Runtime
 production và kiểm định model thật cần thực hiện thêm trước khi đưa vào sử dụng.
 
 ## Tài sản bàn giao
@@ -42,24 +42,26 @@ production và kiểm định model thật cần thực hiện thêm trước kh
 Upload/storage/hash → worker → persistence/readback; tenant/document isolation;
 pgvector model metadata/filter parity với LocalVectorStore; retry/idempotency;
 accepted-only serving; quiz answer/mastery atomicity; source version migration;
-timeout/resource limits; BGE staging smoke và Gemini staging ngoài smoke synthetic
-nhỏ đã pass. Đây chưa là test tích hợp đầy đủ trong workspace AI-only.
+timeout/resource limits; pgvector staging và các Gemini benchmark tiếp theo. Backend hiện có
+SQLite integration cho accepted-only artifacts, quiz/BKT transaction và duplicate
+pool; đây chưa thay thế production/staging integration.
 
 ## Điều kiện cần người dùng/nhóm cung cấp
 
 PDF corpus hợp pháp và permission decisions; human reviewers/gold rubric/labels;
-quyền gọi Gemini cùng ngân sách; quyền chuẩn bị local BGE weights/runtime phù hợp;
+consent cụ thể cho mỗi phạm vi gửi PDF/corpus ra Gemini cùng ngân sách; local BGE weights/runtime;
 review contract/API/database mappings; chốt tham số/threshold sau calibration.
 AI Core không tự giả lập những điều kiện này thành nghiệm thu thực nghiệm.
 
 ## Kiểm chứng hiện tại
 
-Default suite: 296 passed, 2 skipped (opt-in real Gemini/BGE); real Gemini E2E smoke
-đã pass đến Quality Gate với `gemini-3.5-flash-lite`, kết quả `needs_review` không có
-hard failure. Python3.13 Windows/lightweight dependencies
-đã được kiểm tra; pip check sạch. PDF synthetic và algorithms chạy thật. Provider
-inference trong default tests là fixture/injected. OCR, target-corpus benchmark,
-human correctness, deployment và learner efficacy chưa được kiểm chứng.
+AI suite: 308 passed, 2 skipped (opt-in real Gemini/BGE); backend 77 passed; frontend
+12 contract tests và typecheck passed. BGE-M3 pinned revision đã mã hóa 47/47 chunks
+trên CPU và opt-in embedding suite có 17 passed. Real Gemini pre-fix trên PDF C trả
+4/8 invalid do whitespace quote/offset;
+linker đã được sửa và có regression; một post-fix run được đồng ý trả 4/4 units valid,
+4/4 evidence exact-source và 0 issue.
+OCR, human correctness, deployment và learner efficacy chưa được kiểm chứng.
 
 Lệnh chạy: xem [CLI_GUIDE.md](CLI_GUIDE.md). Demo artifacts trong ignored
 `data/exports/offline-20261016-final`; có thể tái sinh vào đường dẫn mới. Các file

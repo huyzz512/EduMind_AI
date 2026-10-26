@@ -35,7 +35,14 @@ def ctx():
         db.add_all([alice,bob]);db.flush()
         document=Document(owner_id=alice.id,original_filename="router.pdf",status="processed",storage_ref="fixture:router",sha256="a"*64)
         db.add(document);db.flush()
-        db.add_all([artifact(document.id,"question-1"),artifact(document.id,"question-2",concept="switch",name="Switch"),artifact(document.id,"review",accepted=False)])
+        db.add_all([
+            artifact(document.id,"question-1"),
+            artifact(document.id,"question-2",concept="switch",name="Switch"),
+            # Same question/answer/concept under another model-provided ID must not
+            # increase the usable bank size.
+            artifact(document.id,"question-duplicate"),
+            artifact(document.id,"review",accepted=False),
+        ])
         aid,bid,docid=alice.id,bob.id,document.id
         db.commit()
     def override_db():
@@ -134,7 +141,9 @@ def test_mcq_learning_api_never_reveals_correct_answer(ctx):
     r=c.get(f'/api/v1/learning/documents/{doc}/artifacts',headers=alice)
     assert r.status_code==200
     accepted=[x for x in r.json() if x['artifact_type']=='mcq' and x['status']=='accepted']
-    assert len(accepted)==2
+    # The artifact audit API preserves all accepted generation records. The
+    # quiz bank separately collapses equivalent content (covered above).
+    assert len(accepted)==3
     assert all(x['payload'] is None for x in accepted)
     assert 'correct_option_id' not in r.text
 

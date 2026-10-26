@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     app_name: str = "EduMind AI API"
     app_version: str = "0.9.0"
     environment: Literal["development", "test", "production"] = "development"
-    debug: bool = False
+    # Avoid colliding with generic host/tooling variables such as DEBUG=release.
+    debug: bool = Field(default=False, validation_alias="APP_DEBUG")
     api_v1_prefix: str = "/api/v1"
 
     # Step 11: safe structured logs and auth endpoint throttling (per process).

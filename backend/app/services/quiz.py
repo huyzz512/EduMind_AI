@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+import unicodedata
 from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -18,6 +19,23 @@ from app.schemas.quiz import (CreateQuizRequest, SubmitQuizRequest, QuizSessionR
     MasteryResponse, RecommendationResponse)
 
 BKT_PARAMS = BKTParameters()  # Assumed defaults; NOT fitted from real learners.
+
+
+def _normalized_mcq_text(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", value).casefold().split())
+
+
+def mcq_fingerprint(content: MCQContent) -> str:
+    """Content identity independent of model-provided candidate/question IDs."""
+    correct = next(option.text for option in content.options
+                   if option.option_id == content.correct_option_id)
+    identity = {
+        "question": _normalized_mcq_text(content.question_text),
+        "correct_answer": _normalized_mcq_text(correct),
+        "concept_ids": sorted(content.concept_ids),
+    }
+    encoded = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return sha256(encoded.encode("utf-8")).hexdigest()
 
 
 def owner_document(db: Session, user_id: str, doc_id: str) -> Document:
@@ -44,15 +62,19 @@ def eligible_questions(db: Session, doc_id: str) -> list[tuple[LearningArtifact,
         LearningArtifact.validation_status == "accepted",
     ).order_by(LearningArtifact.created_at, LearningArtifact.id)).all()
     out = []
-    seen: set[str] = set()
+    seen_ids: set[str] = set()
+    seen_fingerprints: set[str] = set()
     for row in rows:
         try:
             content = MCQContent.model_validate(row.candidate_json["payload"])
         except (ValueError, KeyError, TypeError):
             continue  # Corrupt or mismatched candidate does not become a quiz question.
-        if content.question_id not in seen:
-            seen.add(content.question_id)
-            out.append((row, content))
+        fingerprint = mcq_fingerprint(content)
+        if content.question_id in seen_ids or fingerprint in seen_fingerprints:
+            continue
+        seen_ids.add(content.question_id)
+        seen_fingerprints.add(fingerprint)
+        out.append((row, content))
     return out
 
 

@@ -26,7 +26,10 @@ def sentences(text: str) -> tuple[str, ...]:
     return tuple(piece.strip() for piece in re.split(r"(?<=[.!?])\s+|\n+", text) if piece.strip())
 
 
-def factual_claims(candidate: LearningContentCandidate) -> tuple[str, ...]:
+def factual_claims(
+    candidate: LearningContentCandidate,
+    knowledge_units: Sequence[KnowledgeUnit] = (),
+) -> tuple[str, ...]:
     """Answer-content rubric; prompts/titles are pedagogical labels, not assessed."""
     payload = candidate.payload
     if isinstance(payload, SummaryContent):
@@ -39,7 +42,26 @@ def factual_claims(candidate: LearningContentCandidate) -> tuple[str, ...]:
     elif isinstance(payload, PracticeQuestionContent):
         texts = (payload.reference_answer,)
     elif isinstance(payload, MindmapContent):
-        texts = tuple(node.label for node in payload.nodes) + tuple(edge.label for edge in payload.edges)
+        # Node/edge labels are compact graph labels, not necessarily complete factual
+        # sentences. EvidenceValidator first binds them to exact concepts/relations;
+        # score the immutable unit claims that those labels represent.
+        nodes = {node.node_id: node for node in payload.nodes}
+        texts_list = []
+        for node in payload.nodes:
+            units = [unit for unit in knowledge_units if unit.concept_id == node.concept_id]
+            exact = next((unit.content for unit in units if normalized_text(node.label) in {
+                normalized_text(unit.concept_name), normalized_text(unit.content),
+            }), None)
+            texts_list.append(exact or node.label)
+        for edge in payload.edges:
+            source, target = nodes[edge.source], nodes[edge.target]
+            exact = next((unit.content for unit in knowledge_units
+                if unit.unit_type == "relation" and unit.relation is not None
+                and unit.relation.subject_concept_id == source.concept_id
+                and unit.relation.object_concept_id == target.concept_id
+                and normalized_text(unit.relation.predicate) == normalized_text(edge.label)), None)
+            texts_list.append(exact or edge.label)
+        texts = tuple(texts_list)
     else:
         raise TypeError("Unknown learning artifact payload")
     seen = set()
