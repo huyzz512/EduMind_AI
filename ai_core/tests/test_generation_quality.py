@@ -111,7 +111,7 @@ def test_source_aware_summary_generation_passes_complete_quality_gate():
     assert report.candidate_count == report.accepted_count == 1
     assert report.rejected_count == report.needs_review_count == 0
     assert report.groundedness == report.concept_coverage.score == report.mean_dqs == 1.0
-    assert candidate.lineage.prompt_version == "learning-content-v3:summary"
+    assert candidate.lineage.prompt_version == "learning-content-v4:summary"
     assert report.results[0].component_scores.model_dump() == {
         "grounding": 1.0,
         "completeness": 1.0,
@@ -131,10 +131,19 @@ def test_generation_prompt_enforces_grounding_and_mcq_pedagogy():
     context = SourceAwareRAGService(retrieval).retrieve(
         "Create a practice question", allowed_document_ids=(chunk.document_id,),
     )
-    request = GenerationPromptBuilder().build("mcq", (unit,), context, (evidence,))
+    request = GenerationPromptBuilder().build(
+        "mcq", (unit,), context, (evidence,),
+        existing_candidates=(candidate,),
+        generation_goal="Cells: create a different question",
+        variation_index=3,
+    )
     assert "exactly four" in request.system_instruction
     assert "plausible misconceptions about the same concept" in request.system_instruction
     assert "not merely the first unit" in request.system_instruction
+    assert "existing_artifacts" in request.system_instruction
+    assert request.user_data["variation_index"] == 3
+    assert request.user_data["generation_goal"] == "Cells: create a different question"
+    assert request.user_data["existing_artifacts"][0]["artifact_id"] == candidate.artifact_id
     mcq_schema = request.response_schema["$defs"]["MCQContent"]["properties"]
     assert "does not reveal the correct option" in mcq_schema["question_text"]["description"]
     assert "exact source-grounded explanation" in mcq_schema["explanation"]["description"].casefold()

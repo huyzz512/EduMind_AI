@@ -4,7 +4,10 @@ Important: no custom fake summaries or invented citations. Pipeline runs only on
 scoped RAG passages, and Quality Gate decides what can be presented.
 """
 from collections import Counter
+from hashlib import sha256
+import json
 import logging
+import unicodedata
 
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -12,7 +15,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from edumind_ai_core.contracts.errors import AICoreError
-from edumind_ai_core.contracts.content import LearningContentCandidate
+from edumind_ai_core.contracts.content import FlashcardContent, LearningContentCandidate, MCQContent
 from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
 from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
@@ -88,6 +91,74 @@ def accepted_peer_candidates(
     return tuple(peers)
 
 
+def stored_candidates(
+    db: Session, *, document_id: str, artifact_type: str, mode: str,
+) -> tuple[LearningContentCandidate, ...]:
+    """Return every schema-valid prior candidate as generation avoidance context.
+
+    Accepted rows prevent duplicates in the Quality Gate. Review/rejected rows are
+    also useful to the model: asking it not to repeat them avoids wasting another
+    paid attempt on content that already failed validation.
+    """
+    rows = db.scalars(select(LearningArtifact).where(
+        LearningArtifact.document_id == document_id,
+        LearningArtifact.artifact_type == artifact_type,
+        LearningArtifact.mode == mode,
+    ).order_by(LearningArtifact.created_at, LearningArtifact.id)).all()
+    candidates = []
+    for row in rows:
+        try:
+            candidate = LearningContentCandidate.model_validate(row.candidate_json)
+        except (TypeError, ValueError):
+            continue
+        if candidate.artifact_type == artifact_type:
+            candidates.append(candidate)
+    return tuple(candidates)
+
+
+def _normalized(value: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", value).casefold().split())
+
+
+def _candidate_identity(candidate: LearningContentCandidate) -> str:
+    """Stable content identity independent of IDs invented by the provider."""
+    payload = candidate.payload
+    if isinstance(payload, MCQContent):
+        correct = next(option.text for option in payload.options
+                       if option.option_id == payload.correct_option_id)
+        identity = {
+            "kind": "mcq",
+            "question": _normalized(payload.question_text),
+            "correct_answer": _normalized(correct),
+            "options": sorted(_normalized(option.text) for option in payload.options),
+            "explanation": _normalized(payload.explanation),
+            "concept_ids": sorted(payload.concept_ids),
+            "evidence_ids": sorted(payload.evidence_ids),
+        }
+    else:
+        identity = payload.model_dump(mode="json")
+        if isinstance(payload, FlashcardContent):
+            identity.pop("flashcard_id", None)
+        identity = {
+            "kind": candidate.artifact_type,
+            "payload": identity,
+            "knowledge_unit_ids": sorted(candidate.knowledge_unit_ids),
+        }
+    encoded = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def canonicalize_candidate_identity(candidate: LearningContentCandidate) -> LearningContentCandidate:
+    """Replace collision-prone provider IDs with a deterministic content ID."""
+    content_id = f"{candidate.artifact_type}-{_candidate_identity(candidate)[:32]}"
+    payload = candidate.payload
+    if isinstance(payload, MCQContent):
+        payload = payload.model_copy(update={"question_id": content_id})
+    elif isinstance(payload, FlashcardContent):
+        payload = payload.model_copy(update={"flashcard_id": content_id})
+    return candidate.model_copy(update={"artifact_id": content_id, "payload": payload})
+
+
 def run_generation(db: Session, document: Document, request: GenerateLearningRequest, settings: Settings) -> LearningArtifactResponse:
     # Document ownership alone does not grant consent to transmit PDF text externally.
     if settings.llm_mode == "real_model" and not request.allow_external_processing:
@@ -124,11 +195,21 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
                 extracted.units[0].prompt_version if extracted.units else "none",
             )
             raise HTTPException(status_code=409, detail="No validated knowledge extracted from selected sources")
-        generated = GENERATOR_BY_TYPE[request.artifact_type](llm).generate(
-            valid_units, context, evidence=evidence,
+        prior_candidates = stored_candidates(
+            db, document_id=document.id, artifact_type=request.artifact_type,
+            mode=settings.llm_mode,
         )
-        candidate = generated.candidate
-        # A retry of the same model candidate is idempotent, not a new duplicate.
+        generated = GENERATOR_BY_TYPE[request.artifact_type](llm).generate(
+            valid_units,
+            context,
+            evidence=evidence,
+            existing_candidates=prior_candidates,
+            generation_goal=f"{request.topic}: {request.query}",
+            variation_index=request.variation_index,
+        )
+        candidate = canonicalize_candidate_identity(generated.candidate)
+        # Content identity, not a collision-prone provider-supplied ID, makes an
+        # exact retry idempotent while allowing genuinely different output through.
         previous = db.scalar(select(LearningArtifact).where(
             LearningArtifact.document_id == document.id,
             LearningArtifact.candidate_id == candidate.artifact_id,

@@ -168,8 +168,9 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   }
 
   /** Fill the verified question pool up to the requested count, at most
-   *  one real AI request at a time. Stop on two no-growth results, an API error,
-   *  or user cancellation; never invent unapproved questions.
+   *  one real AI request at a time. Different attempts carry a diversity index
+   *  and the backend supplies prior questions to the model. Stop on the bounded
+   *  attempt budget, an API error, or user cancellation; never invent questions.
    */
   const generate = () => {
     if (!consent) {
@@ -192,8 +193,10 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         return;
       }
       // Explicitly bounded: the user opted in, but each AI call may incur cost.
-      const limit = Math.min(20, missing + 2);
-      let noGrowth = 0;
+      // Quality rejection or a repeated model answer must not stop the batch
+      // prematurely. Four attempts per missing question gives the model room to
+      // select another grounded claim while keeping paid calls explicitly bounded.
+      const limit = Math.min(60, Math.max(8, missing * 4));
       let rejection = "";
       let failure = "";
       try {
@@ -203,7 +206,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           let artifact;
           try {
             artifact = await api.generateLearning(
-              token, documentId, "mcq", queryForAttempt(attempt), topic.trim(), consent,
+              token, documentId, "mcq", queryForAttempt(attempt), topic.trim(), consent, attempt,
             );
           } catch (err) {
             // 409 (no validated evidence) is not resolved by repeating Gemini.
@@ -222,10 +225,8 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
             failure = learningErrorMessage(err, "Không kiểm tra được ngân hàng câu hỏi.");
             break;
           }
-          noGrowth = updated > available ? 0 : noGrowth + 1;
           available = updated;
           setBatchProgress({ attempt: attempt + 1, limit, available, target });
-          if (noGrowth >= 2) break;
         }
       } finally {
         setBatchProgress(null);

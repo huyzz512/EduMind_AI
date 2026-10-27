@@ -107,6 +107,13 @@ def test_mcq_duplicate_against_existing_pool_is_rejected():
     assert result.duplicate_matches[0].status == "confirmed_duplicate"
 
 
+def test_mcq_duplicate_is_not_hidden_by_reused_provider_id():
+    first = valid_mcq()
+    matches = DuplicateDetector().detect(valid_mcq(), (first,))
+    assert len(matches) == 1
+    assert matches[0].status == "confirmed_duplicate"
+
+
 def test_mcq_question_cannot_reveal_exact_answer():
     candidate, _, unit, _ = generated_summary()
     result = evaluate(valid_mcq(

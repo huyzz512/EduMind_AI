@@ -4,7 +4,7 @@ from typing import Callable, Literal, Sequence
 
 import numpy as np
 
-from edumind_ai_core.contracts.content import LearningContentCandidate
+from edumind_ai_core.contracts.content import LearningContentCandidate, MCQContent
 from edumind_ai_core.contracts.quality import DuplicateMatch
 from edumind_ai_core.embeddings.service import EmbeddingServiceProtocol
 from edumind_ai_core.quality.scoring import factual_claims, normalized_text
@@ -36,12 +36,16 @@ class DuplicateDetector:
     ) -> tuple[DuplicateMatch, ...]:
         # Delimiters prevent one claim's tail joining another claim's head.
         body = "\n".join(factual_claims(candidate))
+        question = normalized_text(candidate.payload.question_text) if isinstance(candidate.payload, MCQContent) else None
         found = []
         for peer in peers:
-            if peer.artifact_id == candidate.artifact_id or peer.artifact_type != candidate.artifact_type:
+            if peer.artifact_type != candidate.artifact_type:
                 continue
             other = "\n".join(factual_claims(peer))
-            if body == other:
+            other_question = normalized_text(peer.payload.question_text) if isinstance(peer.payload, MCQContent) else None
+            if question is not None and question == other_question:
+                found.append(DuplicateMatch(artifact_id=peer.artifact_id, duplicate_type="normalized", status="confirmed_duplicate"))
+            elif body == other:
                 found.append(DuplicateMatch(artifact_id=peer.artifact_id, duplicate_type="exact", status="confirmed_duplicate"))
             elif normalized_text(body) == normalized_text(other):
                 found.append(DuplicateMatch(artifact_id=peer.artifact_id, duplicate_type="normalized", status="confirmed_duplicate"))

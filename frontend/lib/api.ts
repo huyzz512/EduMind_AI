@@ -209,12 +209,12 @@ export const api = {
     );
   },
 
-  generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean): Promise<LearningArtifact> {
+  generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean, variationIndex = 0): Promise<LearningArtifact> {
     return request<LearningArtifact>(
       `/learning/documents/${encodeURIComponent(docId)}/generate`, {
         method: "POST", token,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: 5, token_budget: 1024, allow_external_processing: consent }),
+        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: 5, token_budget: 1024, variation_index: variationIndex, allow_external_processing: consent }),
       },
     );
   },

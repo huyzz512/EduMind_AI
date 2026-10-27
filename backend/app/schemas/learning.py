@@ -10,6 +10,9 @@ class GenerateLearningRequest(BaseModel):
     topic: str = Field(min_length=2, max_length=200)
     top_k: int = Field(default=5, ge=1, le=10)
     token_budget: int = Field(default=1024, ge=32, le=4000)
+    # A diversity hint for repeated generation from the same topic. It is not a
+    # random seed and never weakens evidence validation or the Quality Gate.
+    variation_index: int = Field(default=0, ge=0, le=1000)
     # Required opt-in before source text is sent to an external paid LLM.
     allow_external_processing: bool = False
 

@@ -79,6 +79,15 @@ test('Step 9 quiz API and UI never expose answer key before submission', () => {
   assert.ok(type.includes('export type GradedQuizAnswer'));
 });
 
+test('Quiz fill loop requests diverse candidates and does not stop after two repeats', () => {
+  const api = src('lib/api.ts');
+  const component = src('components/document-quiz.tsx');
+  assert.ok(api.includes('variation_index: variationIndex'));
+  assert.ok(component.includes('consent, attempt'));
+  assert.ok(component.includes('missing * 4'));
+  assert.ok(!component.includes('if (noGrowth >= 2) break'));
+});
+
 test('Step 10 student dashboard is JWT scoped and UI uses actual API result', () => {
   const api = src('lib/api.ts');
   assert.ok(api.includes('/dashboard/me/overview'));
