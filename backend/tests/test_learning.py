@@ -123,6 +123,7 @@ def test_review_content_hidden_even_if_stored(sample):
     result=c.get(f'/api/v1/learning/documents/{doc}/artifacts',headers=alice).json()
     assert len(result)==1
     assert result[0]['payload'] is None and result[0]['status']=='needs_review'
+    assert result[0]['quality_components']['grounding'] is None
 
 
 def test_external_llm_requires_explicit_consent_before_provider_call(sample):
@@ -131,3 +132,37 @@ def test_external_llm_requires_explicit_consent_before_provider_call(sample):
     app.dependency_overrides[get_settings] = lambda: settings.model_copy(update={"llm_mode": "real_model"})
     r = c.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body())
     assert r.status_code == 403 and "consent" in r.json()["detail"].lower()
+
+
+def test_optional_semantic_review_is_wired_only_when_opted_in(sample, monkeypatch):
+    client, _, settings, alice, _, doc, _ = sample
+    index(client, doc, alice)
+    from edumind_ai_core.providers.fixture import FixtureLLMProvider
+    from app.services import learning
+    from app.core.config import get_settings
+    # Fixture provider makes this integration test free of real API calls.
+    monkeypatch.setattr(learning, "get_llm_provider", lambda _settings: FixtureLLMProvider())
+    calls = []
+    def fake_review(*args, **kwargs):
+        calls.append(kwargs)
+        return None  # unavailable review must never bypass Quality Gate
+    monkeypatch.setattr(learning, "build_quality_review", fake_review)
+    new_settings = settings.model_copy(update={"llm_mode": "real_model", "quality_semantic_review_enabled": True})
+    app.dependency_overrides[get_settings] = lambda: new_settings
+    response = client.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice,
+                           json={**body(), "allow_external_processing": True})
+    assert response.status_code == 200, response.text
+    assert len(calls) == 1
+    assert calls[0]["evidence"]  # reviewer receives the already linked evidence
+
+
+def test_semantic_review_does_not_run_without_explicit_consent(sample, monkeypatch):
+    c, _, settings, alice, _, doc, _ = sample
+    from app.core.config import get_settings
+    from app.services import learning
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(
+        update={"llm_mode": "real_model", "quality_semantic_review_enabled": True}
+    )
+    monkeypatch.setattr(learning, "build_quality_review",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not call review")))
+    assert c.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body()).status_code == 403

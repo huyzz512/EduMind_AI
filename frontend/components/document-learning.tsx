@@ -39,9 +39,39 @@ function SummaryContent({ data }: { data: SummaryPayload }) {
 }
 
 function LearningCard({ item }: { item: LearningArtifact }) {
+  const { user } = useAuth();
   const [flipped, setFlipped] = useState(false);
+  const [recall, setRecall] = useState<"remembered" | "review" | null>(null);
+  useEffect(() => {
+    setRecall(null);
+    if (!user || item.artifact_type !== "flashcard") return;
+    try {
+      const raw = window.localStorage.getItem(`edumind:flashcard:${user.id}:${item.document_id}:${item.id}`);
+      const state: unknown = raw ? JSON.parse(raw) : null;
+      if (state && typeof state === "object" && "recall" in state) {
+        const next = (state as { recall: unknown }).recall;
+        if (next === "remembered" || next === "review") setRecall(next);
+      }
+    } catch { /* Browser storage is optional. */ }
+  }, [user, item.document_id, item.id, item.artifact_type]);
+  function recordRecall(value: "remembered" | "review") {
+    setRecall(value);
+    if (!user) return;
+    try {
+      window.localStorage.setItem(`edumind:flashcard:${user.id}:${item.document_id}:${item.id}`, JSON.stringify({ recall: value, updated_at: new Date().toISOString() }));
+    } catch { /* Review still works in this tab without local storage. */ }
+  }
   const content = item.payload;
   const warnings = reasonsForUser([...item.rejection_reasons, ...item.warnings]);
+  // Only report missing scores that the backend actually returned.
+  const metricLabels: Record<string, string> = {
+    grounding: "Bám sát nguồn", completeness: "Đầy đủ cấu trúc", consistency: "Nhất quán",
+    coverage: "Bao phủ khái niệm", uniqueness: "Không trùng lặp", format_validity: "Đúng định dạng",
+  };
+  const components = Object.entries(item.quality_components ?? {});
+  const missingMetrics = components
+    .filter(([, score]) => score == null)
+    .map(([key]) => metricLabels[key] ?? key);
   return <article className="edm-learning-card overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
     <header className="edm-learning-card-header flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4 dark:border-slate-700 dark:bg-slate-800/60">
       <div className="flex items-center gap-3"><span className="icon-tile h-10 w-10 rounded-xl"><UiIcon name={item.artifact_type === "flashcard" ? "bookmark" : item.artifact_type === "mindmap" ? "layers" : "file"} size={20}/></span><div><h3 className="text-base font-bold text-slate-900 dark:text-slate-50">{labels[item.artifact_type] || "Học liệu"}</h3><p className="edm-learning-card-topic mt-0.5 text-xs text-slate-600 dark:text-slate-300">{item.topic}</p></div></div>
@@ -50,8 +80,16 @@ function LearningCard({ item }: { item: LearningArtifact }) {
     <div className="space-y-5 p-5 sm:p-6">
       {item.status !== "accepted" ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" role="status">
         <p className="font-semibold">Nội dung chưa sẵn sàng để sử dụng.</p>
-        <p>Hệ thống cần kiểm tra lại độ phù hợp và bằng chứng từ PDF.</p>
+        <p>Học liệu đã được tạo nhưng chưa hoàn tất hoặc chưa vượt Quality Gate. Chủ đề do Gemini gợi ý không đảm bảo học liệu đạt kiểm định bằng chứng từ PDF.</p>
         {warnings.length > 0 && <ul className="mt-2 list-disc pl-5">{warnings.map((reason, i) => <li key={i}>{reason}</li>)}</ul>}
+        <p className="mt-2 font-medium">Điểm chất lượng (DQS): {item.dqs == null ? "Chưa tính được" : `${(item.dqs * 100).toFixed(0)}%`}.</p>
+        {missingMetrics.length > 0 && <p className="mt-1">Chưa đánh giá được: {missingMetrics.join(", ")}.</p>}
+        {components.length > 0 && <details className="mt-3 text-xs">
+          <summary className="cursor-pointer font-semibold">Chi tiết điểm kiểm định</summary>
+          <ul className="mt-2 list-disc pl-5">{components.map(([key, score]) => (
+            <li key={key}>{metricLabels[key] ?? key}: {typeof score === "number" ? `${(score * 100).toFixed(0)}%` : "Chưa đánh giá"}</li>
+          ))}</ul>
+        </details>}
       </div> : <>
         {content?.kind === "summary" && <SummaryContent data={content}/>}
         {content?.kind === "flashcard" && <div className="space-y-4">
@@ -60,6 +98,8 @@ function LearningCard({ item }: { item: LearningArtifact }) {
             <p className="max-w-xl text-base font-semibold leading-8 text-slate-900 dark:text-slate-100">{readableSentence(flipped ? content.back : content.front)}</p>
           </div>
           <button type="button" className="btn-secondary mx-auto flex" onClick={() => setFlipped(!flipped)}><UiIcon name="refresh" size={17}/> Lật thẻ</button>
+          <div className="flex flex-wrap justify-center gap-2"><button type="button" className={`rounded-xl border px-4 py-2 text-sm font-semibold ${recall === "review" ? "border-amber-400 bg-amber-50 text-amber-900" : "border-slate-200 text-slate-700 dark:text-slate-200"}`} onClick={() => recordRecall("review")}>Chưa nhớ · Ôn lại</button><button type="button" className={`rounded-xl border px-4 py-2 text-sm font-semibold ${recall === "remembered" ? "border-emerald-400 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700 dark:text-slate-200"}`} onClick={() => recordRecall("remembered")}>Đã nhớ</button></div>
+          {recall && <p className="text-center text-xs text-slate-500 dark:text-slate-400">{recall === "review" ? "Thẻ này cần xem lại." : "Đã đánh dấu ghi nhớ; nên tự ôn lại vào lần học sau."} Đánh dấu chỉ lưu trên thiết bị hiện tại, chưa đồng bộ BKT.</p>}
         </div>}
         {content?.kind === "mindmap" && <LearningMindmap content={content}/>}
         {item.mode === "fixture_test" && <p className="flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5 text-xs leading-6 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><UiIcon name="info" size={16} className="mt-0.5 shrink-0"/>Nội dung thử nghiệm. Hãy kiểm tra với PDF gốc trước khi sử dụng để học.</p>}

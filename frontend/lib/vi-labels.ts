@@ -32,6 +32,22 @@ const REASON_LABELS: Record<string, string> = {
   invalid_schema: "Dữ liệu chưa đúng định dạng",
   duplicate: "Nội dung bị trùng lặp",
   duplicate_candidate: "Nội dung bị trùng lặp",
+  components_not_evaluated: "Chưa tính được điểm chất lượng vì thiếu một hoặc nhiều kết quả đánh giá",
+  mindmap_no_sourced_relations: "Chưa tìm được quan hệ trực tiếp giữa các khái niệm có trích dẫn từ PDF",
+  knowledge_unit_needs_review: "Kiến thức gốc chưa được xác thực đầy đủ",
+  semantic_duplicate_requires_review: "Nội dung có thể trùng học liệu đã tạo, cần đánh giá thêm",
+  grounding_below_configured_threshold: "Một số khẳng định chưa được nguồn PDF chứng minh đủ mức yêu cầu",
+  dqs_below_configured_threshold: "Điểm chất lượng học liệu chưa đạt ngưỡng sử dụng",
+  unsupported_answer_claim: "Câu trả lời có khẳng định chưa được PDF hỗ trợ",
+  unknown_evidence_id: "Học liệu tham chiếu bằng chứng không tồn tại trong phần nguồn được chọn",
+  unknown_knowledge_unit: "Học liệu tham chiếu đơn vị kiến thức không tồn tại trong phần nguồn được chọn",
+  mindmap_node_concept_mismatch: "Một nút sơ đồ không tương ứng chính xác với khái niệm đã kiểm định",
+  mindmap_node_evidence_mismatch: "Một nút sơ đồ chưa gắn đúng bằng chứng từ PDF",
+  mindmap_edge_relation_not_grounded: "Quan hệ nối giữa hai khái niệm không có phát biểu nguồn trực tiếp",
+  candidate_knowledge_concept_mismatch: "Khái niệm sử dụng chưa khớp kiến thức đã kiểm định",
+  candidate_knowledge_lineage_mismatch: "Nguồn gốc kiến thức và học liệu không khớp",
+  invalid_candidate_schema: "Dữ liệu học liệu AI tạo chưa đúng cấu trúc bắt buộc",
+  confirmed_duplicate_mcq: "Câu trắc nghiệm trùng với câu đã được chấp nhận",
 };
 
 export function quizStatusLabel(value: string | undefined | null): string {
@@ -50,7 +66,10 @@ export function reasonLabel(code: string): string {
 }
 
 export function reasonsForUser(codes: string[]): string[] {
-  return [...new Set(codes.map(reasonLabel).filter(Boolean))];
+  // Quality Gate attaches these notices to *every* candidate, accepted or not.
+  // They are engineering metadata, not the explanation for a review decision.
+  const nonBlockingNotices = new Set(["acceptance_thresholds_not_calibrated", "answer_content_grounding_rubric"]);
+  return [...new Set(codes.filter(code => !nonBlockingNotices.has(code)).map(reasonLabel).filter(Boolean))];
 }
 
 export function formatDateTime(value: string | null | undefined): string {

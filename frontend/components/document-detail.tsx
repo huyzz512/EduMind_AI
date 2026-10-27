@@ -8,13 +8,14 @@ import { ErrorMessage } from "@/components/error-message";
 import { DocumentReader } from "@/components/document-reader";
 import { DocumentLearning } from "@/components/document-learning";
 import { DocumentQuiz } from "@/components/document-quiz";
+import { DocumentQuality } from "@/components/document-quality";
 import { StatusBadge } from "@/components/status-badge";
 import { UiIcon } from "@/components/ui-icon";
 import { ApiError, api } from "@/lib/api";
-import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob } from "@/lib/types";
+import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob, LearningArtifact } from "@/lib/types";
 
 type Tab = "pages" | "chunks";
-export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources";
+export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources" | "quality";
 
 const sections = [
   { id:"reader", label:"Đọc PDF & hỏi đáp", icon:"book", summary:"Đọc tài liệu và tìm đoạn nguồn liên quan" },
@@ -23,6 +24,7 @@ const sections = [
   { id:"mindmap", label:"Sơ đồ tư duy", icon:"layers", summary:"Xem cấu trúc kiến thức có nguồn" },
   { id:"quiz", label:"Trắc nghiệm", icon:"graduation", summary:"Làm bài và theo dõi tiến độ" },
   { id:"sources", label:"Nội dung gốc", icon:"list", summary:"Xem các trang và đoạn trích xuất" },
+  { id:"quality", label:"Chất lượng dữ liệu", icon:"shield", summary:"Theo dõi OCR, chunk và Quality Gate" },
 ] as const;
 function sectionLink(documentId:string, section:WorkspaceSection) {
   const base = `/documents/${encodeURIComponent(documentId)}`;
@@ -35,6 +37,9 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   const [job, setJob] = useState<ProcessingJob | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
+  const [qualityArtifacts, setQualityArtifacts] = useState<LearningArtifact[]>([]);
+  const [qualityLoading, setQualityLoading] = useState(false);
+  const [qualityError, setQualityError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("pages");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +64,20 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   }, [token, documentId, jobId, signOut]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  const refreshQuality = useCallback(async () => {
+    if (!token) return;
+    setQualityLoading(true);
+    try {
+      setQualityArtifacts(await api.listLearning(token, documentId));
+      setQualityError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) signOut();
+      else setQualityError(err instanceof Error ? err.message : "Không tải được báo cáo Quality Gate.");
+    } finally { setQualityLoading(false); }
+  }, [token, documentId, signOut]);
+  useEffect(() => { if (section === "quality") void refreshQuality(); }, [section, refreshQuality]);
+
 
   const shouldPoll = jobId !== null && (job === null || ["queued", "running"].includes(job.status));
   useEffect(() => {
@@ -114,6 +133,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
       {section === "flashcards" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="flashcard"/>}
       {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
       {section === "quiz" && <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>}
+      {section === "quality" && <DocumentQuality documentId={documentId} document={document} pages={pages} chunks={chunks} artifacts={qualityArtifacts} loading={qualityLoading || loading} error={qualityError || error} refresh={() => { void refresh(); void refreshQuality(); }} />}
 
       {section === "sources" && (
 

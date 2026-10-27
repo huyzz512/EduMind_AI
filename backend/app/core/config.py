@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     llm_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
     gemini_api_key: str | None = None  # secret only in backend/.env; never expose in responses
     llm_model: str = "gemini-2.5-flash"
+    # Additional Gemini verification pass. Disabled unless explicitly opted in.
+    # If enabled, consent from the learning request is still required.
+    quality_semantic_review_enabled: bool = False
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

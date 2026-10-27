@@ -19,6 +19,7 @@ from edumind_ai_core.contracts.content import FlashcardContent, LearningContentC
 from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
 from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
+from app.services.quality_review import build_quality_review, REVIEW_PROMPT_VERSION
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
 
 from app.core.config import Settings
@@ -50,18 +51,27 @@ def owned_processed_document(db: Session, user_id: str, document_id: str) -> Doc
 
 
 def to_public_response(row: LearningArtifact) -> LearningArtifactResponse:
-    decision = row.quality_json
+    decision = row.quality_json if isinstance(row.quality_json, dict) else {}
+    candidate = row.candidate_json if isinstance(row.candidate_json, dict) else {}
+    components = decision.get("component_scores")
+    components = components if isinstance(components, dict) else {}
+    allowed = ("grounding", "completeness", "consistency", "coverage", "uniqueness", "format_validity")
+    safe_scores = {
+        key: (float(components[key]) if type(components.get(key)) in (int, float) else None)
+        for key in allowed
+    }
     # Do not give users rejected or pending text as approved content.
     return LearningArtifactResponse(
         id=row.id, document_id=row.document_id, artifact_type=row.artifact_type,
         status=row.validation_status, mode=row.mode, topic=row.topic, query=row.query,
         created_at=row.created_at, dqs=decision.get("dqs"),
-        warnings=list(decision.get("warnings", [])),
-        rejection_reasons=list(decision.get("rejection_reasons", [])),
-        payload=(row.candidate_json["payload"]
+        quality_components=safe_scores,
+        warnings=list(decision.get("warnings") or []),
+        rejection_reasons=list(decision.get("rejection_reasons") or []),
+        payload=(candidate.get("payload")
             if row.validation_status == "accepted" and row.artifact_type != "mcq" else None),
         # Correct MCQ option and explanation remain private until quiz submission.
-        evidence_ids=list(decision.get("evidence_ids", [])),
+        evidence_ids=list(decision.get("evidence_ids") or []),
     )
 
 
@@ -222,19 +232,48 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             mode=generated.mode,
         )
         # Gate is authoritative: never assign 'accepted' in API code.
-        report = QualityGateService().evaluate_set(
+        # The optional semantic reviewer only runs after evidence hard gates and
+        # with explicit consent; no fallback invents a passing score.
+        reviewers = None
+        if (settings.quality_semantic_review_enabled
+                and settings.llm_mode == "real_model" and request.allow_external_processing):
+            reviewers = build_quality_review(
+                llm, candidate, knowledge_units=valid_units,
+                evidence=evidence, chunks=chunks,
+            )
+        gate = (QualityGateService(grounding=reviewers[0], consistency=reviewers[1])
+                if reviewers is not None else QualityGateService())
+        report = gate.evaluate_set(
             [candidate], knowledge_units=valid_units, evidence=evidence, chunks=chunks,
             reference_concept_ids=sorted({unit.concept_id for unit in valid_units}),
             coverage_scope_id=f"document:{document.id}",
             existing_peers=existing_peers,
         )
         decision = report.results[0]
+        missing_scores = sorted(
+            key for key, value in decision.component_scores.model_dump().items()
+            if value is None
+        )
+        # Use WARNING for needs_review so this is visible in the current Docker
+        # logger even when INFO records from the module are filtered.
+        log_fn = logger.warning if decision.validation_status != "accepted" else logger.info
+        log_fn(
+            "learning_quality_decision document_id=%s artifact_type=%s status=%s dqs=%s missing_scores=%s reasons=%s warnings=%s semantic_review=%s",
+            document.id, request.artifact_type, decision.validation_status,
+            decision.dqs, missing_scores, list(decision.rejection_reasons),
+            list(decision.warnings), "completed" if reviewers else "not_evaluated",
+        )
         row = LearningArtifact(
             document_id=document.id, candidate_id=candidate.artifact_id,
             artifact_type=request.artifact_type, mode=generated.mode,
             validation_status=decision.validation_status, topic=request.topic,
             query=request.query, candidate_json=candidate.model_dump(mode="json"),
-            quality_json=decision.model_dump(mode="json"),
+            quality_json={
+                **decision.model_dump(mode="json"),
+                "semantic_review_method": (
+                    REVIEW_PROMPT_VERSION if reviewers else "not_evaluated"
+                ),
+            },
         )
         db.add(row)
         db.commit()
