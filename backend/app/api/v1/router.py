@@ -15,3 +15,7 @@ api_router.include_router(quiz.router)
 
 # Step 10: read-only private learner statistics.
 api_router.include_router(dashboard.router)
+
+# Readiness endpoints only; no v2 generation enabled.
+from app.api.v1.endpoints import pipeline_v2
+api_router.include_router(pipeline_v2.router)

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import DocumentDetail, { type WorkspaceSection } from "@/components/document-detail";
 
-const allowed = ["summary", "flashcards", "mindmap", "quiz", "sources", "quality"] as const;
+const allowed = ["summary", "flashcards", "mindmap", "quiz", "sources", "quality", "ai-v2"] as const;
 
 export default async function DocumentWorkspacePage({ params }: { params: Promise<{ id: string; section: string }> }) {
   const { id, section } = await params;

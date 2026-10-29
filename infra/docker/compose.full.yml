@@ -50,6 +50,13 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
       QUALITY_SEMANTIC_REVIEW_ENABLED: ${QUALITY_SEMANTIC_REVIEW_ENABLED:-false}
+      AI_PIPELINE_V2_ENABLED: ${AI_PIPELINE_V2_ENABLED:-false}
+      AI_V2_QUEUE_ENABLED: ${AI_V2_QUEUE_ENABLED:-false}
+      AI_V2_PREPARATION_ENABLED: ${AI_V2_PREPARATION_ENABLED:-false}
+      AI_V2_GENERATION_ENABLED: ${AI_V2_GENERATION_ENABLED:-false}
+      AI_V2_REDIS_URL: ${AI_V2_REDIS_URL:-redis://redis:6379/0}
+      AI_V2_POLL_SECONDS: ${AI_V2_POLL_SECONDS:-2}
+      AI_V2_LEASE_SECONDS: ${AI_V2_LEASE_SECONDS:-120}
       BGE_MODEL_PATH: ${BGE_MODEL_PATH:-}
       BGE_MODEL_REVISION: ${BGE_MODEL_REVISION:-}
       BGE_DEVICE: ${BGE_DEVICE:-cpu}
@@ -73,6 +80,36 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    networks: [edumind_private]
+
+  # V2 Stage 2: optional notification broker; the DB remains durable source of truth.
+  redis:
+    image: redis:7.4-alpine
+    profiles: ["v2"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [edumind_private]
+
+  # Worker is opt-in and isolated from the API process.
+  v2-worker:
+    image: edumind-backend:local
+    profiles: ["v2"]
+    command: ["python", "-m", "app.workers.v2"]
+    restart: unless-stopped
+    environment: *backend_environment
+    volumes:
+      - uploads_data:/app/backend/uploads:ro
+      - ../../models:/models:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     networks: [edumind_private]
 
   frontend:

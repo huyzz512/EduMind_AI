@@ -1,6 +1,6 @@
 import type {
   DocumentChunk, DocumentItem, DocumentPage,
-  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer,
+  ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer, V2PipelineStatus, V2Job, V2Preparation, V2GenerationKind, V2ArtifactResponse, V2QuizResult,
 } from "@/lib/types";
 
 // HttpOnly cookie authentication. This marker is NOT a secret or a JWT.
@@ -280,6 +280,47 @@ export const api = {
     }
   },
 
+
+  // AI Core v2 preview: authenticated, owner-scoped; the v1 screens remain untouched.
+  v2DocumentStatus(token: string, docId: string): Promise<V2PipelineStatus> {
+    return request<V2PipelineStatus>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/status`, { token });
+  },
+  v2Jobs(token: string, docId: string): Promise<V2Job[]> {
+    return request<V2Job[]>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/jobs`, { token });
+  },
+  v2Preparations(token: string, docId: string): Promise<V2Preparation[]> {
+    return request<V2Preparation[]>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/preparations`, { token });
+  },
+  v2SubmitJob(token: string, docId: string, kind: "document_preflight" | "knowledge_prepare" | "learning_generate",
+    consent: boolean, idempotencyKey: string, generationKind?: V2GenerationKind, count = 1): Promise<V2Job> {
+    return request<V2Job>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/jobs`, {
+      method: "POST", token,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ job_type: kind, allow_external_processing: consent,
+        ...(kind === "learning_generate" ? { generation_kind: generationKind, count } : {}) }),
+    });
+  },
+  v2Job(token: string, id: string): Promise<V2Job> {
+    return request<V2Job>(`/pipeline-v2/jobs/${encodeURIComponent(id)}`, { token });
+  },
+  v2Cancel(token: string, id: string): Promise<V2Job> {
+    return request<V2Job>(`/pipeline-v2/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST", token });
+  },
+  v2Retry(token: string, id: string): Promise<V2Job> {
+    return request<V2Job>(`/pipeline-v2/jobs/${encodeURIComponent(id)}/retry`, { method: "POST", token });
+  },
+  v2Artifacts(token: string, id: string): Promise<V2ArtifactResponse> {
+    return request<V2ArtifactResponse>(`/pipeline-v2/jobs/${encodeURIComponent(id)}/artifacts`, { token });
+  },
+  v2QuizSubmit(token: string, id: string, answers: { item_id: string; selected_option_id: string }[]): Promise<V2QuizResult> {
+    return request<V2QuizResult>(`/pipeline-v2/jobs/${encodeURIComponent(id)}/quiz/submit`, {
+      method: "POST", token, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    });
+  },
+  v2QuizResult(token: string, id: string): Promise<V2QuizResult> {
+    return request<V2QuizResult>(`/pipeline-v2/jobs/${encodeURIComponent(id)}/quiz/result`, { token });
+  },
 
   // Admin overview is role-gated on FastAPI; client visibility is NOT authorization.
   adminOverview(token: string): Promise<{ users: number; documents: number }> {

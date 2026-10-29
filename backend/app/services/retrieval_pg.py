@@ -112,6 +112,7 @@ class PGVectorStore:
         document_ids: Sequence[str] | None = None,
         concept_ids: Sequence[str] | None = None,
         min_similarity: float | None = None,
+        owner_id: str | None = None,
     ) -> tuple[RetrievalHit, ...]:
         self._verify_metadata(metadata)
         if type(top_k) is not int or not 1 <= top_k <= 20:
@@ -144,7 +145,8 @@ class PGVectorStore:
                     .join(Document, Document.id == SourceChunk.document_id)
                     .where(ChunkEmbedding.index_key == self.index_key,
                            SourceChunk.document_id.in_(ids),
-                           Document.id.in_(ids))
+                           Document.id.in_(ids),
+                           *([Document.owner_id == owner_id] if owner_id is not None else []))
                     .order_by(distance.asc(), SourceChunk.id.asc())
                     .limit(top_k))
             ranked = [(row, float(score)) for row, score in self.db.execute(stmt, {"search_vector": vector_str})]
@@ -152,8 +154,10 @@ class PGVectorStore:
             # Explicit test-only exact calculation; NOT a pgvector benchmark.
             stmt = (select(SourceChunk, ChunkEmbedding.embedding)
                     .join(ChunkEmbedding, ChunkEmbedding.chunk_id == SourceChunk.id)
+                    .join(Document, Document.id == SourceChunk.document_id)
                     .where(ChunkEmbedding.index_key == self.index_key,
-                           SourceChunk.document_id.in_(ids)))
+                           SourceChunk.document_id.in_(ids),
+                           *([Document.owner_id == owner_id] if owner_id is not None else [])))
             scored = []
             for row, vector in self.db.execute(stmt):
                 stored = np.asarray(vector, dtype=np.float64)

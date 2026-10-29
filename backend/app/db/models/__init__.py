@@ -12,3 +12,5 @@ __all__ = ["User", "Document", "DocumentPage", "SourceChunk", "ProcessingJob", "
 from app.db.models.learning_artifact import LearningArtifact
 
 from app.db.models.quiz import QuizSession, QuizItem, QuizAnswer, LearnerMastery
+
+from app.db.models.ai_v2 import DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2, AIGenerationRunV2, AIQuizSubmissionV2

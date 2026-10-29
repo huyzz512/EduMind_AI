@@ -10,13 +10,14 @@ import { DocumentLearning } from "@/components/document-learning";
 import { DocumentFlashcardDeck } from "@/components/document-flashcard-deck";
 import { DocumentQuiz } from "@/components/document-quiz";
 import { DocumentQuality } from "@/components/document-quality";
+import { DocumentV2Lab } from "@/components/document-v2-lab";
 import { StatusBadge } from "@/components/status-badge";
 import { UiIcon } from "@/components/ui-icon";
 import { ApiError, api } from "@/lib/api";
 import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob, LearningArtifact } from "@/lib/types";
 
 type Tab = "pages" | "chunks";
-export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources" | "quality";
+export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources" | "quality" | "ai-v2";
 
 const sections = [
   { id:"reader", label:"Đọc PDF & hỏi đáp", icon:"book", summary:"Đọc tài liệu và tìm đoạn nguồn liên quan" },
@@ -26,6 +27,7 @@ const sections = [
   { id:"quiz", label:"Trắc nghiệm", icon:"graduation", summary:"Làm bài và theo dõi tiến độ" },
   { id:"sources", label:"Nội dung gốc", icon:"list", summary:"Xem các trang và đoạn trích xuất" },
   { id:"quality", label:"Chất lượng dữ liệu", icon:"shield", summary:"Theo dõi OCR, chunk và Quality Gate" },
+  { id:"ai-v2", label:"AI v2 thử nghiệm", icon:"sparkles", summary:"Theo dõi Worker và học liệu được kiểm định v2" },
 ] as const;
 function sectionLink(documentId:string, section:WorkspaceSection) {
   const base = `/documents/${encodeURIComponent(documentId)}`;
@@ -134,6 +136,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
       {section === "flashcards" && <DocumentFlashcardDeck documentId={documentId} hasChunks={chunks.length > 0}/> }
       {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
       {section === "quiz" && <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>}
+      {section === "ai-v2" && <DocumentV2Lab documentId={documentId}/>}
       {section === "quality" && <DocumentQuality documentId={documentId} document={document} pages={pages} chunks={chunks} artifacts={qualityArtifacts} loading={qualityLoading || loading} error={qualityError || error} refresh={() => { void refresh(); void refreshQuality(); }} />}
 
       {section === "sources" && (

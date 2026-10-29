@@ -56,6 +56,17 @@ class Settings(BaseSettings):
     # Additional Gemini verification pass. Disabled unless explicitly opted in.
     # If enabled, consent from the learning request is still required.
     quality_semantic_review_enabled: bool = False
+    # V2 is opt-in. Platform readiness is separate from feature selection.
+    ai_pipeline_v2_enabled: bool = False
+    # Stage 2 only: preflight background jobs. NEVER enables v2 content serving.
+    ai_v2_queue_enabled: bool = False
+    # Stage 3: explicit opt-in to paid Gemini preparation via the queued worker.
+    ai_v2_preparation_enabled: bool = False
+    # Stage 3B opt-in; does NOT switch the user-facing v1 endpoints.
+    ai_v2_generation_enabled: bool = False
+    ai_v2_redis_url: str | None = None
+    ai_v2_poll_seconds: float = Field(default=2.0, ge=0.2, le=30.0)
+    ai_v2_lease_seconds: int = Field(default=120, ge=30, le=3600)
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
