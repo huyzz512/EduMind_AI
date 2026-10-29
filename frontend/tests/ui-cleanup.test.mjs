@@ -37,8 +37,10 @@ test("Unapproved learning content remains hidden and fixture mode is disclosed",
   assert.ok(ui.includes('item.status !== "accepted"'));
   assert.ok(ui.includes('item.mode === "fixture_test"'));
 });
-test("Dark styles include readable text and legacy opt-outs", () => {
+test("Dark styles use semantic theme tokens without fragile class selector overrides", () => {
   const css = source("app/globals.css");
-  assert.ok(css.includes('html.dark .bg-white:not([class*="dark:bg-"])'));
-  assert.ok(source("components/document-learning.tsx").includes("dark:text-slate-200"));
+  assert.ok(css.includes('html.dark {'));
+  assert.ok(css.includes('--primary-soft:'));
+  assert.ok(css.includes('.edm-learning-card { background: rgb(var(--surface))'));
+  assert.ok(!css.includes('html.dark .bg-white:not('));
 });

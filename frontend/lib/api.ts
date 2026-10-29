@@ -10,11 +10,28 @@ const BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
 
+export type ValidationIssue = { field: string; type: string };
+
+/** FastAPI intentionally omits submitted values but returns safe field paths and error types. */
+function readValidationIssues(payload: unknown): ValidationIssue[] {
+  if (!payload || typeof payload !== "object" || !("errors" in payload)) return [];
+  const errors = (payload as { errors?: unknown }).errors;
+  if (!Array.isArray(errors)) return [];
+  return errors.slice(0, 8).flatMap((item): ValidationIssue[] => {
+    if (!item || typeof item !== "object" || !("loc" in item) || !("type" in item)) return [];
+    const { loc, type } = item as { loc: unknown; type: unknown };
+    if (!Array.isArray(loc) || typeof type !== "string") return [];
+    const field = loc.map(String).slice(0, 5).join(".");
+    return field ? [{ field, type }] : [];
+  });
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
     public readonly requestId?: string,
+    public readonly validationIssues: ValidationIssue[] = [],
   ) {
     // Step 11: show a server-generated trace ID without exposing internal errors.
     super(requestId ? `${message} (Mã yêu cầu: ${requestId})` : message);
@@ -25,8 +42,34 @@ export class ApiError extends Error {
 
 function describeError(
   detail: unknown,
-  status?: number
+  status?: number,
+  validationIssues: ValidationIssue[] = [],
 ): string {
+  // The 422 payload includes safe schema paths. Explain them instead of the
+  // unhelpful English string "Invalid request data". Never echo submitted data.
+  if (status === 422) {
+    if (validationIssues.length) {
+      const detailText = validationIssues.slice(0, 3).map(({ field, type }) => {
+        const name = field.replace(/^body\./, "");
+        const reason = type === "extra_forbidden" ? "Backend chưa hỗ trợ"
+          : type === "missing" ? "bắt buộc"
+          : type === "string_too_long" ? "quá dài"
+          : type === "string_too_short" ? "quá ngắn"
+          : type === "greater_than" || type === "greater_than_equal" ? "quá nhỏ"
+          : type === "less_than" || type === "less_than_equal" ? "quá lớn"
+          : `không hợp lệ (${type})`;
+        return `${name}: ${reason}`;
+      }).join("; ");
+      return `Dữ liệu gửi đến Backend chưa phù hợp: ${detailText}.`;
+    }
+    if (typeof detail === "string" && detail !== "Invalid request data") {
+      // AI Core's safe error code (e.g. AI processing failed: ...) is not a
+      // Pydantic request-body validation failure; preserve it for diagnosis.
+      return detail;
+    }
+    return "Dữ liệu gửi đến Backend không hợp lệ. Kiểm tra yêu cầu và phiên bản API.";
+  }
+
   if (status === 500) {
     return "Máy chủ gặp lỗi khi xử lý yêu cầu. Hãy thử lại hoặc kiểm tra nhật ký hệ thống.";
   }
@@ -95,7 +138,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       ? payload.detail : undefined;
     // CORS expose_headers in FastAPI makes X-Request-ID readable by browser JS.
     const requestId = response.headers.get("X-Request-ID") ?? undefined;
-    throw new ApiError(response.status,describeError(detail, response.status),requestId);
+    const validationIssues = response.status === 422 ? readValidationIssues(payload) : [];
+    throw new ApiError(response.status, describeError(detail, response.status, validationIssues), requestId, validationIssues);
   }
   return payload as T;
 }
@@ -209,18 +253,33 @@ export const api = {
     );
   },
 
-  generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean, variationIndex = 0): Promise<LearningArtifact> {
-    // Larger local-PDF retrieval window for relational mindmaps and summaries.
+  async generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean, variationIndex = 0): Promise<LearningArtifact> {
+    // Keep the larger PDF retrieval window used by the summary/mindmap screens.
     const topK = kind === "mindmap" ? 8 : kind === "summary" ? 7 : 5;
     const tokenBudget = kind === "mindmap" ? 2600 : kind === "summary" ? 2100 : 1024;
-    return request<LearningArtifact>(
-      `/learning/documents/${encodeURIComponent(docId)}/generate`, {
-        method: "POST", token,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: topK, token_budget: tokenBudget, variation_index: variationIndex, allow_external_processing: consent }),
-      },
-    );
+    const path = `/learning/documents/${encodeURIComponent(docId)}/generate`;
+    const base = { artifact_type: kind, query, topic, top_k: topK, token_budget: tokenBudget, allow_external_processing: consent };
+    // API v3 uses extra="forbid" and does not support variation_index; v4 does.
+    // Sending variation_index: 0 to every request triggers 422 on older Backend images.
+    const body = { ...base, ...(variationIndex > 0 ? { variation_index: variationIndex } : {}) };
+    const send = (payload: typeof body | typeof base) => request<LearningArtifact>(path, {
+      method: "POST", token,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    try {
+      return await send(body);
+    } catch (error) {
+      // Retry ONLY when Pydantic explicitly rejected the optional unknown field.
+      // Such a request is rejected before any AI call: no duplicate Gemini charge.
+      if (variationIndex > 0 && error instanceof ApiError && error.status === 422
+        && error.validationIssues.some(issue => issue.field === "body.variation_index" && issue.type === "extra_forbidden")) {
+        return send(base);
+      }
+      throw error; // Do NOT disguise genuine validation/Quality Gate errors.
+    }
   },
+
 
   // Admin overview is role-gated on FastAPI; client visibility is NOT authorization.
   adminOverview(token: string): Promise<{ users: number; documents: number }> {

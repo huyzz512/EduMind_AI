@@ -226,7 +226,24 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             LearningArtifact.mode == generated.mode,
         ))
         if previous is not None:
-            return to_public_response(previous)
+            # Cached accepted content is final for this generation identity.
+            # A needs_review candidate generated before semantic review was
+            # enabled may be re-evaluated, but only after explicit consent.
+            old_quality = previous.quality_json if isinstance(previous.quality_json, dict) else {}
+            review_enabled = (
+                settings.quality_semantic_review_enabled
+                and settings.llm_mode == "real_model"
+                and request.allow_external_processing
+            )
+            already_reviewed = old_quality.get("semantic_review_method") == REVIEW_PROMPT_VERSION
+            if previous.validation_status == "accepted" or not review_enabled or already_reviewed:
+                logger.warning(
+                    "learning_cached_return document_id=%s kind=%s status=%s "
+                    "review_enabled=%s already_reviewed=%s",
+                    document.id, request.artifact_type, previous.validation_status,
+                    review_enabled, already_reviewed,
+                )
+                return to_public_response(previous)
         existing_peers = accepted_peer_candidates(
             db, document_id=document.id, artifact_type=request.artifact_type,
             mode=generated.mode,
@@ -263,6 +280,47 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             decision.dqs, missing_scores, list(decision.rejection_reasons),
             list(decision.warnings), "completed" if reviewers else "not_evaluated",
         )
+        if previous is not None:
+            if reviewers is None:
+                # No successful semantic evaluation: do not mutate an old audit
+                # decision, and do not mislabel it as newly accepted.
+                logger.warning(
+                    "learning_cached_reassessment_unavailable document_id=%s "
+                    "kind=%s old_status=%s missing_scores=%s",
+                    document.id, request.artifact_type, previous.validation_status,
+                    missing_scores,
+                )
+                return to_public_response(previous)
+            old_quality = previous.quality_json if isinstance(previous.quality_json, dict) else {}
+            old_status = previous.validation_status
+            prior_history = old_quality.get("quality_review_history")
+            if not isinstance(prior_history, list):
+                prior_history = []
+            # Short, redacted audit trail; no source text or model output.
+            previous.quality_json = {
+                **decision.model_dump(mode="json"),
+                "semantic_review_method": REVIEW_PROMPT_VERSION,
+                "quality_review_history": (prior_history[-3:] + [{
+                    "old_status": old_status,
+                    "old_dqs": old_quality.get("dqs"),
+                    "old_method": old_quality.get("semantic_review_method", "not_evaluated"),
+                    "new_status": decision.validation_status,
+                    "new_dqs": decision.dqs,
+                }]),
+            }
+            previous.validation_status = decision.validation_status
+            # Keep saved candidate evidence references aligned with this gate.
+            previous.candidate_json = candidate.model_dump(mode="json")
+            db.add(previous)
+            db.commit()
+            db.refresh(previous)
+            logger.warning(
+                "learning_cached_reassessment_completed document_id=%s kind=%s "
+                "old_status=%s new_status=%s dqs=%s",
+                document.id, request.artifact_type, old_status,
+                decision.validation_status, decision.dqs,
+            )
+            return to_public_response(previous)
         row = LearningArtifact(
             document_id=document.id, candidate_id=candidate.artifact_id,
             artifact_type=request.artifact_type, mode=generated.mode,

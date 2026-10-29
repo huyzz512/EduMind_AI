@@ -35,15 +35,17 @@ test('summary display translates fixture title prefix only', () => {
   assert.equal(text.displaySummaryTitle('Source summary: Kiến thức PDF'), 'Tóm tắt: Kiến thức PDF');
   assert.equal(text.displaySummaryTitle('Mạng máy tính'), 'Mạng máy tính');
 });
-test('keypoint layout uses paragraph cards and proper dark colors', () => {
+test('keypoint layout uses paragraph cards and semantic light/dark tokens', () => {
   const ui = load('components/document-learning.tsx');
   const css = load('app/globals.css');
   assert.ok(ui.includes('displayKeyPoints(data.key_points)'));
   assert.ok(ui.includes('edm-keypoint-text'));
   assert.ok(ui.includes('readableParagraphs(point, 260)'));
   assert.ok(ui.includes('edm-learning-form'));
-  assert.ok(css.includes('html.dark .edm-learning-form'));
-  assert.ok(css.includes('html.dark .edm-learning-card-header'));
-  assert.ok(css.includes('html.dark .edm-keypoint-text'));
-  assert.ok(css.includes('background: #172238'));
+  assert.ok(css.includes('html.dark {'));
+  assert.ok(css.includes('--surface-2:'));
+  assert.ok(css.includes('--text:'));
+  assert.ok(css.includes('.edm-learning-form { background: rgb(var(--surface-2))'));
+  assert.ok(css.includes('.edm-learning-card-header { background: rgb(var(--surface-2))'));
+  assert.ok(css.includes('.edm-keypoint-text { color: rgb(var(--text))'));
 });

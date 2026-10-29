@@ -33,7 +33,8 @@ test('document workspace routes remain authenticated and separate features', () 
   assert.match(route, /notFound\(\)/);
   assert.match(route, /"summary", "flashcards", "mindmap", "quiz", "sources"/);
   assert.match(code, /fixedKind="summary"/);
-  assert.match(code, /fixedKind="flashcard"/);
+  assert.match(code, /<DocumentFlashcardDeck/);
+  assert.ok(source("components/document-flashcard-deck.tsx").includes("item.status === \"accepted\""));
   assert.match(code, /fixedKind="mindmap"/);
 });
 

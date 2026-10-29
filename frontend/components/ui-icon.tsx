@@ -4,13 +4,14 @@ export type UiIconName =
   | "sparkles" | "file" | "upload" | "chart" | "search" | "book" | "layers"
   | "arrow-right" | "arrow-left" | "logout" | "check" | "clock" | "refresh"
   | "lock" | "brain" | "bolt" | "bookmark" | "graduation" | "play"
-  | "chevron-right" | "shield" | "info" | "menu" | "x" | "user"
+  | "chevron-right" | "chevron-down" | "shield" | "info" | "menu" | "x" | "user"
   | "grid" | "calendar" | "award" | "lightbulb" | "list" | "home"
-  | "sun" | "moon" | "bell";
+  | "sun" | "moon" | "moon-star" | "bell";
 
 const paths: Record<UiIconName, React.ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
   moon: <path d="M20.1 15.3A8 8 0 0 1 8.7 3.9a8 8 0 1 0 11.4 11.4Z"/>,
+  "moon-star": <><path d="M20.15 15.25A8.5 8.5 0 0 1 8.75 3.85a8.5 8.5 0 1 0 11.4 11.4Z"/><path d="m16.8 2.1.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7.7-2.1Z"/><path d="m21 9 .35 1.05 1.05.35-1.05.35L21 11.8l-.35-1.05-1.05-.35 1.05-.35L21 9Z"/></>,
   bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></>,
   sparkles: <><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 17 .6 1.4L21 19l-1.4.6L19 21l-.6-1.4L17 19l1.4-.6L19 17ZM4 2l.5 1.5L6 4l-1.5.5L4 6l-.5-1.5L2 4l1.5-.5L4 2Z"/></>,
   file: <><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M13 2v7h7M8 13h8M8 17h6"/></>,
@@ -32,6 +33,7 @@ const paths: Record<UiIconName, React.ReactNode> = {
   graduation: <><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5c4 3 8 3 12 0v-5M22 9v7"/></>,
   play: <path d="m8 5 11 7-11 7V5Z"/>,
   "chevron-right": <path d="m9 5 7 7-7 7"/>,
+  "chevron-down": <path d="m5 9 7 7 7-7"/>,
   shield: <><path d="M12 2 4 5v7c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5l-8-3Z"/><path d="m9 12 2 2 4-4"/></>,
   info: <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16"/>,

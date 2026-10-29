@@ -125,10 +125,10 @@ test('Dashboard uses genuine data and device-local progress without imaginary re
   assert.ok(dashboard.includes('listRecentQuestions'));
   assert.ok(dashboard.includes('api.listLearning'));
   assert.ok(dashboard.includes('report.score_trend'));
-  assert.ok(src('app/globals.css').includes('font-family: "Be Vietnam Pro"'));
+  assert.ok(src('app/layout.tsx').includes('Be_Vietnam_Pro({'));
+  assert.ok(src('app/layout.tsx').includes('display: "swap"'));
+  assert.ok(src('app/globals.css').includes('font-family: var(--font-sans)'));
 });
-
-
 test('learning review explains missing metrics instead of blaming Gemini topic', () => {
   const card = src('components/document-learning.tsx');
   const types = src('lib/types.ts');
