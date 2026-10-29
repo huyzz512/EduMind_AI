@@ -112,6 +112,7 @@ export type LearningArtifact = {
   mode: "fixture_test" | "real_model";
   topic: string; query: string; created_at: string; dqs: number | null;
   warnings: string[]; rejection_reasons: string[];
+  quality_components?: Partial<Record<"grounding" | "completeness" | "consistency" | "coverage" | "uniqueness" | "format_validity", number | null>>;
   payload: LearningPayload | null; evidence_ids: string[];
 };
 

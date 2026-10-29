@@ -26,6 +26,7 @@ class LearningArtifactResponse(BaseModel):
     query: str
     created_at: datetime
     dqs: float | None = None
+    quality_components: dict[str, float | None] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     rejection_reasons: list[str] = Field(default_factory=list)
     # Null unless accepted. Raw candidate is persisted server-side for auditing.

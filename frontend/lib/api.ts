@@ -37,7 +37,7 @@ function describeError(
         "No validated knowledge extracted"
       )
     ) {
-      return "AI chưa trích xuất được kiến thức đủ điều kiện từ PDF. Hãy chọn một chủ đề và câu hỏi cụ thể hơn.";
+      return "AI chưa đối chiếu được kiến thức với bằng chứng trong PDF. Hãy kiểm tra nguồn và Quality Gate; không nhất thiết do chủ đề.";
     }
 
     if (
@@ -210,13 +210,21 @@ export const api = {
   },
 
   generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean, variationIndex = 0): Promise<LearningArtifact> {
+    // Larger local-PDF retrieval window for relational mindmaps and summaries.
+    const topK = kind === "mindmap" ? 8 : kind === "summary" ? 7 : 5;
+    const tokenBudget = kind === "mindmap" ? 2600 : kind === "summary" ? 2100 : 1024;
     return request<LearningArtifact>(
       `/learning/documents/${encodeURIComponent(docId)}/generate`, {
         method: "POST", token,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: 5, token_budget: 1024, variation_index: variationIndex, allow_external_processing: consent }),
+        body: JSON.stringify({ artifact_type: kind, query, topic, top_k: topK, token_budget: tokenBudget, variation_index: variationIndex, allow_external_processing: consent }),
       },
     );
+  },
+
+  // Admin overview is role-gated on FastAPI; client visibility is NOT authorization.
+  adminOverview(token: string): Promise<{ users: number; documents: number }> {
+    return request<{ users: number; documents: number }>("/admin/overview", { token });
   },
 
   // Step 10: backend always derives user_id from JWT (never a client-provided id).
@@ -227,12 +235,15 @@ export const api = {
   // Step 9: no answer keys returned by startQuiz / getQuiz.
   startQuiz(token: string, docId: string, count: number): Promise<QuizSession> {
     return request<QuizSession>(`/quiz/documents/${encodeURIComponent(docId)}/sessions`, {
-      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: 42 }),
+      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: Math.floor(Math.random() * 2147483647) }),
       headers: { "Content-Type": "application/json" },
     });
   },
   getQuiz(token: string, id: string): Promise<QuizSession> {
     return request<QuizSession>(`/quiz/sessions/${encodeURIComponent(id)}`, { token });
+  },
+  getQuizResult(token: string, id: string): Promise<QuizResult> {
+    return request<QuizResult>(`/quiz/sessions/${encodeURIComponent(id)}/result`, { token });
   },
   submitQuiz(token: string, id: string, answers: { item_id: string; selected_option_id: string }[]): Promise<QuizResult> {
     return request<QuizResult>(`/quiz/sessions/${encodeURIComponent(id)}/submit`, {
@@ -248,7 +259,7 @@ export const api = {
   },
   quizRecommendation(token: string, docId: string, count: number): Promise<QuizRecommendation> {
     return request<QuizRecommendation>(`/quiz/documents/${encodeURIComponent(docId)}/recommendations`, {
-      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: 42 }),
+      method: "POST", token, body: JSON.stringify({ requested_count: count, seed: Math.floor(Math.random() * 2147483647) }),
       headers: { "Content-Type": "application/json" },
     });
   },

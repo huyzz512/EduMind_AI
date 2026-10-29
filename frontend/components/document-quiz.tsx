@@ -11,13 +11,15 @@ import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommend
 
 /** Bước 9: nguồn MCQ phải accepted từ Quality Gate; không sinh câu hỏi giả ở Frontend. */
 export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; hasChunks: boolean }) {
-  const { token, signOut } = useAuth();
+  const { token, user, signOut } = useAuth();
   const [count, setCount] = useState(5);
   const [session, setSession] = useState<QuizSession | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
   const [history, setHistory] = useState<QuizHistory[]>([]);
   const [mastery, setMastery] = useState<MasteryRecord[]>([]);
+  const [docConceptIds, setDocConceptIds] = useState<string[]>([]);
+  const [rememberedSession, setRememberedSession] = useState(false);
   const [conceptNames, setConceptNames] = useState<Record<string, string>>({});
   const [recommendation, setRecommendation] = useState<QuizRecommendation | null>(null);
   const [message, setMessage] = useState("");
@@ -42,8 +44,45 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     if (!token) return;
     try {
       const [h, m] = await Promise.all([api.quizHistory(token), api.myMastery(token)]);
-      setHistory(h.filter(row => row.document_id === documentId));
+      const documentHistory = h.filter(row => row.document_id === documentId);
+      setHistory(documentHistory);
       setMastery(m);
+      // BKT storage is learner-wide. Derive document-related concept ids from
+      // submitted Quiz answers for THIS document instead of showing global mastery.
+      const recentSubmitted = documentHistory.filter(row => row.status === "submitted").slice(0, 12);
+      const recentResults = await Promise.allSettled(recentSubmitted.map(row => api.getQuizResult(token, row.id)));
+      const ids = new Set<string>();
+      for (const row of recentResults) if (row.status === "fulfilled") {
+        for (const answer of row.value.answers) ids.add(answer.concept_id);
+      }
+      setDocConceptIds([...ids]);
+      // Restore a live server-side Quiz on refresh. Do not load its answer key.
+      const unfinished = documentHistory.find(row => row.status === "in_progress");
+      if (unfinished) {
+        try {
+          const restored = await api.getQuiz(token, unfinished.id);
+          if (restored.status === "in_progress" && restored.document_id === documentId) {
+            setSession(prev => prev ?? restored);
+            setRememberedSession(true);
+            if (user) {
+              try {
+                const raw = window.sessionStorage.getItem(`edumind:quiz:${user.id}:${documentId}:${restored.id}`);
+                if (raw) {
+                  const stored: unknown = JSON.parse(raw);
+                  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+                    const allowed = new Map(restored.questions.map(q => [q.item_id, new Set(q.options.map(o => o.option_id))]));
+                    const safe: Record<string, string> = {};
+                    for (const [key, value] of Object.entries(stored)) {
+                      if (typeof value === "string" && allowed.get(key)?.has(value)) safe[key] = value;
+                    }
+                    setAnswers(previous => Object.keys(previous).length ? previous : safe);
+                  }
+                }
+              } catch { /* Private storage may be unavailable; server Quiz still restores. */ }
+            }
+          }
+        } catch { /* The session may have been submitted elsewhere or expired. */ }
+      }
       // Mindmap accepted có thể cung cấp tên thật của khái niệm.
       // Nếu chưa có, giao diện đánh số thay vì lộ mã concept nội bộ.
       try { setConceptNames(conceptLabelsFromArtifacts(await api.listLearning(token, documentId))); }
@@ -51,8 +90,10 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) signOut();
     }
-  }, [token, documentId, signOut]);
+  }, [token, documentId, user, signOut]);
   useEffect(() => { void loadStats(); }, [loadStats]);
+  const documentMastery = mastery.filter(row => docConceptIds.includes(row.concept_id));
+  const focusConcepts = [...documentMastery].sort((a, b) => a.mastery - b.mastery).slice(0, 5);
 
   useEffect(() => {
     if (!token) return;
@@ -258,6 +299,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       const requested = allowFewer ? Math.min(count, available) : count;
       const next = await api.startQuiz(token, documentId, requested);
       setSession(next);
+      setRememberedSession(false);
       setResult(null);
       setAnswers({});
       if (next.total_questions < requested) {
@@ -280,6 +322,9 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     const graded = await api.submitQuiz(token, session.id, payload);
     setResult(graded);
     setSession({ ...session, status: "submitted" });
+    if (user) {
+      try { window.sessionStorage.removeItem(`edumind:quiz:${user.id}:${documentId}:${session.id}`); } catch { /* optional device draft */ }
+    }
     await loadStats();
   });
 
@@ -342,15 +387,26 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       {loading && !batchProgress && <p role="status" className="text-sm text-violet-700 dark:text-violet-300">Đang xử lý...</p>}
       {message && <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900 dark:bg-violet-500/15 dark:text-violet-100">{message}</p>}
       {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
+      {rememberedSession && session?.status === "in_progress" && <p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">Đã khôi phục bài đang làm từ Backend. Lựa chọn tạm được giữ trong tab này (nếu trình duyệt cho phép).</p>}
       {session && <div className="space-y-5 border-t border-slate-100 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold text-navy">Bài luyện tập</h3><span className="rounded-full bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-700">{session.total_questions} câu hỏi</span></div>
+        <div aria-label="Tiến độ trả lời bài trắc nghiệm" className="space-y-1">
+          <p className="text-xs text-slate-600 dark:text-slate-300">Đã chọn đáp án cho {session.questions.filter(q => !!answers[q.item_id]).length}/{session.total_questions} câu</p>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-violet-600 transition-all" style={{ width: `${session.total_questions ? Math.round(100 * session.questions.filter(q => !!answers[q.item_id]).length / session.total_questions) : 0}%` }}/></div>
+        </div>
         {session.questions.map(q => (
           <fieldset key={q.item_id} disabled={session.status === "submitted"} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
             <legend className="px-2 text-base font-bold leading-7 text-navy">Câu {q.position}: {q.question_text}</legend>
             {q.options.map(o => (
               <label key={o.option_id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-violet-50 text-violet-900 dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-slate-100 bg-slate-50/70 text-slate-700 hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
                 <input type="radio" name={q.item_id} value={o.option_id} className="mt-1 accent-violet-700" checked={answers[q.item_id]===o.option_id}
-                  onChange={() => setAnswers(prev=>({...prev,[q.item_id]:o.option_id}))} />
+                  onChange={() => setAnswers(prev=>{
+                    const next = { ...prev, [q.item_id]: o.option_id };
+                    if (user && session) {
+                      try { window.sessionStorage.setItem(`edumind:quiz:${user.id}:${documentId}:${session.id}`, JSON.stringify(next)); } catch { /* no device storage permission */ }
+                    }
+                    return next;
+                  })} />
                 <span>{o.option_id}. {o.text}</span>
               </label>
             ))}
@@ -367,16 +423,22 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           {a.evidence_ids.length > 0 && <details className="mt-2 text-xs text-slate-500 dark:text-slate-400"><summary className="cursor-pointer">Xem nguồn tham khảo</summary><p className="mt-1">Đã đối chiếu {a.evidence_ids.length} tham chiếu nguồn.</p></details>}
         </div>)}
       </section>}
+      {focusConcepts.length > 0 && <section className="rounded-2xl border border-violet-200 bg-violet-50/60 p-5 dark:border-violet-500/30 dark:bg-violet-500/10">
+        <h3 className="font-bold text-slate-900 dark:text-white">Hôm nay nên ôn gì?</h3>
+        <p className="mt-1 text-xs leading-6 text-slate-600 dark:text-slate-300">Dựa trên BKT của các khái niệm xuất hiện trong tối đa 12 bài Quiz đã nộp gần nhất thuộc PDF này. Đây là thứ tự ưu tiên ôn, không phải lịch nhắc việc tự động.</p>
+        <ul className="mt-3 space-y-2">{focusConcepts.map((item, index) => <li key={item.concept_id} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 text-sm dark:bg-slate-900"><span>{readableConceptLabel(item.concept_id, index, conceptNames)}</span><span className="font-semibold text-violet-700 dark:text-violet-300">{formatPercent(item.mastery)}</span></li>)}</ul>
+        <button type="button" className="btn-secondary mt-3 text-xs" disabled={loading || !hasChunks} onClick={() => void showRecommendation()}>Lấy gợi ý Quiz thích ứng</button>
+      </section>}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
           <h3 className="font-bold text-navy">Lịch sử làm bài</h3>
           {history.length === 0 ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Chưa có phiên Quiz.</p> :
-            history.map(h => <p key={h.id} className="mt-2 rounded-xl bg-slate-50 p-3 text-sm leading-7 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{formatDateTime(h.submitted_at || h.created_at)} · {quizStatusLabel(h.status)} · {h.correct_count === null ? `Tổng ${h.total_questions} câu` : `${h.correct_count}/${h.total_questions} câu đúng`}</p>)}
+            history.slice(0, 16).map(h => <div key={h.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm leading-7 text-slate-700 dark:bg-slate-800 dark:text-slate-200"><span>{formatDateTime(h.submitted_at || h.created_at)} · {quizStatusLabel(h.status)} · {h.correct_count === null ? `Tổng ${h.total_questions} câu` : `${h.correct_count}/${h.total_questions} câu đúng`}</span>{h.status === "submitted" && <button type="button" disabled={loading} className="text-xs font-semibold text-violet-700 hover:underline dark:text-violet-300" onClick={() => void action(async () => { if (token) { setResult(await api.getQuizResult(token, h.id)); setSession(null); } })}>Xem kết quả</button>}{h.status === "in_progress" && <button type="button" disabled={loading} className="text-xs font-semibold text-violet-700 hover:underline dark:text-violet-300" onClick={() => void action(async () => { if (token) { const loaded = await api.getQuiz(token, h.id); setSession(loaded); setResult(null); setAnswers({}); setRememberedSession(true); } })}>Tiếp tục bài</button>}</div>)}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900">
           <h3 className="font-bold text-navy">Tiến độ ghi nhớ</h3>
-          {mastery.length === 0 ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Chưa có dữ liệu ôn tập.</p> :
-            mastery.map((m, i) => <div key={m.concept_id} className="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><div className="flex items-center justify-between gap-3 text-sm text-slate-800 dark:text-slate-100"><span className="min-w-0 font-medium">{readableConceptLabel(m.concept_id, i, conceptNames)}</span><span className="shrink-0 font-semibold text-violet-700 dark:text-violet-300">{formatPercent(m.mastery)}</span></div><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{masteryLevelLabel(m.mastery_category)}</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-violet-600" style={{width: `${Math.round(Math.max(0, Math.min(1, m.mastery)) * 100)}%`}}/></div></div>)}
+          {documentMastery.length === 0 ? <p className="mt-2 text-sm text-slate-500 dark:text-slate-300">Chưa có kết quả BKT từ các bài Quiz đã nộp của tài liệu này.</p> :
+            documentMastery.map((m, i) => <div key={m.concept_id} className="mt-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><div className="flex items-center justify-between gap-3 text-sm text-slate-800 dark:text-slate-100"><span className="min-w-0 font-medium">{readableConceptLabel(m.concept_id, i, conceptNames)}</span><span className="shrink-0 font-semibold text-violet-700 dark:text-violet-300">{formatPercent(m.mastery)}</span></div><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{masteryLevelLabel(m.mastery_category)}</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-violet-600" style={{width: `${Math.round(Math.max(0, Math.min(1, m.mastery)) * 100)}%`}}/></div></div>)}
         </div>
       </div>
     </section>

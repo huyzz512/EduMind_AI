@@ -111,7 +111,7 @@ export function learningErrorMessage(error: unknown, fallback = "Không tạo đ
       return `PDF chưa được lập chỉ mục AI. Hãy lập chỉ mục tài liệu trước khi tạo học liệu.${suffix}`;
     }
     if (message.includes("No validated knowledge extracted")) {
-      return `AI chưa xác thực được kiến thức có bằng chứng từ các đoạn PDF đã truy xuất. Hãy thử chủ đề khác; nếu tiếp tục lỗi, kiểm tra Backend/AI Core.${suffix}`;
+      return `AI đã truy xuất PDF nhưng chưa xác thực được kiến thức có bằng chứng. Đây có thể là lỗi đối chiếu nguồn trong AI Core, không đồng nghĩa chủ đề quá chung.${suffix}`;
     }
     return `${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
   }

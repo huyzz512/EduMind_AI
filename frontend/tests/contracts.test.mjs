@@ -127,3 +127,17 @@ test('Dashboard uses genuine data and device-local progress without imaginary re
   assert.ok(dashboard.includes('report.score_trend'));
   assert.ok(src('app/globals.css').includes('font-family: "Be Vietnam Pro"'));
 });
+
+
+test('learning review explains missing metrics instead of blaming Gemini topic', () => {
+  const card = src('components/document-learning.tsx');
+  const types = src('lib/types.ts');
+  const labels = src('lib/vi-labels.ts');
+  const api = src('lib/api.ts');
+  assert.ok(card.includes('missingMetrics'));
+  assert.ok(card.includes('Quality Gate'));
+  assert.ok(types.includes('quality_components?'));
+  assert.ok(labels.includes('components_not_evaluated'));
+  assert.ok(labels.includes('mindmap_no_sourced_relations'));
+  assert.ok(api.includes('kind === "mindmap" ? 2600'));
+});
