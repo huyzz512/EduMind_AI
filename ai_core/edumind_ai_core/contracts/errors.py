@@ -15,6 +15,11 @@ class AIError(ContractModel):
     retryable: StrictBool = False
     details: tuple[NonEmptyStr, ...] = ()
 
+    @property
+    def safe_detail(self) -> str:
+        """Stable, sanitized detail for a worker/API boundary."""
+        return self.message
+
 
 class AICoreError(Exception):
     """Expose a safe message; never include provider responses or credentials."""
