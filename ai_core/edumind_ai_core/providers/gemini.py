@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Any, Protocol
+from typing import Annotated, Any, Literal, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -28,6 +28,7 @@ class GeminiProviderConfig(ContractModel):
     max_request_bytes: Annotated[int, Field(strict=True, ge=1)] = 1024 * 1024
     backoff_seconds: Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)] = 1.0
     max_backoff_seconds: Annotated[float, Field(gt=0, le=60, allow_inf_nan=False)] = 8.0
+    thinking_level: Literal["minimal", "low", "medium", "high"] | None = None
 
     @field_validator("api_key")
     @classmethod
@@ -132,14 +133,17 @@ class GeminiProvider:
     def generate(self, request: LLMRequest) -> LLMResponse:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.config.model}:generateContent"
         headers = {"Content-Type": "application/json", "x-goog-api-key": self.config.api_key.get_secret_value()}
+        generation_config = {
+            "responseMimeType": "application/json",
+            "responseJsonSchema": gemini_json_schema(request.response_schema),
+            "maxOutputTokens": self.config.max_output_tokens,
+        }
+        if self.config.thinking_level is not None:
+            generation_config["thinkingConfig"] = {"thinkingLevel": self.config.thinking_level.upper()}
         body = json.dumps({
             "systemInstruction": {"parts": [{"text": request.system_instruction}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps(request.user_data, ensure_ascii=False)}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": gemini_json_schema(request.response_schema),
-                "maxOutputTokens": self.config.max_output_tokens,
-            },
+            "generationConfig": generation_config,
         }, ensure_ascii=False).encode("utf-8")
         if len(body) > self.config.max_request_bytes:
             raise fail("provider_input_too_large", "Reduce source/schema batch before inference", "provider")
