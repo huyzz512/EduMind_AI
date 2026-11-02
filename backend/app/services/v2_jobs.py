@@ -1,4 +1,4 @@
-"""DB-backed, owner-scoped job orchestration. Stage 2 executes document preflight only.
+"""DB-backed, owner-scoped orchestration for preflight, preparation and generation.
 
 Never store PDF text, provider prompts, API keys or exception strings in job JSON.
 Postgres SELECT .. FOR UPDATE SKIP LOCKED serializes workers; SQLite tests cover logic,
@@ -10,7 +10,6 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 import secrets
-from uuid import uuid4
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError

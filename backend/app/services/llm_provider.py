@@ -15,6 +15,11 @@ def get_llm_provider(settings: Settings):
         if not settings.gemini_api_key:
             raise HTTPException(status_code=503, detail="Gemini API key is not configured")
         return GeminiProvider(GeminiProviderConfig(
-            api_key=SecretStr(settings.gemini_api_key), model=settings.llm_model,
+            api_key=SecretStr(settings.gemini_api_key),
+            model=settings.learning_llm_model or settings.llm_model,
+            timeout_seconds=120.0,
+            max_retries=5,
+            backoff_seconds=2.0,
+            max_backoff_seconds=60.0,
         ))
     raise HTTPException(status_code=503, detail="LLM disabled: configure LLM_MODE")

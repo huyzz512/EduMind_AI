@@ -16,7 +16,7 @@
 1. Giải nén ZIP Bước 5.
 2. Chép thư mục `backend/` (và README) vào thư mục dự án, cho phép gộp thư mục và cập nhật file `config.py`, `documents.py`, `pyproject.toml`, `test_health.py`.
 3. Giữ nguyên `ai_core/`, `backend/.env`, `backend/alembic.ini`, `database/migrations/`, `infra/`.
-4. File `backend/.env.step5.example` chỉ là tài liệu tham khảo; **không ghi đè** `.env`.
+4. Tham khảo `backend/.env.example`; **không ghi đè** file `.env` đang chứa cấu hình riêng của máy.
 5. Không cần tạo/chạy migration mới. Bước 3 đã có `documents`, `document_pages`, `source_chunks`, `processing_jobs`.
 
 ## 2. Cài đặt trên CMD — Windows + VS Code

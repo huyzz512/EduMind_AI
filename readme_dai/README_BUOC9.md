@@ -26,8 +26,6 @@ backend/
   tests/
     test_quiz.py
     test_quiz_generate_integration.py
-  .env.step9.example
-
 database/migrations/versions/0005_quiz_bkt.py
 frontend/
   lib/types.ts

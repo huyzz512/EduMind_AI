@@ -1,16 +1,14 @@
 """Crash-recoverable PostgreSQL v2 preview worker. Run as separate process.
 
-Only source-integrity preflight is implemented. NEVER calls Gemini or publishes
-AI content; generation remains v1 until retrieval ACL and Quality Gate are signed off.
+The worker executes document preflight, knowledge preparation and quality-gated
+generation. Public endpoints still serve only artifacts marked accepted.
 """
 from __future__ import annotations
 
 import logging
 import signal
 import threading
-from time import sleep
 
-from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.db.models import AIJobV2, Document
 from app.db.session import get_session_factory

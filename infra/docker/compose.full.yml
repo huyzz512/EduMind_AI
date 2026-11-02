@@ -49,6 +49,7 @@ services:
       LLM_MODE: ${LLM_MODE:-real_model}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      LEARNING_LLM_MODEL: ${LEARNING_LLM_MODEL:-}
       QUALITY_SEMANTIC_REVIEW_ENABLED: ${QUALITY_SEMANTIC_REVIEW_ENABLED:-false}
       AI_PIPELINE_V2_ENABLED: ${AI_PIPELINE_V2_ENABLED:-false}
       AI_V2_QUEUE_ENABLED: ${AI_V2_QUEUE_ENABLED:-false}
@@ -82,7 +83,7 @@ services:
         condition: service_completed_successfully
     networks: [edumind_private]
 
-  # V2 Stage 2: optional notification broker; the DB remains durable source of truth.
+  # Optional notification broker; PostgreSQL remains the durable source of truth.
   redis:
     image: redis:7.4-alpine
     profiles: ["v2"]

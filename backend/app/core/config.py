@@ -53,12 +53,15 @@ class Settings(BaseSettings):
     llm_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
     gemini_api_key: str | None = None  # secret only in backend/.env; never expose in responses
     llm_model: str = "gemini-2.5-flash"
+    # User-facing learning and retrieval may use a different model without
+    # invalidating knowledge prepared with llm_model.
+    learning_llm_model: str | None = None
     # Additional Gemini verification pass. Disabled unless explicitly opted in.
     # If enabled, consent from the learning request is still required.
     quality_semantic_review_enabled: bool = False
     # V2 is opt-in. Platform readiness is separate from feature selection.
     ai_pipeline_v2_enabled: bool = False
-    # Stage 2 only: preflight background jobs. NEVER enables v2 content serving.
+    # Durable PostgreSQL queue with optional Redis wakeups.
     ai_v2_queue_enabled: bool = False
     # Stage 3: explicit opt-in to paid Gemini preparation via the queued worker.
     ai_v2_preparation_enabled: bool = False

@@ -73,7 +73,11 @@ pgdata/
 postgres_data/
 minio_data/
 infra/volumes/
+backup/
 backups/
+_edumind_*backup*/
+*.backup-*
+*.before_*
 *.dump
 
 # Logs and temporary files
@@ -84,6 +88,7 @@ temp/
 *.tmp
 *.temp
 *.bak
+*.bak.*
 
 # OS and editor local files
 .DS_Store
