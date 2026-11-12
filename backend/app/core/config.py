@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     # User-facing learning and retrieval may use a different model without
     # invalidating knowledge prepared with llm_model.
     learning_llm_model: str | None = None
-    review_llm_model: str = "gpt-6-astra"
+    review_llm_model: str = "gpt-6.1-sol"
     # Additional independent verification pass. Disabled unless explicitly opted in.
     # If enabled, consent from the learning request is still required.
     quality_semantic_review_enabled: bool = False

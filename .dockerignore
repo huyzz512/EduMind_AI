@@ -7,6 +7,8 @@
 **/__pycache__
 **/*.pyc
 **/.pytest_cache
+ai_core/.pytest_cache
+backend/.pytest_cache
 **/*.egg-info
 **/node_modules
 **/.next
