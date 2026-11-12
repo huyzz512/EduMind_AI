@@ -29,7 +29,7 @@ class SearchResponse(BaseModel):
 
 
 class AnswerRequest(SearchRequest):
-    """Explicit opt-in is required for sending private PDF excerpts to Gemini."""
+    """Explicit opt-in is required for sending private PDF excerpts to OpenAI."""
     allow_external_processing: bool = False
 
 

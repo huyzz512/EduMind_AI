@@ -1,4 +1,4 @@
-"""Gemini generateContent REST adapter; no SDK, network calls, or key loading at import."""
+"""OpenAI Responses API adapter with strict structured output and bounded retries."""
 
 import json
 import os
@@ -13,53 +13,67 @@ from urllib.request import Request, urlopen
 
 from pydantic import Field, SecretStr, field_validator
 
-from edumind_ai_core.config import DEFAULT_GEMINI_MODEL
+from edumind_ai_core.config import DEFAULT_OPENAI_MODEL
 from edumind_ai_core.contracts.base import ContractModel, NonEmptyStr
 from edumind_ai_core.contracts.errors import AICoreError, fail
 from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
 from edumind_ai_core.providers.telemetry import ProviderCallEvent, emit_provider_call, usage_fields
 
 
-class GeminiProviderConfig(ContractModel):
-    model: NonEmptyStr = DEFAULT_GEMINI_MODEL
+ReasoningEffort = Literal["none", "low", "medium", "high", "xhigh", "max"]
+
+
+class OpenAIProviderConfig(ContractModel):
+    model: NonEmptyStr = DEFAULT_OPENAI_MODEL
     api_key: SecretStr = Field(exclude=True, repr=False)
+    base_url: str = "https://api.openai.com/v1"
     timeout_seconds: Annotated[float, Field(gt=0, le=300, allow_inf_nan=False)] = 30.0
     max_retries: Annotated[int, Field(strict=True, ge=0, le=5)] = 2
-    max_output_tokens: Annotated[int, Field(strict=True, ge=1, le=65536)] = 4096
-    max_request_bytes: Annotated[int, Field(strict=True, ge=1)] = 1024 * 1024
+    max_output_tokens: Annotated[int, Field(strict=True, ge=1, le=128000)] = 4096
+    max_request_bytes: Annotated[int, Field(strict=True, ge=1)] = 2 * 1024 * 1024
     backoff_seconds: Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)] = 1.0
     max_backoff_seconds: Annotated[float, Field(gt=0, le=60, allow_inf_nan=False)] = 8.0
-    thinking_level: Literal["minimal", "low", "medium", "high"] | None = None
+    reasoning_effort: ReasoningEffort = "medium"
+    store: bool = False
 
     @field_validator("api_key")
     @classmethod
     def nonblank_key(cls, value: SecretStr) -> SecretStr:
         if not value.get_secret_value().strip():
-            raise ValueError("Gemini API key is required")
+            raise ValueError("OpenAI API key is required")
         return value
 
     @field_validator("model")
     @classmethod
     def safe_model_name(cls, value: str) -> str:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", value):
-            raise ValueError("Use a bare Gemini model identifier")
+            raise ValueError("Use a bare OpenAI model identifier")
         return value
 
+    @field_validator("base_url")
     @classmethod
-    def from_env(cls, environ: Mapping[str, str] | None = None) -> "GeminiProviderConfig":
+    def safe_base_url(cls, value: str) -> str:
+        normalized = value.rstrip("/")
+        if not normalized.startswith("https://"):
+            raise ValueError("OpenAI base URL must use HTTPS")
+        return normalized
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> "OpenAIProviderConfig":
         env = os.environ if environ is None else environ
-        key = env.get("GEMINI_API_KEY") or env.get("GOOGLE_API_KEY")
+        key = env.get("OPENAI_API_KEY")
         if not key:
-            raise fail("missing_api_key", "Set GEMINI_API_KEY or GOOGLE_API_KEY explicitly", "provider_config")
+            raise fail("missing_api_key", "Set OPENAI_API_KEY explicitly", "provider_config")
         try:
             return cls(
                 api_key=SecretStr(key),
-                model=env.get("EDUMIND_AI_LLM_MODEL", DEFAULT_GEMINI_MODEL),
+                model=env.get("EDUMIND_AI_LLM_MODEL", DEFAULT_OPENAI_MODEL),
+                base_url=env.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                 timeout_seconds=float(env.get("EDUMIND_AI_LLM_TIMEOUT_SECONDS", "30")),
                 max_retries=int(env.get("EDUMIND_AI_LLM_MAX_RETRIES", "2")),
             )
         except (ValueError, TypeError):
-            raise fail("invalid_provider_config", "Invalid Gemini provider configuration", "provider_config") from None
+            raise fail("invalid_provider_config", "Invalid OpenAI provider configuration", "provider_config") from None
 
 
 @dataclass(frozen=True)
@@ -74,51 +88,65 @@ class HTTPTransport(Protocol):
 
 
 def urllib_transport(url: str, headers: Mapping[str, str], body: bytes, timeout: float) -> HTTPResponse:
-    req = Request(url, data=body, headers=dict(headers), method="POST")
+    request = Request(url, data=body, headers=dict(headers), method="POST")
     try:
-        with urlopen(req, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout) as response:
             data = response.read(10 * 1024 * 1024 + 1)
             if len(data) > 10 * 1024 * 1024:
                 raise fail("provider_response_too_large", "Provider response exceeds the size limit", "provider")
             return HTTPResponse(response.status, data, dict(response.headers))
     except HTTPError as exc:
-        # Error response bodies may echo prompts/keys. Do not retain or expose them.
+        # Provider errors may echo private input. Never retain or expose their bodies.
         status = exc.code
         headers_out = dict(exc.headers) if exc.headers else {}
         exc.close()
         return HTTPResponse(status, b"", headers_out)
 
 
-def gemini_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """Remove provider-unsupported annotations; retain the full schema for local parsing.
+def openai_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Project a local schema into the strict Structured Outputs subset.
 
-    The API JSON Schema subset is not the local validation policy. In particular,
-    arbitrary minLength, pattern and discriminator checks are enforced by Pydantic.
+    Local Pydantic validation remains authoritative. Strict Structured Outputs
+    requires every object property to be required and forbids extra properties.
     """
-    allowed = {"$id", "$defs", "$ref", "$anchor", "type", "format", "title", "description", "enum", "items", "prefixItems", "minItems", "maxItems", "minimum", "maximum", "anyOf", "oneOf", "properties", "additionalProperties", "required", "propertyOrdering"}
+    allowed = {
+        "$defs", "$ref", "type", "format", "title", "description", "enum",
+        "items", "minItems", "maxItems", "minimum", "maximum",
+        "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "anyOf",
+        "properties", "additionalProperties", "required", "pattern",
+    }
 
     def clean(value: Any) -> Any:
         if isinstance(value, list):
             return [clean(item) for item in value]
         if not isinstance(value, dict):
             return value
-        out = {}
+        out: dict[str, Any] = {}
         for key, item in value.items():
             if key == "const":
                 out["enum"] = [item]
-            elif key in {"properties", "$defs"}:
+            elif key == "oneOf":
+                out["anyOf"] = clean(item)
+            elif key in {"properties", "$defs"} and isinstance(item, dict):
                 out[key] = {name: clean(child) for name, child in item.items()}
             elif key in allowed:
                 out[key] = clean(item)
+        properties = out.get("properties")
+        if isinstance(properties, dict):
+            out["required"] = list(properties)
+            out["additionalProperties"] = False
         return out
 
-    return clean(schema)
+    projected = clean(schema)
+    if projected.get("type") != "object" or not isinstance(projected.get("properties"), dict):
+        raise ValueError("Structured output root schema must be an object")
+    return projected
 
 
-class GeminiProvider:
+class OpenAIProvider:
     def __init__(
         self,
-        config: GeminiProviderConfig,
+        config: OpenAIProviderConfig,
         *,
         transport: HTTPTransport = urllib_transport,
         sleeper: Callable[[float], None] = time.sleep,
@@ -132,20 +160,27 @@ class GeminiProvider:
         self.jitter = jitter
 
     def generate(self, request: LLMRequest) -> LLMResponse:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.config.model}:generateContent"
-        headers = {"Content-Type": "application/json", "x-goog-api-key": self.config.api_key.get_secret_value()}
-        generation_config = {
-            "responseMimeType": "application/json",
-            "responseJsonSchema": gemini_json_schema(request.response_schema),
-            "maxOutputTokens": self.config.max_output_tokens,
+        url = f"{self.config.base_url}/responses"
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.config.api_key.get_secret_value()}",
         }
-        if self.config.thinking_level is not None:
-            generation_config["thinkingConfig"] = {"thinkingLevel": self.config.thinking_level.upper()}
-        body = json.dumps({
-            "systemInstruction": {"parts": [{"text": request.system_instruction}]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps(request.user_data, ensure_ascii=False)}]}],
-            "generationConfig": generation_config,
-        }, ensure_ascii=False).encode("utf-8")
+        schema_name = re.sub(r"[^A-Za-z0-9_-]", "_", request.task)[:64] or "edumind_output"
+        payload: dict[str, Any] = {
+            "model": self.config.model,
+            "instructions": request.system_instruction,
+            "input": json.dumps(request.user_data, ensure_ascii=False, separators=(",", ":")),
+            "text": {"format": {
+                "type": "json_schema",
+                "name": schema_name,
+                "strict": True,
+                "schema": openai_json_schema(request.response_schema),
+            }},
+            "reasoning": {"effort": self.config.reasoning_effort},
+            "max_output_tokens": self.config.max_output_tokens,
+            "store": self.config.store,
+        }
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if len(body) > self.config.max_request_bytes:
             raise fail("provider_input_too_large", "Reduce source/schema batch before inference", "provider")
         started = self.monotonic()
@@ -159,7 +194,7 @@ class GeminiProvider:
                 raise
             except (TimeoutError, URLError, OSError) as exc:
                 code = "provider_timeout" if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError) else "provider_network_error"
-                error = fail(code, "Gemini request could not complete", "provider", retryable=True)
+                error = fail(code, "OpenAI request could not complete", "provider", retryable=True)
             else:
                 if response.status == 200:
                     try:
@@ -187,42 +222,66 @@ class GeminiProvider:
         raise AssertionError("Bounded retry loop did not terminate")
 
     def _record_call(self, request, attempt, started, response, error_code=None):
-        emit_provider_call(ProviderCallEvent(operation="generate", task=request.task,
-            model=self.config.model, prompt_version=request.prompt_version, attempt=attempt,
+        emit_provider_call(ProviderCallEvent(
+            operation="generate", task=request.task, model=self.config.model,
+            prompt_version=request.prompt_version, attempt=attempt,
             latency_ms=max(0.0, (time.monotonic() - started) * 1000),
             status="failed" if error_code else "succeeded", error_code=error_code,
             http_status=response.status if response else None,
-            **(usage_fields(response.body) if response and response.status == 200 else {})))
+            **(usage_fields(response.body) if response and response.status == 200 else {}),
+        ))
 
     @staticmethod
     def _http_error(status: int) -> AICoreError:
-        codes = {400: "provider_bad_request", 401: "provider_authentication", 402: "provider_billing", 403: "provider_permission_denied", 404: "provider_model_not_found", 408: "provider_timeout", 429: "provider_rate_limited"}
-        return fail(codes.get(status, "provider_unavailable" if status >= 500 else "provider_http_error"), f"Gemini returned HTTP {status}", "provider", retryable=status in {408, 429, 500, 502, 503, 504})
+        codes = {
+            400: "provider_bad_request", 401: "provider_authentication",
+            402: "provider_billing", 403: "provider_permission_denied",
+            404: "provider_model_not_found", 408: "provider_timeout",
+            409: "provider_conflict", 429: "provider_rate_limited",
+        }
+        return fail(
+            codes.get(status, "provider_unavailable" if status >= 500 else "provider_http_error"),
+            f"OpenAI returned HTTP {status}", "provider",
+            retryable=status in {408, 409, 429, 500, 502, 503, 504},
+        )
 
     def _parse_response(self, response: HTTPResponse, request: LLMRequest, attempt: int, started: float) -> LLMResponse:
         try:
             data = json.loads(response.body)
-            if data.get("promptFeedback", {}).get("blockReason"):
-                raise fail("provider_blocked", "Gemini blocked this request", "provider")
-            candidates = data.get("candidates", [])
-            if len(candidates) != 1:
-                raise fail("invalid_provider_response", "Expected exactly one Gemini candidate", "provider")
-            candidate = candidates[0]
-            if candidate.get("finishReason") != "STOP":
-                raise fail("provider_incomplete", "Gemini output was blocked or incomplete", "provider")
-            parts = candidate["content"]["parts"]
-            text = "".join(part.get("text", "") for part in parts if not part.get("thought", False))
+            status = data.get("status")
+            if status != "completed":
+                code = "provider_incomplete" if status in {"incomplete", "in_progress", "queued"} else "invalid_provider_response"
+                raise fail(code, "OpenAI response did not complete", "provider")
+            texts: list[str] = []
+            refused = False
+            for item in data.get("output", []):
+                if not isinstance(item, dict) or item.get("type") != "message":
+                    continue
+                for content in item.get("content", []):
+                    if not isinstance(content, dict):
+                        continue
+                    if content.get("type") == "refusal":
+                        refused = True
+                    elif content.get("type") == "output_text" and isinstance(content.get("text"), str):
+                        texts.append(content["text"])
+            if refused:
+                raise fail("provider_blocked", "OpenAI refused this request", "provider")
+            text = "".join(texts)
             if not text.strip():
-                raise fail("empty_provider_output", "Gemini returned no usable text", "provider")
-            usage = data.get("usageMetadata", {})
+                raise fail("empty_provider_output", "OpenAI returned no usable text", "provider")
+            usage = usage_fields(response.body)
             metadata = ProviderMetadata(
-                model=self.config.model, mode="real_model", prompt_version=request.prompt_version,
+                model=data.get("model") or self.config.model,
+                mode="real_model", prompt_version=request.prompt_version,
                 latency_ms=max(0.0, (self.monotonic() - started) * 1000), attempts=attempt,
-                input_tokens=usage.get("promptTokenCount"), output_tokens=usage.get("candidatesTokenCount"),
-                total_tokens=usage.get("totalTokenCount"), provider_response_id=data.get("responseId"),
+                input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"),
+                total_tokens=usage.get("total_tokens"),
+                cached_input_tokens=usage.get("cached_input_tokens"),
+                reasoning_tokens=usage.get("thinking_tokens"),
+                provider_response_id=data.get("id"),
             )
             return LLMResponse(text=text, metadata=metadata)
         except AICoreError:
             raise
         except (ValueError, TypeError, KeyError, AttributeError):
-            raise fail("invalid_provider_response", "Malformed Gemini response", "provider") from None
+            raise fail("invalid_provider_response", "Malformed OpenAI response", "provider") from None

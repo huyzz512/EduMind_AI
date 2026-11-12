@@ -79,8 +79,7 @@ def test_unauthorized_retrieval_empty_context_and_no_secret_echo(demo, tmp_path,
 
 
 def test_real_modes_are_opt_in_and_do_not_fall_back(demo, tmp_path, capsys, monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     assert main(["knowledge-extract", str(demo / "chunks.jsonl"), "--permission-confirmed", "--mode", "real", "--output", str(tmp_path / "real.json")]) == 2
     assert not (tmp_path / "real.json").exists()
     assert main(["knowledge-extract", str(demo / "chunks.jsonl"), "--permission-confirmed", "--mode", "real", "--allow-paid-inference", "--output", str(tmp_path / "real.json")]) == 2

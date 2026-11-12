@@ -1,6 +1,6 @@
 """Owner-scoped v2 knowledge preparation preview; no artifact publishing.
 
-Requires explicit consent, a verified PDF hash and *real* Gemini. Versioned
+Requires explicit consent, a verified PDF hash and *real* OpenAI. Versioned
 KnowledgeUnit/Evidence is stored privately in PostgreSQL. No fake accepted output.
 """
 from __future__ import annotations
@@ -158,8 +158,8 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
     """Run on worker only, after physical preflight; injection enables offline tests."""
     if not settings.ai_v2_preparation_enabled or settings.llm_mode != "real_model":
         raise PreparationFailure("preparation_not_enabled")
-    if not settings.gemini_api_key:
-        raise PreparationFailure("gemini_not_configured")
+    if not settings.openai_api_key:
+        raise PreparationFailure("openai_not_configured")
     if document.sha256 != expected_sha256:
         raise PreparationFailure("document_revision_changed")
     request = preparation_input(db, document, settings)
@@ -169,9 +169,12 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
         output = repository.load(request.identity.cache_key)
         cached = output is not None
         if output is None:
-            profiles = default_profiles(extraction_model=settings.llm_model)
+            profiles = default_profiles(extraction_model=settings.llm_model,
+                                        review_model=settings.review_llm_model)
             profile = profiles["extraction"]
-            real_provider = provider or TaskProvider(api_key=SecretStr(settings.gemini_api_key), profiles=profiles)
+            real_provider = provider or TaskProvider(
+                api_key=SecretStr(settings.openai_api_key), profiles=profiles,
+                base_url=settings.openai_base_url)
             real_counter = counter or real_provider.counter("extraction")
             output = KnowledgePreparer(provider=real_provider, counter=real_counter,
                                        profile=profile, repository=repository).prepare(request)

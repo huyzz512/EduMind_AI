@@ -37,7 +37,7 @@ def summarize(jobs, runs) -> dict:
         "missing_items_in_persisted_runs": missing,
         "gold_accuracy": None, "gold_recall": None,
         "production_release_approved": False,
-        "limitations": ["no_gold_benchmark", "no_load_test", "no_real_gemini_bge_integration_test"],
+        "limitations": ["no_gold_benchmark", "no_load_test", "no_real_openai_bge_integration_test"],
     }
 
 

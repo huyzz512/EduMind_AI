@@ -90,7 +90,7 @@ def pg_env(postgres_engine, tmp_path):
         db.commit()
         owner_id, doc_id = user.id, document.id
     settings = Settings(_env_file=None, environment='test', llm_mode='real_model',
-        gemini_api_key='not-a-real-key', llm_model='test-model', bge_model_revision='test-rev',
+        openai_api_key='not-a-real-key', llm_model='test-model', bge_model_revision='test-rev',
         ai_v2_preparation_enabled=True, upload_dir=tmp_path, pdf_background_tasks_enabled=False)
     try:
         yield sessions, settings, owner_id, doc_id

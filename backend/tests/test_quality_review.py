@@ -1,4 +1,4 @@
-"""No real Gemini/DB calls: strict mock verification and safe fallbacks."""
+"""No real OpenAI/DB calls: strict mock verification and safe fallbacks."""
 import json
 
 from edumind_ai_core.providers.base import LLMResponse, ProviderMetadata
@@ -59,7 +59,7 @@ def test_quality_review_fails_closed_when_quote_is_not_in_evidence(monkeypatch):
 def test_quality_review_skips_when_hard_validator_rejects(monkeypatch):
     from app.services import quality_review as q
     class FakeProvider:
-        def generate(self, req): raise AssertionError("must not call Gemini when evidence invalid")
+        def generate(self, req): raise AssertionError("must not call OpenAI when evidence invalid")
     monkeypatch.setattr(q.SchemaValidator, "validate", lambda _s, candidate: (candidate, ()))
     monkeypatch.setattr(q.EvidenceValidator, "validate", lambda _s, *_args: ((), (), ("unknown_evidence_id",), ()))
     assert build_quality_review(FakeProvider(), object(), knowledge_units=(), evidence=(), chunks=()) is None

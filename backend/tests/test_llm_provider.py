@@ -6,7 +6,7 @@ def test_real_learning_provider_uses_learning_model_and_resilient_retries():
     settings = Settings(
         _env_file=None,
         llm_mode="real_model",
-        gemini_api_key="test-key",
+        openai_api_key="test-key",
         llm_model="identity-model",
         learning_llm_model="available-learning-model",
     )
@@ -23,7 +23,7 @@ def test_real_learning_provider_falls_back_to_default_model():
     settings = Settings(
         _env_file=None,
         llm_mode="real_model",
-        gemini_api_key="test-key",
+        openai_api_key="test-key",
         llm_model="default-model",
         learning_llm_model=None,
     )

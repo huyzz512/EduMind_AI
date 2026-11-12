@@ -22,10 +22,10 @@ function load(name, dependencies = {}) {
 const messages = load('ai-errors');
 const { learningErrorMessage } = load('topic-suggestions', {'@/lib/ai-errors': messages});
 
-test('Quiz authentication error identifies Gemini rather than embedding and keeps trace ID once', () => {
+test('Quiz authentication error identifies OpenAI rather than embedding and keeps trace ID once', () => {
   const message = learningErrorMessage({status: 503, message: 'AI processing failed: provider_authentication',
     requestId: 'trace-123'});
-  assert.match(message, /Gemini từ chối xác thực/);
+  assert.match(message, /OpenAI từ chối xác thực/);
   assert.doesNotMatch(message, /embedding/);
   assert.equal(message.split('trace-123').length - 1, 1);
 });
@@ -39,7 +39,7 @@ test('translated ApiError survives the learning helper without becoming a generi
 });
 
 test('model access, embedding and database failures have distinct messages', () => {
-  assert.match(messages.aiServiceErrorMessage('AI processing failed: provider_model_not_found'), /Model Gemini/);
+  assert.match(messages.aiServiceErrorMessage('AI processing failed: provider_model_not_found'), /Model OpenAI/);
   assert.match(messages.aiServiceErrorMessage('BGE-M3 model is not available or misconfigured'), /embedding BGE-M3/);
   assert.match(messages.aiServiceErrorMessage('Unable to persist learning artifact'), /cơ sở dữ liệu/);
   assert.equal(messages.aiServiceErrorMessage('arbitrary upstream text'), null);

@@ -129,7 +129,7 @@ test('Dashboard uses genuine data and device-local progress without imaginary re
   assert.ok(src('app/layout.tsx').includes('display: "swap"'));
   assert.ok(src('app/globals.css').includes('font-family: var(--font-sans)'));
 });
-test('learning review explains missing metrics instead of blaming Gemini topic', () => {
+test('learning review explains missing metrics instead of blaming OpenAI topic', () => {
   const card = src('components/document-learning.tsx');
   const types = src('lib/types.ts');
   const labels = src('lib/vi-labels.ts');

@@ -115,7 +115,7 @@ def test_unique_exact_quote_realigns_bad_provider_offsets_conservatively():
     assert reference.chunk_start == 57 and reference.chunk_end == len(text)
     assert "evidence_offsets_realigned" in result.units[-1].warnings
     request = result.units[-1].prompt_version
-    assert request == "knowledge-extraction-v4"
+    assert request == "knowledge-extraction-v5-openai"
 
 
 def test_extraction_prompt_requires_exact_diverse_source_coverage():

@@ -111,7 +111,7 @@ def test_source_aware_summary_generation_passes_complete_quality_gate():
     assert report.candidate_count == report.accepted_count == 1
     assert report.rejected_count == report.needs_review_count == 0
     assert report.groundedness == report.concept_coverage.score == report.mean_dqs == 1.0
-    assert candidate.lineage.prompt_version == "learning-content-v4:summary"
+    assert candidate.lineage.prompt_version == "learning-content-v5-openai:summary"
     assert report.results[0].component_scores.model_dump() == {
         "grounding": 1.0,
         "completeness": 1.0,

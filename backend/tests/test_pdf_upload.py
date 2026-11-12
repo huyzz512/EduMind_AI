@@ -1,5 +1,5 @@
 """Integration-style tests: real PDFPipeline, private tmp files, in-memory SQLite.
-No connection is made to the user's PostgreSQL; no Google/Gemini call is used.
+No connection is made to the user's PostgreSQL; no OpenAI call is used.
 """
 from pathlib import Path
 from datetime import datetime, timedelta, timezone

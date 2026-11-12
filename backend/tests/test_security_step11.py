@@ -1,6 +1,6 @@
 """Step 11 regression/security tests: TEMPORARY SQLite and isolated FastAPI app ONLY.
 
-No real PostgreSQL, uploads, Gemini, BGE-M3 or user secrets are accessed.
+No real PostgreSQL, uploads, OpenAI, BGE-M3 or user secrets are accessed.
 """
 import json
 import logging

@@ -93,8 +93,8 @@ def submit_job(document_id: str, data: JobSubmit,
             raise HTTPException(status_code=409, detail="Document must be processed")
         if not settings.ai_v2_generation_enabled:
             raise HTTPException(status_code=503, detail="V2 generation preview is disabled")
-        if settings.llm_mode != "real_model" or not settings.gemini_api_key:
-            raise HTTPException(status_code=503, detail="Real-model Gemini is required")
+        if settings.llm_mode != "real_model" or not settings.openai_api_key:
+            raise HTTPException(status_code=503, detail="Real-model OpenAI is required")
         if not data.allow_external_processing:
             raise HTTPException(status_code=403, detail="Explicit consent required")
         if data.generation_kind is None:
@@ -128,8 +128,8 @@ def submit_job(document_id: str, data: JobSubmit,
             raise HTTPException(status_code=409, detail="Document must be processed before v2 knowledge preparation")
         if not settings.ai_v2_preparation_enabled:
             raise HTTPException(status_code=503, detail="V2 knowledge preparation is disabled")
-        if settings.llm_mode != "real_model" or not settings.gemini_api_key:
-            raise HTTPException(status_code=503, detail="Real-model Gemini is required")
+        if settings.llm_mode != "real_model" or not settings.openai_api_key:
+            raise HTTPException(status_code=503, detail="Real-model OpenAI is required")
         if not data.allow_external_processing:
             raise HTTPException(status_code=403, detail="Explicit consent required for external AI processing")
     elif data.job_type == "document_preflight" and data.allow_external_processing:

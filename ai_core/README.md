@@ -1,15 +1,14 @@
 # EduMind AI Core
 
 Package Data & AI độc lập của Phan Nhật Huy. Có dataset JSON/JSONL, parser PDF thật,
-cleaning/chunking có nguồn, extraction/evidence, Gemini và BGE adapters, local vector
+cleaning/chunking có nguồn, extraction/evidence, OpenAI và BGE adapters, local vector
 retrieval/RAG, năm loại học liệu, Quality Gate/DQS, BKT/recommendation, gold metrics,
 benchmark A/B/EduMind và CLI end-to-end.
 
-Nghiệm thu 16/10/2026: **296 passed, 2 skipped** trong default suite; E2E smoke
-Gemini thật đã chạy extraction → fixture retrieval → summary → Quality Gate với
-`gemini-3.5-flash-lite`, còn BGE-M3 local chưa chạy. Artifact thật được giữ ở
-`needs_review` do threshold chưa calibrated và một claim cần independent review.
-Các kết quả model trong default suite là fixture/injected
+Sau khi chuyển provider: **349 passed, 3 skipped** trong default suite. OpenAI
+transport được kiểm thử bằng HTTP inject; smoke thật là opt-in và không chạy mặc
+định để tránh phát sinh chi phí. BGE-M3 local vẫn là smoke opt-in. Các kết quả
+model trong default suite là fixture/injected
 responses; PDF, thuật toán và local vector math chạy thật. Chưa có benchmark nghiên
 cứu trên corpus mục tiêu, human gold hoặc người học thật.
 
@@ -62,9 +61,8 @@ terminal và pytest, bao gồm từng loại học liệu, BKT, benchmark và ex
 
 ## Cấu hình model thật
 
-Fixture mode không đọc key hoặc tải model. Gemini lấy `GEMINI_API_KEY` hoặc
-`GOOGLE_API_KEY`; model mặc định là `gemini-3.5-flash-lite` và có thể ghi đè qua
-`EDUMIND_AI_LLM_MODEL`, timeout/retry qua provider
+Fixture mode không đọc key hoặc tải model. OpenAI lấy `OPENAI_API_KEY`; model mặc
+định là `gpt-6.1-sol` và có thể ghi đè qua `EDUMIND_AI_LLM_MODEL`, timeout/retry qua provider
 environment. `--mode real` và `--allow-paid-inference` là opt-in rõ ràng cho LLM.
 Không commit credentials hoặc ghi chúng trong prompt. Smoke thật chỉ xác minh kết
 nối/schema trên nguồn synthetic nhỏ, không phải benchmark chất lượng.

@@ -199,7 +199,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
   async function addJob(jobType: V2Job["job_type"]) {
     if (!token || busy || hasActive || !status?.queue_preview_enabled) return;
     if (jobType !== "document_preflight" && !consent) {
-      setError("Cần đồng ý gửi nội dung PDF đến Gemini trước khi thực hiện."); return;
+      setError("Cần đồng ý gửi nội dung PDF đến OpenAI trước khi thực hiện."); return;
     }
     if (jobType === "learning_generate" && kind === "qa" &&
         (question.trim().length < 2 || question.trim().length > 1000 || !status.qa_worker_online || !status.reranker_configured)) {
@@ -208,7 +208,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
     setBusy(true); setError(null); setNotice(null);
     try {
       // Keep the key on a network error: a repeated click must not create an
-      // additional paid Gemini job if the first request reached FastAPI.
+      // additional paid OpenAI job if the first request reached FastAPI.
       const questionHash = jobType === "learning_generate" && kind === "qa"
         ? Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(question.trim()))))
           .map(byte => byte.toString(16).padStart(2, "0")).join("") : "";
@@ -262,7 +262,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
       <p className="text-sm text-muted">Tri thức v2: {ready ? "Đã chuẩn bị và lưu" : "Chưa sẵn sàng"} · {preparations.length} phiên bản chuẩn bị được ghi nhận</p>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-2 p-3 text-sm">
         <input type="checkbox" className="mt-1 h-4 w-4 accent-violet-600" checked={consent} onChange={e => setConsent(e.target.checked)}/>
-        <span>Tôi đồng ý gửi nội dung tài liệu đến Gemini cho thao tác tôi chủ động chọn; có thể phát sinh thời gian và chi phí API.</span>
+        <span>Tôi đồng ý gửi nội dung tài liệu đến OpenAI cho thao tác tôi chủ động chọn; có thể phát sinh thời gian và chi phí API.</span>
       </label>
       <div className="flex flex-wrap gap-3">
         <button type="button" className="btn-secondary min-h-11" disabled={!status?.queue_preview_enabled || busy || hasActive} onClick={() => void addJob("document_preflight")}>Kiểm tra PDF</button>

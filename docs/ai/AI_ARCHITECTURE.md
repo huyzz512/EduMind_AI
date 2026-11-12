@@ -13,7 +13,7 @@ Producer/consumer/fields/examples/errors/versioning:
 | parsing | PyMuPDF pages, raw blocks, offsets, metadata, diagnostics |
 | cleaning / chunking | Bảo toàn raw, verified-noise removal, structure/paragraph/page budgets |
 | knowledge / evidence | Versioned extraction prompt, concept aliases, source/span/reference/support checks |
-| providers | Fixture và Gemini REST, structured-output parser, bounded retry/timeout/request bytes |
+| providers | Fixture và OpenAI Responses REST, strict structured output, bounded retry/timeout/request bytes |
 | embeddings | Explicit fixture encoder và lazy offline BGE-M3 adapter |
 | retrieval | NumPy local store, vector protocol, ranked search, authorization-scope intersection, context budget |
 | generation | Summary, flashcard, MCQ, mindmap data, practice-question typed candidates |
@@ -64,7 +64,7 @@ recommendation.
 
 ## Provider, ngân sách và nghiên cứu
 
-Gemini adapter không tải key ở import, không sửa JSON lỗi và không coi model tự
+OpenAI adapter không tải key ở import, không sửa JSON lỗi và không coi model tự
 khai confidence là xác suất đã calibrated. Có timeout/retry bounded, error classes,
 request byte ceiling và usage khi provider trả. BGE lazy loader cần local assets
 đã được phê duyệt, pinned revision, CPU float32/GPU configuration; không tự tải.
@@ -81,10 +81,10 @@ chưa xác minh. Coverage tự động trong gate là extracted-concept scope, k
 
 ## Mức kiểm chứng hiện có
 
-296 tests đạt, 2 opt-in smoke tests skip trong default suite. PDF fixture thực và
-thuật toán chạy local; Gemini transport và BGE loader được inject trong unit tests.
-Real Gemini E2E smoke đã pass qua extraction, fixture retrieval, summary và gate với
-`gemini-3.5-flash-lite`; artifact `needs_review` đúng policy. Chưa có real BGE, pilot
+349 tests đạt, 3 opt-in smoke tests skip trong default suite. PDF fixture thực và
+thuật toán chạy local; OpenAI transport và BGE loader được inject trong unit tests.
+Real OpenAI smoke chưa chạy trong đợt chuyển đổi vì cần key và phát sinh chi phí.
+Chưa có real BGE, pilot
 corpus, human gold hay learner efficacy study. Không thay thế
 production authentication/transaction hoặc chứng minh research targets bằng fixture.
 

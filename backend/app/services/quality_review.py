@@ -79,7 +79,7 @@ def build_quality_review(
     exact_texts = {normalized_text(value) for ref in refs for value in (ref.quote, *sentences(ref.quote))}
     if all(normalized_text(claim) in exact_texts for claim in claims):
         # The existing deterministic AI Core check already establishes full
-        # exact grounding. Do not spend an extra Gemini request or override it.
+        # exact grounding. Do not spend an extra provider request or override it.
         return None
     # Bound the extra provider call; don't silently truncate a quote/claim, which
     # would make evidence appear to mean something it did not say.

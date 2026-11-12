@@ -135,7 +135,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   async function generateDeck() {
     if (!token || busy || !hasChunks) return;
     if (!consent) {
-      setError("Cần xác nhận quyền sử dụng PDF và đồng ý gửi đoạn nguồn tới dịch vụ Gemini trước khi tạo thẻ.");
+      setError("Cần xác nhận quyền sử dụng PDF và đồng ý gửi đoạn nguồn tới dịch vụ OpenAI trước khi tạo thẻ.");
       return;
     }
     setBusy(true);
@@ -288,7 +288,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
     {hasChunks && showGenerator && <div id="flashcard-generator" className="rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="font-semibold text-fg">{cards.length ? "Bổ sung thẻ từ PDF" : "Tạo bộ thẻ tự động"}</p><p className="mt-1 text-sm leading-6 text-muted">AI tự lấy các đề mục và đoạn nguồn PDF; không cần chọn chủ đề. {cards.length < INITIAL_DECK_SIZE ? `Mục tiêu đủ ${INITIAL_DECK_SIZE} thẻ đầu tiên` : `Mỗi lần bổ sung tối đa ${ADDITIONAL_CARDS_PER_BATCH} thẻ mới`}, chỉ tính thẻ đã được kiểm định.</p></div>
-        <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">Có thể phát sinh chi phí Gemini</span>
+        <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">Có thể phát sinh chi phí OpenAI</span>
       </div>
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6 text-fg">
         <input type="checkbox" className="mt-1.5 h-4 w-4 shrink-0 accent-violet-700" checked={consent} onChange={event => setConsent(event.target.checked)} disabled={busy}/>
@@ -298,7 +298,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
         <button className="btn-primary min-h-11" type="button" disabled={!consent || busy || loading || !token} onClick={() => void generateDeck()}><UiIcon name="sparkles" size={18}/>{busy ? `Đang tạo ${progress.attempted}/${progress.limit} lượt...` : cards.length ? `Tạo thêm tối đa ${cards.length < INITIAL_DECK_SIZE ? INITIAL_DECK_SIZE - cards.length : ADDITIONAL_CARDS_PER_BATCH} thẻ AI` : `Tạo tối đa ${INITIAL_DECK_SIZE} thẻ AI`}</button>
         {busy && <button type="button" className="btn-secondary min-h-11" onClick={() => { stopRef.current = true; }}>Dừng sau lượt hiện tại</button>}
       </div>
-      {busy && <p className="mt-3 text-sm text-muted" role="status">Đã thực hiện {progress.attempted}/{progress.limit} lượt tạo; có thêm {progress.accepted} thẻ đạt kiểm định. Có thể mất thời gian vì mỗi lượt gọi Gemini tạo một thẻ.</p>}
+      {busy && <p className="mt-3 text-sm text-muted" role="status">Đã thực hiện {progress.attempted}/{progress.limit} lượt tạo; có thêm {progress.accepted} thẻ đạt kiểm định. Có thể mất thời gian vì mỗi lượt gọi OpenAI tạo một thẻ.</p>}
     </div>}
     {!hasChunks && !loading && <p className="rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning" role="status">PDF chưa được xử lý thành đoạn nguồn. Hoàn tất xử lý tài liệu trước khi tạo Flashcard.</p>}
     {notice && <p className="rounded-xl border border-line bg-surface-2 p-3 text-sm text-fg" role="status">{notice}</p>}

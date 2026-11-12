@@ -85,7 +85,7 @@ function LearningCard({ item }: { item: LearningArtifact }) {
     <div className="space-y-5 p-5 sm:p-6">
       {item.status !== "accepted" ? <div className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100" role="status">
         <p className="font-semibold">Nội dung chưa sẵn sàng để sử dụng.</p>
-        <p>Học liệu đã được tạo nhưng chưa hoàn tất hoặc chưa vượt Quality Gate. Chủ đề do Gemini gợi ý không đảm bảo học liệu đạt kiểm định bằng chứng từ PDF.</p>
+        <p>Học liệu đã được tạo nhưng chưa hoàn tất hoặc chưa vượt Quality Gate. Chủ đề do OpenAI gợi ý không đảm bảo học liệu đạt kiểm định bằng chứng từ PDF.</p>
         {warnings.length > 0 && <ul className="mt-2 list-disc pl-5">{warnings.map((reason, i) => <li key={i}>{reason}</li>)}</ul>}
         <p className="mt-2 font-medium">Điểm chất lượng (DQS): {item.dqs == null ? "Chưa tính được" : `${(item.dqs * 100).toFixed(0)}%`}.</p>
         {missingMetrics.length > 0 && <p className="mt-1">Chưa đánh giá được: {missingMetrics.join(", ")}.</p>}
@@ -178,30 +178,30 @@ export function DocumentLearning({ documentId, hasChunks, fixedKind }: { documen
   async function suggestTopicsByAI() {
     if (!token || suggestingAI || busy || !hasChunks) return;
     if (!consent) {
-      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu Gemini gợi ý.");
+      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu OpenAI gợi ý.");
       return;
     }
     setSuggestingAI(true);
     setError(null);
     setTopicNote("");
     try {
-      // Existing /retrieval/answer endpoint: Gemini, actual PDF passages,
+      // Existing /retrieval/answer endpoint: OpenAI, actual PDF passages,
       // source IDs checked in FastAPI; not an unverified client-side mock.
       const answer = await api.answerQuestion(token, documentId, aiTopicRequest());
       if (!answer.citations?.length) {
-        setTopicNote("Gemini không tìm được bằng chứng đủ rõ để đề xuất chủ đề. Hãy chọn từ các mục trong PDF.");
+        setTopicNote("OpenAI không tìm được bằng chứng đủ rõ để đề xuất chủ đề. Hãy chọn từ các mục trong PDF.");
         return;
       }
       const suggestions = parseAiTopicSuggestions(answer.answer);
       if (!suggestions.length) {
-        setTopicNote("Gemini không trả danh sách chủ đề phù hợp. Bạn có thể dùng gợi ý có sẵn hoặc nhập thủ công.");
+        setTopicNote("OpenAI không trả danh sách chủ đề phù hợp. Bạn có thể dùng gợi ý có sẵn hoặc nhập thủ công.");
         return;
       }
       setTopicOptions((previous) => mergeTopicSuggestions(suggestions, previous));
-      setTopicNote(`Đã thêm gợi ý Gemini, dựa trên ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để học.`);
+      setTopicNote(`Đã thêm gợi ý OpenAI, dựa trên ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để học.`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) signOut();
-      else setError(learningErrorMessage(e, "Không thể lấy gợi ý Gemini. Bạn vẫn có thể chọn chủ đề từ PDF."));
+      else setError(learningErrorMessage(e, "Không thể lấy gợi ý OpenAI. Bạn vẫn có thể chọn chủ đề từ PDF."));
     } finally {
       setSuggestingAI(false);
     }
@@ -252,13 +252,13 @@ export function DocumentLearning({ documentId, hasChunks, fixedKind }: { documen
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label htmlFor="learning-suggestions" className="input-label m-0">Chủ đề gợi ý của bài</label>
           <button type="button" className="btn-secondary text-xs" disabled={!hasChunks || !token || busy || suggestingAI || loadingTopics || !consent} onClick={() => void suggestTopicsByAI()}>
-            <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ Gemini..." : "AI đề xuất thêm"}
+            <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ OpenAI..." : "AI đề xuất thêm"}
           </button>
         </div>
         <TopicPicker id="learning-suggestions" value={topic} options={topicOptions}
           placeholder={loadingTopics ? "Đang đọc đề mục PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Chưa có đề mục phù hợp — hãy nhập bên dưới"}
           disabled={!topicOptions.length || busy || suggestingAI} onChange={selectTopic}/>
-        <p className="text-xs leading-6 text-muted dark:text-slate-300">Gợi ý mặc định lấy từ đề mục và nội dung PDF. Nhấn “AI đề xuất thêm” để Gemini gợi ý dựa trên nguồn đã truy xuất (có thể phát sinh chi phí).</p>
+        <p className="text-xs leading-6 text-muted dark:text-slate-300">Gợi ý mặc định lấy từ đề mục và nội dung PDF. Nhấn “AI đề xuất thêm” để OpenAI gợi ý dựa trên nguồn đã truy xuất (có thể phát sinh chi phí).</p>
         {topicNote && <p className="text-xs leading-6 text-primary dark:text-violet-200" role="status">{topicNote}</p>}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

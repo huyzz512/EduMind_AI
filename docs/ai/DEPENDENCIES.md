@@ -10,9 +10,9 @@ Không thay Python/PATH hay cấu hình hệ thống.
 | Pydantic | >=2.10,<3 | 2.14.1 | Models, schema exports và serialization |
 | PyMuPDF | >=1.26,<2 | 1.28.2 | PDF tự sinh thật: Việt/English, nhiều trang, hỏng/scan/password/layout |
 | NumPy | >=2,<3 | 2.5.4 | Local vectors/search và validation |
-| pytest | >=8.3,<10; test extra | 9.1.1 | 296 passed, 2 skipped |
+| pytest | >=8.3,<10; test extra | 9.1.1 | 349 passed, 3 skipped |
 | FlagEmbedding | optional embedding extra | Chưa cài/xác minh | Fake loader tests; real BGE smoke chờ approved assets/runtime |
-| Gemini REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests và bounded real E2E smoke với gemini-3.5-flash-lite đã pass đến Quality Gate |
+| OpenAI Responses REST | Python stdlib HTTP | Không cần SDK dependency | Injected HTTP tests; real smoke là opt-in và chưa chạy trong đợt chuyển đổi này |
 | OCR engine | Chưa thêm | Không có | Chỉ detection; opt-in OCR trả ocr_unavailable |
 | PostgreSQL/pgvector | Ngoài AI package | Không triển khai | Đại cung cấp adapter và schema/migrations |
 
@@ -26,14 +26,14 @@ công cần chốt riêng versions/wheels/device và snapshot runtime phù hợp
 
 AIConfig đọc `EDUMIND_AI_*` khi caller gọi `from_env()`; không tự nạp .env.
 Default: max bytes 50 MiB, max pages 500, chunk target/max 512 words, overlap 64,
-OCR false, default LLM model gemini-3.5-flash-lite, timeout 30s, retries 2, embedding
+OCR false, default LLM model gpt-6.1-sol, timeout 30s, retries 2, embedding
 model BAAI/bge-m3 và batch 8. Chưa tuning. Pipeline chunker kế thừa chunk policy từ
 recorded AIConfig khi không truyền ChunkConfig riêng. CLI flags/config override
 được mô tả tại [CLI_GUIDE.md](CLI_GUIDE.md).
 
-GeminiProviderConfig tách credentials: GEMINI_API_KEY hoặc GOOGLE_API_KEY; model,
-timeout và retries lấy các biến tương ứng. API key dùng SecretStr, exclude khỏi
-serialization/repr. Request ceiling mặc định 1 MiB và output cap 4096 model tokens;
+OpenAIProviderConfig tách credential `OPENAI_API_KEY`; model, base URL, timeout và
+retries lấy các biến tương ứng. API key dùng SecretStr, exclude khỏi
+serialization/repr. Request ceiling mặc định 2 MiB và output cap 4096 model tokens;
 request byte limit là guard engineering, không thay token budget thật của model.
 Tên model đề xuất không chứng minh tài khoản có access hoặc endpoint còn khả dụng.
 

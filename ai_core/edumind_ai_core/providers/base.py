@@ -26,6 +26,8 @@ class ProviderMetadata(ContractModel):
     input_tokens: NonNegativeInt | None = None
     output_tokens: NonNegativeInt | None = None
     total_tokens: NonNegativeInt | None = None
+    cached_input_tokens: NonNegativeInt | None = None
+    reasoning_tokens: NonNegativeInt | None = None
     provider_response_id: str | None = None
 
 

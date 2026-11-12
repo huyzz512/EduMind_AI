@@ -7,7 +7,7 @@ import type { AIUsageReport } from "@/lib/types";
 
 // HttpOnly cookie authentication. This marker is NOT a secret or a JWT.
 export const SESSION_AUTH_MARKER = "@browser-session";
-// NEXT_PUBLIC_* are public; never put DB passwords, JWT signing keys or Gemini secrets here.
+// NEXT_PUBLIC_* are public; never put DB passwords, JWT signing keys or OpenAI secrets here.
 const BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000/api/v1"
 ).replace(/\/$/, "");
@@ -238,7 +238,7 @@ export const api = {
     });
   },
 
-  /** Gemini answers only when user explicitly agrees to external processing. */
+  /** OpenAI answers only when user explicitly agrees to external processing. */
   answerQuestion(token: string, docId: string, query: string): Promise<CitedAnswer> {
     return request<CitedAnswer>("/retrieval/answer", {
       method: "POST", token,
@@ -275,7 +275,7 @@ export const api = {
       return await send(body);
     } catch (error) {
       // Retry ONLY when Pydantic explicitly rejected the optional unknown field.
-      // Such a request is rejected before any AI call: no duplicate Gemini charge.
+      // Such a request is rejected before any AI call: no duplicate OpenAI charge.
       if (variationIndex > 0 && error instanceof ApiError && error.status === 422
         && error.validationIssues.some(issue => issue.field === "body.variation_index" && issue.type === "extra_forbidden")) {
         return send(base);

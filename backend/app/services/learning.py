@@ -196,7 +196,7 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
         evidence_ids = {eid for unit in valid_units for eid in unit.evidence_ids}
         evidence = tuple(ref for ref in extracted.evidence if ref.evidence_id in evidence_ids)
         if not valid_units:
-            # Diagnostic metadata only: never log private PDF snippets or Gemini output.
+            # Diagnostic metadata only: never log private PDF snippets or model output.
             logger.warning(
                 "knowledge_extraction_no_valid_units document_id=%s unit_statuses=%s issue_codes=%s prompt_version=%s",
                 document.id,

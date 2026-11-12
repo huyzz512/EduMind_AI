@@ -4,7 +4,7 @@ The document's **AI v2** tab supports **Hỏi đáp có nguồn**. Prepare valid
 knowledge first, enter a question (2–1000 characters), opt in to external AI
 processing, then submit. The worker adds missing local BGE vectors, combines
 PostgreSQL FTS and pgvector top-20 retrieval with RRF, reranks locally, and selects
-up to four passages within a Gemini-counted 4000-token source budget. The complete
+up to four passages within a provider-budgeted 4000-token source budget. The complete
 QA prompt has a separate model profile budget check. Query, generation, judge,
 and critic calls run only for an explicit consented job.
 
@@ -15,7 +15,7 @@ Insufficient evidence produces a fixed abstention, accepted-answer count zero,
 and no fabricated quality score. Unknown/unaccepted model content stays private.
 Queue leases, cancellation, idempotency and existing per-owner limits apply.
 Changing the question changes the browser retry key without storing its text in
-sessionStorage. Physical Gemini calls retain the existing usage instrumentation.
+sessionStorage. Physical OpenAI calls retain the existing usage instrumentation.
 
 ## Local model setup
 
@@ -38,7 +38,7 @@ AI_V2_QA_TOKEN_BUDGET=4000
 AI_V2_QA_MIN_RELEVANCE=0.5
 ```
 
-Queue, generation, real BGE and Gemini must also be configured. Recreate backend
+Queue, generation, real BGE and OpenAI must also be configured. Recreate backend
 and v2-worker after changing settings. Weights are mounted read-only, outside
 images. The worker checks hashes and loads both models once, then advertises a
 separate `v2_qa` heartbeat. API submissions require that heartbeat. Status checks
@@ -57,7 +57,7 @@ the model name or from an English synthetic smoke check.
 
 `tools/check_qa_local.py` is an explicitly enabled real local-model/pgvector/FTS
 engineering smoke check. It uses synthetic data and a labelled test token counter;
-it makes no Gemini calls. It creates unique tables in a disposable PostgreSQL
+it makes no OpenAI calls. It creates unique tables in a disposable PostgreSQL
 schema inside a transaction and rolls back the entire schema on exit. Set
 `QA_SMOKE_ALLOW_TEMP_SCHEMA=true` only when deliberately running this check.
 

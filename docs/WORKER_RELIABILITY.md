@@ -7,7 +7,7 @@
 - PDF có worker độc lập, lease, heartbeat và retry hữu hạn cho lỗi tạm thời. Pages/chunks và trạng thái hoàn tất được commit cùng transaction. Job `running` cũ chưa có lease được worker nhận lại.
 - Upload cùng owner được tuần tự hóa bằng khóa row user trước khi kiểm tra hash, tương thích database đã có bản sao lịch sử. Không xóa/gộp tài liệu cũ. Các writer ngoài API cũng phải tuân thủ cơ chế này.
 - Giới hạn mặc định: 8 job v2 đang chờ/chạy và 100 job có xử lý AI ngoài trong 24 giờ trên mỗi user. Idempotent replay vẫn được trả về khi đã chạm giới hạn. Đây là giới hạn số job, không phải giới hạn chi phí tiền tệ; retry của một job vẫn có giới hạn riêng.
-- `LEARNING_LLM_MODEL` áp dụng cho v2 generation/critic; extraction vẫn dùng `LLM_MODEL`. Thay model học tập không tự làm mất preparation cache.
+- `LEARNING_LLM_MODEL` áp dụng cho v2 generation, `REVIEW_LLM_MODEL` áp dụng cho critic/revision, còn extraction dùng `LLM_MODEL`. Thay model học tập không tự làm mất preparation cache.
 - Metadata MCQ được ghi theo lượt gọi thực, gồm các lượt tạo/kiểm định bị loại trong batch hoàn tất; không nhân bản draft call theo số câu được chấp nhận. Lượt upstream lỗi chưa trả usage vẫn không có số token để thống kê.
 - API preparations gom các truy vấn đếm theo state; UI phân biệt feature flag và heartbeat worker thật, hiển thị các mốc xử lý thay vì trạng thái cố định.
 
@@ -24,7 +24,7 @@ docker compose --env-file .env.docker -f infra/docker/compose.full.yml --profile
 docker compose --env-file .env.docker -f infra/docker/compose.full.yml --profile v2 up -d
 ```
 
-Chỉ dùng profile `v2` khi đã chủ động bật các flag tương ứng trong `.env.docker`. Không tự bật generation/preparation hoặc gọi Gemini trong đợt sửa mã này. Nếu chưa dùng v2, bỏ `--profile v2`; `pdf-worker` vẫn chạy để xử lý upload.
+Chỉ dùng profile `v2` khi đã chủ động bật các flag tương ứng trong `.env.docker`. Không tự bật generation/preparation hoặc gọi OpenAI khi chưa cấu hình ngân sách. Nếu chưa dùng v2, bỏ `--profile v2`; `pdf-worker` vẫn chạy để xử lý upload.
 
 `backend.Dockerfile` là nguồn build chính, cài Redis client từ `backend/pyproject.toml`. `backend.redisfix.Dockerfile` chỉ còn là wrapper kiểm tra image gốc; không cài thêm bộ dependency khác. Wrapper phải được build với tên image đầu ra khác image gốc.
 

@@ -66,19 +66,21 @@ class Settings(BaseSettings):
 
     # Step 8: never auto-call paid model; fixture is explicit and blocked in production.
     llm_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
-    gemini_api_key: str | None = None  # secret only in backend/.env; never expose in responses
-    llm_model: str = "gemini-2.5-flash"
+    openai_api_key: str | None = None  # secret only in backend/.env; never expose in responses
+    openai_base_url: str = "https://api.openai.com/v1"
+    llm_model: str = "gpt-6.1-sol"
     # User-facing learning and retrieval may use a different model without
     # invalidating knowledge prepared with llm_model.
     learning_llm_model: str | None = None
-    # Additional Gemini verification pass. Disabled unless explicitly opted in.
+    review_llm_model: str = "gpt-6-astra"
+    # Additional independent verification pass. Disabled unless explicitly opted in.
     # If enabled, consent from the learning request is still required.
     quality_semantic_review_enabled: bool = False
     # V2 is opt-in. Platform readiness is separate from feature selection.
     ai_pipeline_v2_enabled: bool = False
     # Durable PostgreSQL queue with optional Redis wakeups.
     ai_v2_queue_enabled: bool = False
-    # Stage 3: explicit opt-in to paid Gemini preparation via the queued worker.
+    # Stage 3: explicit opt-in to paid OpenAI preparation via the queued worker.
     ai_v2_preparation_enabled: bool = False
     # Stage 3B opt-in; does NOT switch the user-facing v1 endpoints.
     ai_v2_generation_enabled: bool = False

@@ -283,7 +283,7 @@ def test_learning_model_is_used_without_changing_extraction_model(v2_env):
     settings = v2_env[2].model_copy(update={'learning_llm_model': 'learning-model'})
     service = _real_generator(settings)
     assert service.profiles['summary'].model == 'learning-model'
-    assert service.profiles['critic'].model == 'learning-model'
+    assert service.profiles['critic'].model == settings.review_llm_model
     assert service.profiles['extraction'].model == settings.llm_model
 
 

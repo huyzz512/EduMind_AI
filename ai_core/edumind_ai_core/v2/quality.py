@@ -64,7 +64,7 @@ class ProviderSemanticJudge:
                                              "Return one verdict per claim ID and no extra IDs."),
                          user_data={"claims": [c.model_dump() for c in claims],
                                     "evidence": {eid: evidence[eid] for eid in sorted(cited)}},
-                         response_schema=_VerdictBatch.model_json_schema(), prompt_version="v2-entailment-1")
+                         response_schema=_VerdictBatch.model_json_schema(), prompt_version="v3-entailment-openai-1")
         result = self.provider.generate("critic", req)
         self.last_run = result.metadata
         batch = StructuredOutputParser().parse(result.text, _VerdictBatch)
@@ -90,7 +90,7 @@ class ProviderPedagogicalCritic:
                          user_data={"artifact": artifact.model_dump(mode="json"),
                                     "source_claims": list(source_claims)},
                          response_schema=CriticScores.model_json_schema(),
-                         prompt_version="v2-pedagogical-critic-1")
+                         prompt_version="v3-pedagogical-critic-openai-1")
         result = self.provider.generate("critic", req)
         self.last_run = result.metadata
         return StructuredOutputParser().parse(result.text, CriticScores)

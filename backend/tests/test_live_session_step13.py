@@ -1,6 +1,6 @@
 """Test persistent HttpOnly browser sessions using isolated SQLite only.
 
-No connection to a real PostgreSQL DB and no Gemini/BGE calls.
+No connection to a real PostgreSQL DB and no OpenAI/BGE calls.
 """
 import jwt
 import pytest

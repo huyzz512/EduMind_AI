@@ -1,6 +1,6 @@
 """Opt-in real local QA retrieval smoke check with disposable synthetic PostgreSQL tables.
 
-No Gemini calls. All database work is inside an outer transaction rolled back on
+No OpenAI calls. All database work is inside an outer transaction rolled back on
 exit (including schema DDL). Never reads or changes existing application tables.
 Run in the v2-worker image with mounted local models and its database environment.
 """
@@ -24,7 +24,7 @@ from edumind_ai_core.v2.retrieval import HybridRetriever
 
 
 class SyntheticCounter:
-    # Explicitly labelled engineering test counter, never a Gemini token metric.
+    # Explicitly labelled engineering test counter, never a provider billing metric.
     model = "synthetic-whitespace-smoke-only"
     def count(self, value):
         return len(value.split())
@@ -89,7 +89,7 @@ def main():
                         pass
                     else:
                         raise AssertionError("Foreign document was not denied")
-                result=dict(status="passed",synthetic=True,gemini_calls=0,local_model_load_seconds=round(loaded,2),
+                result=dict(status="passed",synthetic=True,openai_calls=0,local_model_load_seconds=round(loaded,2),
                     total_seconds=round(perf_counter()-started,2),embedding_revision=metadata.model_revision,
                     reranker_revision=reranker.revision,selected_chunks=len(context.passages),
                     checks=["real_bge_index","idempotent_index","pgvector","postgres_fts","real_cross_encoder",

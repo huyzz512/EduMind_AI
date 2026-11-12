@@ -53,10 +53,24 @@ def emit_provider_call(event: ProviderCallEvent) -> None:
 
 
 def usage_fields(body: bytes) -> dict:
-    """Extract numeric usage only, including incomplete/blocked HTTP 200 responses."""
+    """Extract numeric usage from OpenAI Responses or legacy provider payloads."""
     import json
     try:
-        usage = json.loads(body).get("usageMetadata")
+        data = json.loads(body)
+        usage = data.get("usage")
+        if isinstance(usage, dict):
+            input_details = usage.get("input_tokens_details") or {}
+            output_details = usage.get("output_tokens_details") or {}
+            values = {
+                "input_tokens": usage.get("input_tokens"),
+                "output_tokens": usage.get("output_tokens"),
+                "total_tokens": usage.get("total_tokens"),
+                "cached_input_tokens": input_details.get("cached_tokens"),
+                "thinking_tokens": output_details.get("reasoning_tokens"),
+            }
+            return {name: value for name, value in values.items()
+                    if type(value) is int and value >= 0}
+        usage = data.get("usageMetadata")
         if not isinstance(usage, dict):
             return {}
         names = {"promptTokenCount": "input_tokens", "candidatesTokenCount": "output_tokens",

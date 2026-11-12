@@ -1,4 +1,4 @@
-"""Offline v2 stage-3 preparation/ACL tests. Never call external Gemini."""
+"""Offline v2 stage-3 preparation/ACL tests. Never call external OpenAI."""
 from hashlib import sha256
 from unittest.mock import patch
 
@@ -33,8 +33,8 @@ def v2_env(tmp_path):
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     settings = Settings(_env_file=None, environment='test', upload_dir=tmp_path,
                         ai_v2_queue_enabled=True, ai_v2_preparation_enabled=True,
-                        llm_mode='real_model', gemini_api_key='test-only-not-real',
-                        bge_model_revision='test-bge-revision', llm_model='gemini-test',
+                        llm_mode='real_model', openai_api_key='test-only-not-real',
+                        bge_model_revision='test-bge-revision', llm_model='openai-test',
                         jwt_secret_key='test-only-32-byte-secret-key-value')
     with factory() as db:
         a = User(email='stage3-a@v2.test', full_name='Alpha', password_hash=hash_password('password123'))
@@ -95,7 +95,7 @@ def test_preparation_repository_versioned_atomic_cache(v2_env):
         d=db.get(Document,doc)
         identity=PreparationIdentity(document_id=doc, document_hash=d.sha256,
             chunking_version='structure-v1', embedding_revision='test-revision',
-            extraction_model='gemini-test', extraction_prompt_version='test-prompt')
+            extraction_model='openai-test', extraction_prompt_version='test-prompt')
         repository=PostgresPreparationRepository(db,identity)
         output=PreparationOutput(identity=identity, status='insufficient_knowledge',
                                  units=(), evidence=(), provider_runs=())

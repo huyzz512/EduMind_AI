@@ -166,7 +166,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   async function suggestTopicsByAI() {
     if (!token || loading || suggestingAI || !hasChunks) return;
     if (!consent) {
-      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu Gemini gợi ý.");
+      setError("Hãy đồng ý gửi đoạn trích PDF tới dịch vụ AI trước khi yêu cầu OpenAI gợi ý.");
       return;
     }
     setSuggestingAI(true);
@@ -175,7 +175,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     try {
       const answer = await api.answerQuestion(token, documentId, aiTopicRequest());
       if (!answer.citations?.length) {
-        setTopicNote("Gemini không có trích dẫn nguồn đủ rõ để đề xuất chủ đề. Bạn vẫn có thể chọn đề mục trong PDF.");
+        setTopicNote("OpenAI không có trích dẫn nguồn đủ rõ để đề xuất chủ đề. Bạn vẫn có thể chọn đề mục trong PDF.");
         return;
       }
       const suggestions = parseAiTopicSuggestions(answer.answer);
@@ -184,7 +184,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         return;
       }
       setTopicOptions(previous => mergeTopicSuggestions(suggestions, previous));
-      setTopicNote(`Đã thêm gợi ý Gemini từ ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để tạo câu hỏi.`);
+      setTopicNote(`Đã thêm gợi ý OpenAI từ ${answer.citations.length} đoạn nguồn. Hãy chọn một chủ đề để tạo câu hỏi.`);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) signOut();
       else setError(learningErrorMessage(e, "Không lấy được gợi ý chủ đề AI."));
@@ -251,7 +251,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
               token, documentId, "mcq", queryForAttempt(attempt), topic.trim(), consent, attempt,
             );
           } catch (err) {
-            // 409 (no validated evidence) is not resolved by repeating Gemini.
+            // 409 (no validated evidence) is not resolved by repeating OpenAI.
             failure = learningErrorMessage(err, "AI không tạo được câu hỏi.");
             break;
           }
@@ -338,13 +338,13 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="input-label" htmlFor="quiz-suggestions">Chủ đề gợi ý của bài</label>
             <button type="button" className="btn-secondary text-xs" disabled={loading || suggestingAI || loadingTopics || !hasChunks || !token || !consent} onClick={() => void suggestTopicsByAI()}>
-              <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ Gemini..." : "AI đề xuất thêm"}
+              <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ OpenAI..." : "AI đề xuất thêm"}
             </button>
           </div>
           <TopicPicker id="quiz-suggestions" value={topic} options={topicOptions}
             placeholder={loadingTopics ? "Đang đọc PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Không có gợi ý — hãy nhập thủ công"}
             disabled={loading || suggestingAI || !topicOptions.length} onChange={selectTopic}/>
-          <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để Gemini gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
+          <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để OpenAI gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
           {topicNote && <p role="status" className="mt-2 text-xs leading-6 text-primary dark:text-violet-200">{topicNote}</p>}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

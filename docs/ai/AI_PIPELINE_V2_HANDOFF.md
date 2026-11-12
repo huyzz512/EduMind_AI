@@ -7,7 +7,7 @@ Ngày bàn giao: 29/10/2026. Đây là module **opt-in** trong `ai_core/edumind_
 1. Backend xác thực user, quyền đối với document, quyền đưa trích đoạn tới AI ngoài và `document_hash` hiện tại. Không lấy `authorized_document_ids` hoặc `allow_external_processing` trực tiếp từ client mà không kiểm chứng.
 2. Document worker tạo các `SourceChunk` bất biến, embedding, rồi gọi `KnowledgePreparer.prepare(PreparationInput)`. `PreparationIdentity.cache_key` gồm document ID/hash, chunking version, embedding revision, extraction model/prompt và contract/pipeline version. Repository phải lưu nguyên tử, có unique key và lock/idempotency phân tán; `MemoryPreparationRepository` chỉ phục vụ test và **không** chống hai worker cùng gọi provider.
 3. Generation worker đọc `PreparationOutput` tương thích phiên bản. Với QA, gọi `HybridRetriever.retrieve` với document IDs đã ACL trong SQL, `source_revision=document_hash`, model token counter và reranker đã warm. `ScopedDenseSearcher` và `ScopedLexicalSearcher` đều phải lọc owner/document trong truy vấn SQL trước khi trả top 20; kiểm tra scope lần nữa trong Python không thay thế ACL SQL. PostgreSQL FTS adapter, pgvector adapter và local model deployment thuộc Đại.
-4. Gọi `TaskSpecificGenerator.generate` cho summary/flashcard/mindmap/QA hoặc `generate_mcq_batch` cho quiz nhiều câu. Cần `TaskProvider`, `GeminiTokenCounter` đúng model, profiles theo task và `QualityRunner(QualityGateV2(judge, critic), reviser)`; nếu không có judge/critic, kết quả là `needs_review`, không được phục vụ.
+4. Gọi `TaskSpecificGenerator.generate` cho summary/flashcard/mindmap/QA hoặc `generate_mcq_batch` cho quiz nhiều câu. Cần `TaskProvider`, `OpenAITokenCounter` đúng model, profiles theo task và `QualityRunner(QualityGateV2(judge, critic), reviser)`; nếu không có judge/critic, kết quả là `needs_review`, không được phục vụ.
 5. Lưu `GenerationOutput.artifact`, `validation`, `provider_runs` thành một transaction tương ứng job. Chỉ serve bằng `public_artifact(artifact, validation)` khi status `accepted`; đáp án và lời giải MCQ phải nằm trong API nội bộ/teacher/submission flow, không đưa vào pre-submission response. Backend cần kiểm tra quyền một lần nữa khi GET artifact.
 
 ## Mapping dữ liệu và phiên bản
@@ -26,7 +26,7 @@ Ngày bàn giao: 29/10/2026. Đây là module **opt-in** trong `ai_core/edumind_
 ## Retry, token và serving
 
 - `TaskProvider` mặc định background retry = 0; worker của Đại sở hữu tối đa 2 lần retry có backoff/jitter/Retry-After. QA cho phép tối đa 1 inline retry. Không lồng worker retry với provider retry mà không tính tổng attempt/cost.
-- `GeminiTokenCounter.count_request` dùng `models.countTokens` trên cấu trúc request thật (system instruction và user content); `check_request_budget` chặn khi input vượt `context_tokens` hoặc input + `max_output_tokens` vượt `context_window_tokens`. Schema JSON và future thinking/output không nằm trong token count; đo usageMetadata thực tế và hiệu chỉnh profile qua benchmark.
+- `OpenAITokenCounter.count_request` ước lượng bảo thủ từ toàn bộ instruction, input và schema để chặn trước khi gọi; `check_request_budget` chặn khi input vượt `context_tokens` hoặc input + `max_output_tokens` vượt `context_window_tokens`. Usage thực tế từ Responses API là số liệu chuẩn để hiệu chỉnh profile qua benchmark.
 - Profile mặc định là điểm khởi đầu, không phải tối ưu đã chứng minh. Model có thể thay đổi; pin ID/revision và kiểm tra availability trước rollout. Quota/rate limit và error upstream cần mapping tại job/API, không trả generic 500.
 - `public_artifact` chỉ tạo safe view; việc ngăn học viên truy cập trực tiếp DB, endpoint chấm điểm hoặc artifact nội bộ vẫn là trách nhiệm platform.
 
@@ -40,6 +40,6 @@ Ngày bàn giao: 29/10/2026. Đây là module **opt-in** trong `ai_core/edumind_
 
 ## Hợp đồng kiểm thử chung
 
-Chạy offline: `D:\EduMind_AI\.venv\Scripts\python.exe -m pytest ai_core/tests -q`. Smoke thật: chạy `ai_core/tests/test_real_gemini.py` với `EDUMIND_RUN_REAL_GEMINI=1` và khóa Gemini được nạp trong process, chỉ dùng dữ liệu tổng hợp. Không bật marker thật trong CI mặc định. Trước release cần test migration, concurrency/idempotency, ACL xuyên tenant, worker recovery, serving MCQ, rollback, load P95 và đánh giá mù có người chấm trên PDF thực.
+Chạy offline: `D:\EduMind_AI\.venv\Scripts\python.exe -m pytest ai_core/tests -q`. Smoke thật: chạy `ai_core/tests/test_real_openai.py` với `EDUMIND_RUN_REAL_OPENAI=1` và `OPENAI_API_KEY` được nạp trong process, chỉ dùng dữ liệu tổng hợp. Không bật marker thật trong CI mặc định. Trước release cần test migration, concurrency/idempotency, ACL xuyên tenant, worker recovery, serving MCQ, rollback, load P95 và đánh giá mù có người chấm trên PDF thực.
 
 Benchmark CLI: `python -m edumind_ai_core.v2.evaluation <manifest.json> <output_dir_mới>`. `gold_ref` của case đã human-reviewed là đường dẫn tương đối với thư mục manifest, phải tồn tại và khớp `gold_sha256`; case còn draft không được tính vào `gold_coverage`. CLI từ chối ghi đè report cũ.

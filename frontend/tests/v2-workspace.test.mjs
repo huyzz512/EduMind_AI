@@ -16,7 +16,7 @@ test('AI v2 preview has isolated tab and authenticated owner-scoped API routes',
   assert.match(api, /credentials: "include"/);
 });
 
-test('AI v2 UI requires explicit consent and never auto-sends Gemini job', () => {
+test('AI v2 UI requires explicit consent and never auto-sends OpenAI job', () => {
   const component=file('components/document-v2-lab.tsx');
   assert.match(component,/!consent/);
   assert.match(component,/crypto\.randomUUID\(\)/);

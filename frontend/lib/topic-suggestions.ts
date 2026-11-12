@@ -4,7 +4,7 @@ import { aiServiceErrorMessage } from "@/lib/ai-errors";
 /**
  * Topic candidates are extracted from the user's actual PDF metadata/text.
  * These are suggestions, NOT independently verified AI-generated facts.
- * Gemini suggestions use the existing cited-answers API, opt-in only.
+ * OpenAI suggestions use the existing cited-answers API, opt-in only.
  */
 export function cleanTopic(raw: string): string {
   return raw
@@ -64,7 +64,7 @@ export function buildTopicSuggestions(
 }
 
 /**
- * Parse numbered/bullet lines from the existing real Gemini cited answer.
+ * Parse numbered/bullet lines from the existing real OpenAI cited answer.
  * Caller MUST require at least one backend-validated citation before using this.
  */
 export function parseAiTopicSuggestions(answer: string): string[] {

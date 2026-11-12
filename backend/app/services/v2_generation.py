@@ -25,7 +25,8 @@ from edumind_ai_core.v2.contracts import (GenerationInput, GenerationOutput,
 from edumind_ai_core.v2.generation import TaskSpecificGenerator
 from edumind_ai_core.v2.provider import TaskProvider, default_profiles
 from edumind_ai_core.v2.quality import (ProviderPedagogicalCritic, ProviderSemanticJudge,
-                                        QualityGateV2, QualityRunner, public_artifact)
+                                        ProviderReviser, QualityGateV2, QualityRunner,
+                                        public_artifact)
 
 
 logger = logging.getLogger("edumind.v2.generation")
@@ -94,17 +95,23 @@ def verify_generation_job(db: Session, job_id: str, lease_token: str, *, lock: b
     return job
 
 
-def _real_generator(settings: Settings):
+def _real_generator(settings: Settings, prepared=None):
     # All calls use real model token counting. No fixture fallback and no blind
-    # judge: a second Gemini pass independently checks citations and pedagogy.
+    # Astra independently checks Sol-generated citations and pedagogy.
     profiles = default_profiles(generation_model=settings.learning_llm_model or settings.llm_model,
-                                extraction_model=settings.llm_model)
+                                extraction_model=settings.llm_model,
+                                review_model=settings.review_llm_model)
     # The durable worker owns retries; avoid multiplying paid calls inline.
     profiles["qa"] = profiles["qa"].model_copy(update={"max_retries": 0})
-    provider = TaskProvider(api_key=SecretStr(settings.gemini_api_key), profiles=profiles)
+    provider = TaskProvider(api_key=SecretStr(settings.openai_api_key), profiles=profiles,
+                            base_url=settings.openai_base_url)
+    counters = {task: provider.counter(task) for task in
+                ("qa", "summary", "flashcard", "mindmap", "mcq", "revision")}
+    reviser = (ProviderReviser(provider, profiles["revision"], counters["revision"], prepared)
+               if prepared is not None else None)
     quality = QualityRunner(QualityGateV2(judge=ProviderSemanticJudge(provider),
-                                           critic=ProviderPedagogicalCritic(provider)))
-    counters = {task: provider.counter(task) for task in ("qa", "summary", "flashcard", "mindmap", "mcq")}
+                                           critic=ProviderPedagogicalCritic(provider)),
+                            reviser=reviser)
     return TaskSpecificGenerator(provider=provider, counters=counters,
                                  profiles=profiles, quality=quality)
 
@@ -159,7 +166,7 @@ def generate_document(db: Session, document: Document, settings: Settings, *,
     started = perf_counter()
     if not settings.ai_v2_generation_enabled or not settings.ai_v2_queue_enabled:
         raise GenerationFailure("generation_not_enabled")
-    if settings.llm_mode != "real_model" or not settings.gemini_api_key:
+    if settings.llm_mode != "real_model" or not settings.openai_api_key:
         raise GenerationFailure("real_model_required")
     if document.sha256 != expected_sha256 or document.status != "processed":
         raise GenerationFailure("document_revision_changed")
@@ -194,7 +201,7 @@ def generate_document(db: Session, document: Document, settings: Settings, *,
     prepared, chunks = load_generation_sources(db, document, state, settings)
     if not update_stage(db, job_id, lease_token, stage="generation_and_quality", progress=40):
         raise GenerationFailure("job_cancelled_or_lease_lost")
-    service = generator if generator is not None else _real_generator(settings)
+    service = generator if generator is not None else _real_generator(settings, prepared=prepared)
     trace = getattr(getattr(service, "provider", None), "runs", None)
     trace_start = len(trace) if trace is not None else 0
     context, retrieval_trace = None, None

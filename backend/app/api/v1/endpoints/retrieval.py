@@ -136,14 +136,14 @@ def answer_from_document(
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> AnswerResponse:
-    """Retrieval + real Gemini, with source checking and explicit external processing consent.
+    """Retrieval + real OpenAI, with source checking and explicit external processing consent.
 
     No fixtures or silent model fallback, and no answer if context is insufficient.
     """
     if not data.allow_external_processing:
         raise HTTPException(status_code=403, detail="Explicit consent to external AI processing is required")
     if settings.llm_mode != "real_model" or settings.embedding_mode != "real_model":
-        raise HTTPException(status_code=503, detail="Configure real BGE-M3 and Gemini models first")
+        raise HTTPException(status_code=503, detail="Configure real BGE-M3 and OpenAI models first")
     found = search_documents(SearchRequest(
         query=data.query, document_ids=data.document_ids, top_k=data.top_k,
         token_budget=data.token_budget, min_similarity=data.min_similarity,

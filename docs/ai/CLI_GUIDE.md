@@ -74,25 +74,21 @@ for multiple documents. A verified quote does not prove answer correctness.
 Retrieval requires repeated `--allowed-document-id` values from a trusted caller;
 it cannot infer user authorization. Optional `--concept-id` intersects the scope.
 
-## Gemini real mode
+## OpenAI real mode
 
 Supply credentials in the process environment, never JSON files or Git:
-`GEMINI_API_KEY` (or `GOOGLE_API_KEY`). The default model is
-`gemini-3.5-flash-lite`; optionally override it with `EDUMIND_AI_LLM_MODEL`.
-`EDUMIND_AI_LLM_TIMEOUT_SECONDS`, `EDUMIND_AI_LLM_MAX_RETRIES`. Model choice and
-account access must be verified before inference. `--mode real` also requires
-`--allow-paid-inference` on extraction/generation/demo. CLI configuration does not
-approve commercial calls in an agent session; obtain that approval separately.
-The opt-in extraction smoke and a bounded synthetic E2E run through fixture retrieval,
-real summary generation and Quality Gate passed with `gemini-3.5-flash-lite` on
-16/10/2026. The candidate correctly remained `needs_review`; this does not authorize
-or substitute for a paid benchmark run.
+`OPENAI_API_KEY`. The default model is `gpt-6.1-sol`; optionally override it with
+`EDUMIND_AI_LLM_MODEL`. `OPENAI_BASE_URL` defaults to the official Responses API.
+`EDUMIND_AI_LLM_TIMEOUT_SECONDS` and `EDUMIND_AI_LLM_MAX_RETRIES` remain supported.
+`--mode real` also requires `--allow-paid-inference` on extraction/generation/demo.
+CLI configuration does not approve commercial calls in an agent session; obtain that
+approval separately. Requests use strict Structured Outputs and `store=false`.
 
 The opt-in transport/extraction smoke test is:
 
 ```powershell
-$env:EDUMIND_RUN_REAL_GEMINI = '1'
-& '.\.venv\Scripts\python.exe' -m pytest ai_core/tests/test_real_gemini.py -m real_api -q
+$env:EDUMIND_RUN_REAL_OPENAI = '1'
+& '.\.venv\Scripts\python.exe' -m pytest ai_core/tests/test_real_openai.py -m real_api -q
 ```
 
 Run only after authorizing its API cost and supplying credentials. It uses small
@@ -111,7 +107,7 @@ downloads weights. `embedding-build` and `retrieval-search` accept `--mode real`
 and `--device cpu` or a supported CUDA device string. Fixture and real index
 metadata are incompatible by design. Actual BGE inference remains unverified.
 
-For a real full demo, both Gemini access and approved local BGE assets are needed:
+For a real full demo, both OpenAI access and approved local BGE assets are needed:
 
 ```powershell
 & '.\.venv\Scripts\python.exe' -m edumind_ai_core demo --pdf approved-source.pdf --permission-confirmed --mode real --allow-paid-inference --output data/exports/real-demo-001

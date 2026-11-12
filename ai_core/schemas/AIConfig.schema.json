@@ -34,7 +34,7 @@
       "type": "integer"
     },
     "llm_model": {
-      "default": "gemini-3.5-flash-lite",
+      "default": "gpt-6.1-sol",
       "minLength": 1,
       "title": "Llm Model",
       "type": "string"

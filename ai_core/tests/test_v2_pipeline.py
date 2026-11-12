@@ -13,7 +13,7 @@ from edumind_ai_core.contracts.retrieval import EmbeddingMetadata, RetrievalHit
 from edumind_ai_core.contracts.source import SourceChunk
 from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
 from edumind_ai_core.providers.fixture import FixtureLLMProvider
-from edumind_ai_core.providers.gemini import HTTPResponse
+from edumind_ai_core.providers.openai import HTTPResponse
 from edumind_ai_core.v2.contracts import (
     Artifact, ChapterSummary, Claim, FlashcardItem, FlashcardPayload, GenerationInput,
     GenerationScope, MCQItem, MCQOption, MCQPayload, MindmapEdge, MindmapNode,
@@ -23,7 +23,7 @@ from edumind_ai_core.v2.contracts import (
 )
 from edumind_ai_core.v2.generation import TaskSpecificGenerator, build_question_blueprint
 from edumind_ai_core.v2.preparation import KnowledgePreparer, MemoryPreparationRepository
-from edumind_ai_core.v2.provider import (GeminiTokenCounter, ModelProfile, TaskProvider,
+from edumind_ai_core.v2.provider import (OpenAITokenCounter, ModelProfile, TaskProvider,
                                           check_request_budget, default_profiles)
 from edumind_ai_core.v2.quality import (ClaimVerdict, CriticScores, QualityGateV2,
                                         QualityRunner, public_artifact, validate_mindmap)
@@ -55,13 +55,13 @@ def prepared(*, relation=False):
     u = KnowledgeUnit(knowledge_unit_id="k1", concept_id="pointer", concept_name="pointer",
                       content=QUOTE, topic="pointers", difficulty="easy",
                       evidence_ids=("e1",), source_chunk_ids=("c1",), document_id="doc1",
-                      extraction_model="mock", prompt_version="knowledge-extraction-v4",
+                      extraction_model="mock", prompt_version="knowledge-extraction-v5-openai",
                       validation_status="valid", mode="fixture_test", pipeline_version="2.0.0",
                       **({"unit_type": "fact"} if not relation else kwargs))
     identity = PreparationIdentity(document_id="doc1", document_hash=DOC_HASH,
                                    chunking_version="structure-v1", embedding_revision="rev1",
                                    extraction_model="mock",
-                                   extraction_prompt_version="knowledge-extraction-v4")
+                                   extraction_prompt_version="knowledge-extraction-v5-openai")
     output = PreparationOutput(identity=identity,
                                units=(V2KnowledgeUnit(unit=u, content_sha256=sha256(QUOTE.encode()).hexdigest()),),
                                evidence=(V2Evidence(reference=e, quote_sha256=sha256(QUOTE.encode()).hexdigest()),),
@@ -139,28 +139,17 @@ def test_task_profiles_retry_policy_and_model_token_counter():
     assert profiles["extraction"].max_retries == 0
     assert profiles["summary"].max_output_tokens == 6144
     with pytest.raises(ValidationError):
-        ModelProfile(task="qa", model="mock", thinking_level="low",
+        ModelProfile(task="qa", model="mock", reasoning_effort="low",
                      context_tokens=1000, max_output_tokens=500, max_retries=2)
-    calls = []
-
-    def transport(url, headers, body, timeout):
-        calls.append((url, headers, json.loads(body)))
-        return HTTPResponse(200, b'{"totalTokens": 7}', {})
-
-    counter = GeminiTokenCounter(model="gemini-3.5-flash-lite",
-                                 api_key=SecretStr("TEST-KEY"), transport=transport)
-    assert counter.count("con trỏ") == 7
-    assert counter.count("con trỏ") == 7 and len(calls) == 1
-    assert calls[0][0].endswith(":countTokens")
-    assert calls[0][1]["x-goog-api-key"] == "TEST-KEY"
+    counter = OpenAITokenCounter(model="gpt-6.1-sol")
+    assert counter.count("con trỏ") > 0
+    assert counter.count("con trỏ") == counter.count("con trỏ")
     from edumind_ai_core.providers.base import LLMRequest
     token_request = LLMRequest(task="smoke", system_instruction="Answer briefly",
-                               user_data={"question": "hi"}, response_schema={"type": "object"},
+                               user_data={"question": "hi"},
+                               response_schema={"type": "object", "properties": {}},
                                prompt_version="v2-test")
-    assert counter.count_request(token_request) == 7
-    assert calls[-1][2]["generateContentRequest"]["model"] == "models/gemini-3.5-flash-lite"
-    assert calls[-1][2]["generateContentRequest"]["systemInstruction"]["parts"][0]["text"] == "Answer briefly"
-    assert calls[0][2]["contents"][0]["parts"][0]["text"] == "con trỏ"
+    assert counter.count_request(token_request) > 0
 
 
 def test_provider_thinking_and_context_budget():
@@ -169,20 +158,24 @@ def test_provider_thinking_and_context_budget():
 
     def transport(url, headers, body, timeout):
         requests.append(json.loads(body))
-        return HTTPResponse(200, b'{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}]}', {})
+        return HTTPResponse(200, json.dumps({
+            "id": "resp", "model": "mock", "status": "completed",
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": "{}"}]}],
+        }).encode(), {})
 
-    profile = ModelProfile(task="summary", model="mock", thinking_level="medium",
+    profile = ModelProfile(task="summary", model="mock", reasoning_effort="medium",
                            context_tokens=128, max_output_tokens=1000)
     request = LLMRequest(task="summary", system_instruction="Answer using sources",
-                         user_data={"text": "hello"}, response_schema={"type": "object"},
+                         user_data={"text": "hello"}, response_schema={"type": "object", "properties": {}},
                          prompt_version="v2-summary-1")
     provider = TaskProvider(api_key=SecretStr("TEST-KEY"), profiles={"summary": profile}, transport=transport)
     provider.generate("summary", request)
-    assert requests[0]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "MEDIUM"
-    assert requests[0]["generationConfig"]["maxOutputTokens"] == 1000
+    assert requests[0]["reasoning"]["effort"] == "medium"
+    assert requests[0]["max_output_tokens"] == 1000
+    assert requests[0]["store"] is False
     with pytest.raises(Exception, match="context_budget_exceeded"):
         check_request_budget(request.model_copy(update={"user_data": {"text": "A" * 300}}), profile, TestCounter())
-    bounded = ModelProfile(task="summary", model="mock", thinking_level="medium",
+    bounded = ModelProfile(task="summary", model="mock", reasoning_effort="medium",
                            context_tokens=400, context_window_tokens=500, max_output_tokens=450)
     with pytest.raises(Exception, match="context_budget_exceeded"):
         check_request_budget(request, bounded, TestCounter())
@@ -274,11 +267,11 @@ def test_preparation_fixture_once_and_consent():
     identity = PreparationIdentity(document_id="doc1", document_hash=DOC_HASH,
                                    chunking_version="structure-v1", embedding_revision="rev1",
                                    extraction_model=FixtureLLMProvider.model,
-                                   extraction_prompt_version="knowledge-extraction-v4")
+                                   extraction_prompt_version="knowledge-extraction-v5-openai")
     request = PreparationInput(identity=identity, chunks=(source,),
                                allow_external_processing=True, authorized_document_ids=("doc1",))
     profile = ModelProfile(task="extraction", model=FixtureLLMProvider.model,
-                           thinking_level="minimal", context_tokens=1000000, max_output_tokens=4096)
+                           reasoning_effort="none", context_tokens=1000000, max_output_tokens=4096)
     class FixtureCounter(TestCounter):
         model = FixtureLLMProvider.model
 
@@ -316,11 +309,11 @@ def test_preparation_multibatch_remaps_provider_local_ids():
 
     identity = PreparationIdentity(document_id="doc1", document_hash=DOC_HASH,
                                    chunking_version="structure-v1", embedding_revision="rev1",
-                                   extraction_model="mock", extraction_prompt_version="knowledge-extraction-v4")
+                                   extraction_model="mock", extraction_prompt_version="knowledge-extraction-v5-openai")
     provider = RepeatedIdsProvider()
     preparer = KnowledgePreparer(provider=provider, counter=TestCounter(),
                                  profile=ModelProfile(task="extraction", model="mock",
-                                                      thinking_level="low", context_tokens=1000000,
+                                                      reasoning_effort="low", context_tokens=1000000,
                                                       max_output_tokens=4096),
                                  repository=MemoryPreparationRepository())
     output = preparer.prepare(PreparationInput(identity=identity, chunks=sources,
@@ -450,7 +443,7 @@ def test_all_five_generation_pipelines_with_fixture_provider():
                 model="mock", mode="fixture_test", prompt_version=request.prompt_version,
                 latency_ms=1))
 
-    profiles = {name: ModelProfile(task=name, model="mock", thinking_level="low",
+    profiles = {name: ModelProfile(task=name, model="mock", reasoning_effort="low",
                                    context_tokens=1000000, max_output_tokens=8192)
                 for name in ("summary", "flashcard", "mindmap", "mcq", "qa")}
     generator = TaskSpecificGenerator(provider=FixtureTaskProvider(),
@@ -488,7 +481,7 @@ def test_qa_rejects_citation_outside_retrieved_context():
                                                              "evidence_ids": ["invented"]}]}),
                                metadata=ProviderMetadata(model="mock", mode="fixture_test",
                                                          prompt_version=request.prompt_version, latency_ms=1))
-    profile = ModelProfile(task="qa", model="mock", thinking_level="low",
+    profile = ModelProfile(task="qa", model="mock", reasoning_effort="low",
                            context_tokens=1000000, max_output_tokens=2048)
     generator = TaskSpecificGenerator(provider=BadProvider(), counters={"qa": TestCounter()},
                                       profiles={"qa": profile})
@@ -537,7 +530,7 @@ def test_mcq_batch_regenerates_only_rejected_rows():
                 prompt_version='critic-test', latency_ms=1, provider_response_id=f'critic-{self.calls}')
             return FixedCritic(correctness=.5 if self.calls == 1 else 1).assess(artifact, source_claims)
     provider = BatchProvider()
-    profile = ModelProfile(task="mcq", model="mock", thinking_level="low",
+    profile = ModelProfile(task="mcq", model="mock", reasoning_effort="low",
                            context_tokens=1000000, max_output_tokens=8192)
     generator = TaskSpecificGenerator(provider=provider, counters={"mcq": TestCounter()},
                                       profiles={"mcq": profile},
@@ -582,7 +575,7 @@ def test_task_provider_trace_records_each_response_once():
         profiles=default_profiles(generation_model='mock', extraction_model='mock'))
     request = LLMRequest(
         task='test', system_instruction='Synthetic request', user_data={}, response_schema={}, prompt_version='test')
-    with patch('edumind_ai_core.v2.provider.GeminiProvider.generate', return_value=response):
+    with patch('edumind_ai_core.v2.provider.OpenAIProvider.generate', return_value=response):
         provider.generate('summary', request)
         provider.generate('critic', request)
     assert provider.runs == [response.metadata, response.metadata]

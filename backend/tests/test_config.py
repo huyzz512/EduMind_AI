@@ -25,5 +25,5 @@ def test_canonical_backend_env_example_parses_without_secrets():
 
     assert settings.embedding_mode == "disabled"
     assert settings.llm_mode == "disabled"
-    assert not settings.gemini_api_key
+    assert not settings.openai_api_key
     assert not settings.jwt_secret_key
