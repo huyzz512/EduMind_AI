@@ -5,6 +5,7 @@ import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
 import { api } from "@/lib/api";
 import { saveReadingProgress, saveRecentQuestion } from "@/lib/learning-local";
+import { readerPageFromSearch } from "@/lib/reader-navigation";
 import type { DocumentPage, RetrievalSearchResponse } from "@/lib/types";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; passages?: RetrievalSearchResponse["context"]["passages"]; trial?: boolean };
@@ -60,11 +61,13 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
     // Restore reading progress from this device, not a fabricated backend percentage.
     if (!user) return;
     try {
+      const requested = readerPageFromSearch(window.location.search, pageTotal);
+      if (requested !== null) { setPage(requested); return; }
       const rows = JSON.parse(localStorage.getItem(`edumind:reading:v2:${user.id}`) ?? "[]") as {documentId: string; page: number}[];
       const saved = rows.find(row => row.documentId === documentId);
-      if (saved?.page && saved.page > 0) setPage(saved.page);
+      if (saved?.page && saved.page > 0) setPage(Math.min(pageTotal, saved.page));
     } catch { /* storage may be blocked */ }
-  }, [documentId, user]);
+  }, [documentId, user, pageTotal]);
 
   useEffect(() => {
     if (user?.id && (pageCount || pages.length) && page <= pageTotal) saveReadingProgress(user.id, documentId, page, pageTotal);

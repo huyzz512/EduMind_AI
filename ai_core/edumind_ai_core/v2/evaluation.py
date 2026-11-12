@@ -46,7 +46,7 @@ class SavedPrediction(ContractModel):
     method: NonEmptyStr
     artifact: Artifact
     validation: ValidationResult
-    latency_ms: Annotated[float, Field(ge=0, allow_inf_nan=False)]
+    latency_ms: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None = None
     input_tokens: Annotated[int, Field(strict=True, ge=0)] | None = None
     output_tokens: Annotated[int, Field(strict=True, ge=0)] | None = None
     prediction_sha256: SHA256
@@ -169,8 +169,9 @@ def evaluate_manifest(manifest: EvaluationManifest) -> dict:
         results[method] = {
             "prediction_count": len(rows), "test_count": len(test_rows),
             "accepted_rate": accepted / len(test_rows) if test_rows else None,
-            "latency_p50_ms": _percentile([p.latency_ms for p in test_rows], .50),
-            "latency_p95_ms": _percentile([p.latency_ms for p in test_rows], .95),
+            "latency_p50_ms": _percentile([p.latency_ms for p in test_rows if p.latency_ms is not None], .50),
+            "latency_p95_ms": _percentile([p.latency_ms for p in test_rows if p.latency_ms is not None], .95),
+            "latency_measured_count": sum(p.latency_ms is not None for p in test_rows),
             "mean_input_tokens": statistics.mean([p.input_tokens for p in test_rows if p.input_tokens is not None])
                                  if any(p.input_tokens is not None for p in test_rows) else None,
             "mean_output_tokens": statistics.mean([p.output_tokens for p in test_rows if p.output_tokens is not None])

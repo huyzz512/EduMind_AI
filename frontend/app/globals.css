@@ -25,6 +25,7 @@
   --info: 7 89 133;
   --info-soft: 240 249 255;
   --shadow-panel: 0 10px 28px rgb(15 23 42 / 0.07);
+  --shadow-popover: 0 16px 48px -12px rgb(15 23 42 / .22), 0 4px 12px rgb(15 23 42 / .06);
   --mindmap-node: 245 243 255;
   --mindmap-node-border: 139 92 246;
   --mindmap-node-text: 76 29 149;
@@ -53,6 +54,7 @@ html.dark {
   --info: 125 211 252;
   --info-soft: 12 55 79;
   --shadow-panel: 0 0 0 1px rgb(148 163 184 / 0.04);
+  --shadow-popover: 0 20px 48px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(148 163 184 / .08);
   --mindmap-node: 38 31 75;
   --mindmap-node-border: 167 139 250;
   --mindmap-node-text: 245 243 255;
@@ -99,6 +101,18 @@ button, input, textarea, select { font: inherit; }
   .icon-tile { @apply grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary; }
   .content-divider { @apply border-t border-line pt-5; }
   .reader-control { @apply grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-sm font-semibold text-fg transition-colors hover:border-primary hover:text-primary disabled:opacity-50; }
+  .edm-select-field { width: 100%; max-width: 100%; contain: inline-size; }
+  .edm-select-trigger { @apply flex min-h-11 w-full min-w-0 items-center justify-between gap-3 overflow-hidden rounded-xl border border-line bg-surface-2 px-4 py-3 text-left text-sm font-medium text-fg transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50; }
+  .edm-select-trigger[aria-expanded="true"] { @apply border-primary bg-surface ring-2 ring-primary/15; }
+  .edm-select-popover { @apply fixed z-[1000] overflow-hidden rounded-2xl border border-line bg-surface p-1; box-shadow: var(--shadow-popover); }
+  .edm-select-options { @apply overflow-y-auto overscroll-contain rounded-xl p-1 outline-none; scrollbar-width: thin; }
+  .edm-select-options:focus-visible { outline: none; }
+  .edm-select-option { @apply flex min-h-11 cursor-pointer items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-sm leading-6 text-fg; overflow-wrap: anywhere; }
+  .edm-select-option[data-active="true"] { @apply bg-surface-2; box-shadow: inset 0 0 0 1px rgb(var(--primary) / .28); }
+  .edm-select-option[aria-selected="true"] { @apply bg-primary-soft font-semibold text-primary; }
+  .edm-select-option[aria-disabled="true"] { @apply cursor-not-allowed opacity-45; }
+  .edm-filter-label { @apply mb-1.5 block text-xs font-semibold text-muted; }
+  .edm-overlay-panel { @apply overflow-hidden rounded-2xl border border-line bg-surface; box-shadow: var(--shadow-popover); }
 }
 @media (min-width: 1024px) {
   .reader-pane { width: var(--reader-width); flex: 0 0 var(--reader-width); }
@@ -175,21 +189,8 @@ button, input, textarea, select { font: inherit; }
   .edm-theme-toggle {
     @apply inline-grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-primary transition-[background-color,border-color,transform] duration-150 hover:border-primary/50 hover:bg-primary-soft;
   }
-  .edm-topic-trigger {
-    @apply min-h-12 rounded-2xl border border-line bg-surface px-4 py-3 text-sm font-medium shadow-none transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/50;
-  }
-  .edm-topic-trigger:focus-visible {
-    border-color: rgb(var(--primary));
-    outline: 2px solid rgb(var(--primary));
-    outline-offset: 2px;
-  }
-  .edm-topic-trigger[aria-expanded="true"] {
-    border-color: rgb(var(--primary) / .6);
-    box-shadow: 0 0 0 3px rgb(var(--primary) / .12);
-  }
-  .edm-topic-option:focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: -2px; }
 }
 .edm-pdf-frame { background: #fff; max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
-  .edm-theme-toggle, .edm-search-shell, .edm-topic-trigger, .edm-topic-option { transition: none !important; }
+  .edm-theme-toggle, .edm-search-shell, .edm-select-trigger { transition: none !important; }
 }

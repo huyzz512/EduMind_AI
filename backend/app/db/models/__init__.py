@@ -5,6 +5,8 @@ from app.db.models.document import Document
 from app.db.models.document_page import DocumentPage
 from app.db.models.source_chunk import SourceChunk
 from app.db.models.processing_job import ProcessingJob
+from app.db.models.worker_heartbeat import WorkerHeartbeat
+from app.db.models.provider_usage import AIProviderCall
 from app.db.models.chunk_embedding import ChunkEmbedding
 
 __all__ = ["User", "Document", "DocumentPage", "SourceChunk", "ProcessingJob", "ChunkEmbedding"]

@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from collections.abc import Callable, Mapping
 from typing import Annotated, Literal, Protocol
 from urllib.error import URLError
@@ -10,7 +11,8 @@ from pydantic import Field, SecretStr, model_validator
 
 from edumind_ai_core.contracts.base import ContractModel, NonEmptyStr
 from edumind_ai_core.contracts.errors import AICoreError, fail
-from edumind_ai_core.providers.base import LLMRequest, LLMResponse
+from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
+from edumind_ai_core.providers.telemetry import ProviderCallEvent, emit_provider_call
 from edumind_ai_core.providers.gemini import GeminiProvider, GeminiProviderConfig, HTTPTransport, urllib_transport
 
 TaskName = Literal["qa", "extraction", "summary", "flashcard", "mindmap", "mcq", "critic", "revision"]
@@ -94,13 +96,24 @@ class GeminiTokenCounter:
             return self._cache[key]
         body = key.encode("utf-8")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:countTokens"
+        started = time.monotonic()
+        def record(error_code=None, response=None, counted=None):
+            emit_provider_call(ProviderCallEvent(operation="count_tokens", task="token_count",
+                model=self.model, latency_ms=max(0.0, (time.monotonic() - started) * 1000),
+                status="failed" if error_code else "succeeded", error_code=error_code,
+                http_status=response.status if response else None, counted_tokens=counted))
         try:
             response = self._transport(url, {"Content-Type": "application/json",
                                              "x-goog-api-key": self._key.get_secret_value()},
                                        body, self.timeout_seconds)
+        except AICoreError as exc:
+            record(exc.error.code)
+            raise
         except (TimeoutError, URLError, OSError):
+            record("token_count_unavailable")
             raise fail("token_count_unavailable", "Model token counting is unavailable", "provider", retryable=True) from None
         if response.status != 200:
+            record("token_count_unavailable", response)
             raise fail("token_count_unavailable", "Model token counting failed", "provider",
                        retryable=response.status in {408, 429, 500, 502, 503, 504})
         try:
@@ -108,8 +121,10 @@ class GeminiTokenCounter:
             if type(value) is not int or value < 0:
                 raise ValueError("Invalid count")
         except (ValueError, KeyError, TypeError):
+            record("invalid_token_count", response)
             raise fail("invalid_token_count", "Model returned an invalid token count", "provider") from None
         self._cache[key] = value
+        record(response=response, counted=value)
         return value
 
 
@@ -127,6 +142,8 @@ class TaskProvider:
         self.profiles = dict(profiles or default_profiles())
         self.transport = transport
         self.sleeper = sleeper
+        # One entry per actual successful provider response, including rejected drafts.
+        self.runs: list[ProviderMetadata] = []
 
     def generate(self, task: TaskName, request: LLMRequest) -> LLMResponse:
         profile = self.profiles[task]
@@ -138,7 +155,9 @@ class TaskProvider:
         kwargs = {"transport": self.transport}
         if self.sleeper is not None:
             kwargs["sleeper"] = self.sleeper
-        return GeminiProvider(config, **kwargs).generate(request)
+        response = GeminiProvider(config, **kwargs).generate(request)
+        self.runs.append(response.metadata)
+        return response
 
     def counter(self, task: TaskName) -> GeminiTokenCounter:
         return GeminiTokenCounter(model=self.profiles[task].model, api_key=self.api_key,

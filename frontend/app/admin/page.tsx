@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
+import { AdminAIUsage } from "@/components/admin-ai-usage";
 
 function AdminOverview() {
   const { token, user, signOut } = useAuth();
@@ -26,7 +27,7 @@ function AdminOverview() {
     <div className="flex flex-wrap justify-between gap-3"><div><p className="section-eyebrow">Quản trị hệ thống</p><h1 className="section-title mt-2">Tổng quan EduMind AI</h1><p className="mt-2 text-sm text-muted dark:text-slate-300">Thống kê thật từ API /admin/overview. Quyền truy cập được Backend kiểm tra lại.</p></div><button type="button" onClick={() => void refresh()} disabled={busy} className="btn-secondary">{busy ? "Đang đọc dữ liệu..." : "Làm mới"}</button></div>
     {error && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger dark:bg-rose-950/40 dark:text-rose-300">{error}</p>}
     <div className="grid gap-4 sm:grid-cols-2"><div className="rounded-2xl border border-line p-5 dark:border-slate-700"><p className="text-sm text-muted">Tài khoản</p><p className="mt-1 text-3xl font-bold">{report?.users ?? "—"}</p></div><div className="rounded-2xl border border-line p-5 dark:border-slate-700"><p className="text-sm text-muted">Tài liệu đã tạo</p><p className="mt-1 text-3xl font-bold">{report?.documents ?? "—"}</p></div></div>
-    <p className="text-sm leading-7 text-muted dark:text-slate-300">Quản lý lớp học và duyệt KnowledgeUnit chưa triển khai vì Backend hiện chưa có mô hình lớp, quyền giáo viên, endpoint kiểm duyệt và nhật ký phê duyệt. Trang này không giả lập những chức năng đó.</p>
+    <AdminAIUsage/>
   </section>;
 }
 

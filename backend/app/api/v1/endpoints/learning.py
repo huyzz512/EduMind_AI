@@ -1,6 +1,6 @@
 """JWT-protected learning artifact endpoints. Every read and write is owner-scoped."""
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.db.models import Document, LearningArtifact, User
 from app.db.session import get_db
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.learning import owned_processed_document, run_generation, to_public_response
+from app.services.provider_usage import request_usage_scope
 
 router = APIRouter(prefix="/learning", tags=["Learning Content / Quality Gate"])
 
@@ -17,13 +18,16 @@ router = APIRouter(prefix="/learning", tags=["Learning Content / Quality Gate"])
 def generate(
     document_id: str,
     data: GenerateLearningRequest,
+    http_request: Request,
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> LearningArtifactResponse:
     # No prompt text reaches AI until document ownership is verified.
     document = owned_processed_document(db, user.id, document_id)
-    return run_generation(db, document, data, settings)
+    with request_usage_scope(db, owner_id=user.id, document_id=document.id,
+                             origin="learning_v1", trace_id=http_request.state.request_id):
+        return run_generation(db, document, data, settings)
 
 @router.get("/documents/{document_id}/artifacts", response_model=list[LearningArtifactResponse])
 def list_artifacts(

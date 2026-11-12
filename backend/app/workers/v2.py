@@ -8,16 +8,21 @@ from __future__ import annotations
 import logging
 import signal
 import threading
+from contextlib import ExitStack
 
 from app.core.config import Settings, get_settings
 from app.db.models import AIJobV2, Document
 from app.db.session import get_session_factory
-from app.services.v2_jobs import claim_next, finish, heartbeat
+from app.services.v2_jobs import claim_next, defer, finish, heartbeat, update_stage
 from app.services.v2_preflight import PreflightFailure, verify_document
 from app.services.v2_preparation import PreparationFailure, prepare_document
 from app.services.v2_generation import GenerationFailure, generate_document
+from app.services.v2_preparation_lock import PreparationBusy
 from edumind_ai_core.contracts.errors import AICoreError
 from app.services.v2_wakeup import make_subscriber
+from app.workers.health import WorkerPulse
+from app.services.provider_usage import usage_scope
+from app.services.v2_qa import warm_qa_models
 
 logger = logging.getLogger("edumind.v2.worker")
 
@@ -52,20 +57,18 @@ def execute_one(session_factory, settings: Settings) -> bool:
                 raise PreflightFailure("unsupported_job_type")
             result = verify_document(document, settings,
                                     expected_sha256=job.request_json.get("document_sha256", ""))
-            if job.job_type == "knowledge_prepare":
-                if not settings.ai_v2_preparation_enabled or not job.request_json.get("allow_external_processing"):
-                    raise PreparationFailure("external_processing_not_authorized")
-                # Do not hold a queue-row lock through the provider call.
-                # The lease token also guards persistence if cancellation wins.
-                result = prepare_document(db, document, settings,
-                    expected_sha256=job.request_json.get("document_sha256", ""),
-                    job_id=job_id, lease_token=token)
-            elif job.job_type == "learning_generate":
-                result = generate_document(db, document, settings,
-                    expected_sha256=job.request_json.get("document_sha256", ""),
-                    job_id=job_id, lease_token=token)
-        with session_factory() as db:
+            if job.job_type in {"knowledge_prepare", "learning_generate"}:
+                stage = "knowledge_preparation" if job.job_type == "knowledge_prepare" else "loading_sources"
+                if not update_stage(db, job_id, token, stage=stage, progress=20):
+                    raise PreflightFailure("job_cancelled_or_lease_lost")
+            with usage_scope(session_factory, owner_id=job.owner_id, document_id=document.id,
+                             job_id=job_id, origin=job.job_type, job_attempt=job.attempts):
+                result = execute_ai_job(db, document, job, token, settings, result)
+            # Results staged by generation and the completed job are one commit.
             state = finish(db, job_id, token, result=result)
+    except PreparationBusy:
+        with session_factory() as db:
+            state = defer(db, job_id, token, seconds=settings.ai_v2_poll_seconds)
     except (PreflightFailure, PreparationFailure, GenerationFailure) as exc:
         with session_factory() as db:
             state = finish(db, job_id, token, error_code=exc.code, retryable=False)
@@ -76,7 +79,6 @@ def execute_one(session_factory, settings: Settings) -> bool:
         with session_factory() as db:
             state = finish(db, job_id, token, error_code="storage_temporarily_unavailable", retryable=True)
     except Exception:
-        # No raw exception text, user file paths, credentials or provider bodies in logs.
         logger.error("v2_worker_internal_error")
         with session_factory() as db:
             state = finish(db, job_id, token, error_code="worker_internal_error", retryable=False)
@@ -85,6 +87,20 @@ def execute_one(session_factory, settings: Settings) -> bool:
         thread.join(timeout=2)
     logger.info("v2_job_finished job_id=%s status=%s", job_id, state)
     return True
+
+
+def execute_ai_job(db, document, job, token, settings, preflight_result):
+    if job.job_type == "knowledge_prepare":
+        if not settings.ai_v2_preparation_enabled or not job.request_json.get("allow_external_processing"):
+            raise PreparationFailure("external_processing_not_authorized")
+        return prepare_document(db, document, settings,
+            expected_sha256=job.request_json.get("document_sha256", ""),
+            job_id=job.id, lease_token=token)
+    if job.job_type == "learning_generate":
+        return generate_document(db, document, settings,
+            expected_sha256=job.request_json.get("document_sha256", ""),
+            job_id=job.id, lease_token=token)
+    return preflight_result
 
 
 def main() -> None:
@@ -99,25 +115,37 @@ def main() -> None:
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda _sig, _frame: exiting.set())
     logger.info("v2_worker_started (v2 preview generation opt-in, serving=v1)")
-    while not exiting.is_set():
-        try:
-            if execute_one(factory, settings):
-                continue
-        except Exception:
-            logger.error("v2_worker_poll_failure")
-        if subscriber:
+    with ExitStack() as stack:
+        stack.enter_context(WorkerPulse(factory, "v2"))
+        if settings.ai_v2_qa_enabled:
             try:
-                subscriber[1].get_message(timeout=settings.ai_v2_poll_seconds)
-                continue
+                warm_qa_models(settings)
+                stack.enter_context(WorkerPulse(factory, "v2_qa"))
+                logger.info("v2_qa_models_ready")
             except Exception:
-                logger.warning("v2_redis_wakeup_failed_using_polling")
+                logger.error("v2_qa_models_unavailable; other preview jobs remain available")
+        while not exiting.is_set():
+            try:
+                if execute_one(factory, settings):
+                    continue
+            except Exception:
+                logger.error("v2_worker_poll_failure")
+            if subscriber:
                 try:
-                    subscriber[1].close()
-                    subscriber[0].close()
+                    subscriber[1].get_message(timeout=settings.ai_v2_poll_seconds)
+                    continue
                 except Exception:
-                    pass
-                subscriber = None
-        exiting.wait(settings.ai_v2_poll_seconds)
+                    logger.warning("v2_redis_wakeup_failed_using_polling")
+                    try:
+                        subscriber[1].close()
+                        subscriber[0].close()
+                    except Exception:
+                        pass
+                    subscriber = None
+            exiting.wait(settings.ai_v2_poll_seconds)
+    if subscriber:
+        subscriber[1].close()
+        subscriber[0].close()
     logger.info("v2_worker_stopped")
 
 

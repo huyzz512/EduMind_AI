@@ -1,12 +1,15 @@
 """AI Core adapter: process an authorized, materialized local PDF outside the HTTP request.
 
-MVP: FastAPI BackgroundTasks is process-local and not a durable queue.
+Jobs are claimed from PostgreSQL with leases; HTTP BackgroundTasks is only an optional fast-start.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import logging
+import threading
 from pathlib import Path
 from typing import Callable
 
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from edumind_ai_core.config import AIConfig
@@ -17,6 +20,7 @@ from edumind_ai_core.pipeline import PDFPipeline
 from app.core.config import Settings
 from app.db.models import Document, DocumentPage, ProcessingJob, SourceChunk
 from app.services.storage import document_path
+from app.services.pdf_jobs import claim_pdf, heartbeat_pdf, live_pdf_job
 
 # Configured as privacy-safe JSON log by Step 11, no PDF text or stack traces.
 logger = logging.getLogger("edumind.access")
@@ -26,25 +30,26 @@ def process_document_job(
     job_id: str,
     session_factory: Callable[[], Session],
     settings: Settings,
-) -> None:
+    *, lease_token: str | None = None,
+) -> bool:
     """Called after upload response. Each invocation uses its own DB Session.
 
     Parser exceptions become a readable job status; raw document text and file paths
     are never stored in error messages.
     """
+    if lease_token is None:
+        with session_factory() as db:
+            claim = claim_pdf(db, lease_seconds=settings.pdf_lease_seconds, job_id=job_id)
+        if claim is None:
+            return False
+        _, lease_token = claim
     with session_factory() as db:
-        job = db.get(ProcessingJob, job_id)
-        if job is None or job.status != "queued":
-            return
+        job = live_pdf_job(db, job_id, lease_token)
+        if job is None:
+            return False
         document = db.get(Document, job.document_id)
         if document is None:
-            return
-        job.status = "running"
-        job.stage = "parsing"
-        job.attempt_count += 1
-        job.started_at = datetime.now(timezone.utc)
-        document.status = "processing"
-        db.commit()
+            return False
         logger.info("pdf_processing_started", extra={"safe_fields": {"job_id": job_id, "stage": "parsing"}})
         # Copy IDs/metadata before closing the session, not a user-supplied path.
         owner_id, document_id = document.owner_id, document.id
@@ -52,6 +57,19 @@ def process_document_job(
         dataset_version = document.dataset_version
         filename, source_ref = document.original_filename, document.storage_ref
 
+    stop = threading.Event()
+
+    def maintain_lease():
+        while not stop.wait(max(5, settings.pdf_lease_seconds // 3)):
+            try:
+                with session_factory() as db:
+                    if not heartbeat_pdf(db, job_id, lease_token, lease_seconds=settings.pdf_lease_seconds):
+                        return
+            except Exception:
+                logger.warning("pdf_heartbeat_failed")
+
+    thread = threading.Thread(target=maintain_lease, name="pdf-lease", daemon=True)
+    thread.start()
     try:
         # AI Core uses one-based page numbers and verifies SHA256 against the bytes.
         reference = DocumentReference(
@@ -66,10 +84,12 @@ def process_document_job(
         result = PDFPipeline(config=config).run(source, reference=reference)
 
         with session_factory() as db:
-            job = db.get(ProcessingJob, job_id)
-            document = db.get(Document, document_id)
-            if job is None or document is None or job.status != "running":
-                return
+            job = live_pdf_job(db, job_id, lease_token, lock=True)
+            document = db.scalar(select(Document).where(
+                Document.id == document_id, Document.owner_id == owner_id,
+                Document.sha256 == sha256_hex).with_for_update())
+            if job is None or document is None:
+                return True
 
             # Persist raw and cleaned pages separately to retain provenance.
             for parsed, cleaned in zip(result.parsed_document.pages, result.cleaned_document.pages):
@@ -123,6 +143,7 @@ def process_document_job(
                 "warnings": list(result.parsed_document.warnings),
             }
             job.finished_at = datetime.now(timezone.utc)
+            job.lease_token = job.lease_until = None
             db.commit()  # Pages, chunks, document and job transition are ONE transaction.
             logger.info("pdf_processing_finished", extra={"safe_fields": {
                 "job_id": job_id, "stage": job.stage,
@@ -134,16 +155,25 @@ def process_document_job(
         # or PDF content into DB, HTTP response, or logs.
         code = exc.code.value if isinstance(exc, ParserError) else "processing_error"
         with session_factory() as db:
-            job = db.get(ProcessingJob, job_id)
+            job = live_pdf_job(db, job_id, lease_token, lock=True)
             document = db.get(Document, document_id)
             if job is not None and document is not None:
-                job.status = "failed"
-                job.stage = "failed"
+                retryable = isinstance(exc, (OSError, TimeoutError, SQLAlchemyError)) and not isinstance(exc, ParserError)
+                retry = retryable and job.attempt_count < job.max_attempts
+                job.status = "queued" if retry else "failed"
+                job.stage = "retry_scheduled" if retry else "failed"
                 job.error_code = code
                 job.error_message = "PDF processing failed; see error_code"
-                job.finished_at = datetime.now(timezone.utc)
-                document.status = "failed"
+                moment = datetime.now(timezone.utc)
+                job.finished_at = None if retry else moment
+                job.next_attempt_at = moment + timedelta(seconds=min(120, 2 ** job.attempt_count))
+                job.lease_token = job.lease_until = None
+                document.status = "processing" if retry else "failed"
                 db.commit()
                 logger.warning("pdf_processing_failed", extra={"safe_fields": {
                     "job_id": job_id, "stage": "failed", "error_code": code,
                 }})
+    finally:
+        stop.set()
+        thread.join(timeout=2)
+    return True

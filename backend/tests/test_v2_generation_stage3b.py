@@ -1,6 +1,8 @@
 """Stage 3B API / worker / accepted-only serialization tests (offline)."""
 from unittest.mock import patch
 from hashlib import sha256
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
@@ -194,3 +196,164 @@ def test_invalid_claimed_acceptance_cannot_be_published(v2_env):
         jobid=job.id;db.commit()
     response=c.get('/api/v1/pipeline-v2/jobs/'+jobid+'/artifacts',headers=alice)
     assert response.status_code==200 and response.json()['artifacts']==[]
+
+
+def queued_summary(v2_env):
+    client, factory, settings, alice, _bob, doc, _other = v2_env
+    enabled = enable_generation(settings)
+    with factory() as db:
+        set_ready(db, doc)
+    response = client.post(f'/api/v1/pipeline-v2/documents/{doc}/jobs', headers=alice,
+        json={'job_type': 'learning_generate', 'generation_kind': 'summary',
+              'allow_external_processing': True})
+    assert response.status_code == 202, response.text
+    return response.json()['id'], enabled
+
+
+def test_worker_crash_before_finish_rolls_back_generation_run(v2_env):
+    _client, factory, _settings, _alice, _bob, doc, _other = v2_env
+    jobid, enabled = queued_summary(v2_env)
+    with factory() as db:
+        output = sample_output(doc, db.get(Document, doc).sha256)
+    fake = SimpleNamespace(generate=lambda *a, **kw: output)
+    with patch('app.services.v2_generation.load_generation_sources', return_value=(object(), ())), \
+         patch('app.services.v2_generation._real_generator', return_value=fake), \
+         patch('app.workers.v2.finish', side_effect=SystemExit('simulated process exit')):
+        with pytest.raises(SystemExit):
+            execute_one(factory, enabled)
+    with factory() as db:
+        assert db.scalar(select(AIGenerationRunV2).where(AIGenerationRunV2.job_id == jobid)) is None
+        assert db.get(AIJobV2, jobid).status == 'running'
+
+
+@pytest.mark.parametrize('accepted', [True, False])
+def test_legacy_run_is_recovered_without_another_provider_call(v2_env, accepted):
+    client, factory, _settings, alice, _bob, doc, _other = v2_env
+    jobid, enabled = queued_summary(v2_env)
+    with factory() as db:
+        claim_next(db, lease_seconds=120)
+        state = db.scalar(select(DocumentAIState).where(DocumentAIState.document_id == doc))
+        output = sample_output(doc, db.get(Document, doc).sha256, accepted=accepted)
+        db.add(AIGenerationRunV2(job_id=jobid, state_id=state.id,
+            artifact_json={'outputs': [output.model_dump(mode='json')]},
+            validation_json={}, provider_runs_json=[]))
+        db.get(AIJobV2, jobid).lease_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+    with patch('app.services.v2_generation._real_generator', side_effect=AssertionError('paid call repeated')):
+        assert execute_one(factory, enabled)
+    job = client.get(f'/api/v1/pipeline-v2/jobs/{jobid}', headers=alice).json()
+    assert job['status'] == 'completed'
+    assert job['result']['accepted'] == int(accepted)
+    artifacts = client.get(f'/api/v1/pipeline-v2/jobs/{jobid}/artifacts', headers=alice).json()
+    assert artifacts['accepted'] == int(accepted)
+
+
+@pytest.mark.parametrize('loss', ['cancel', 'reclaim', 'expire'])
+def test_generation_losing_lease_during_provider_cannot_persist(v2_env, loss):
+    client, factory, _settings, alice, _bob, doc, _other = v2_env
+    jobid, enabled = queued_summary(v2_env)
+    with factory() as db:
+        _, token = claim_next(db, lease_seconds=120)
+        document = db.get(Document, doc)
+        output = sample_output(doc, document.sha256)
+
+        def provider(*a, **kw):
+            with factory() as other_db:
+                job = other_db.get(AIJobV2, jobid)
+                if loss == 'cancel':
+                    job.cancel_requested = True
+                elif loss == 'reclaim':
+                    job.lease_token = 'new-worker-token'
+                else:
+                    job.lease_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+                other_db.commit()
+            return output
+
+        with patch('app.services.v2_generation.load_generation_sources', return_value=(object(), ())):
+            with pytest.raises(GenerationFailure, match='job_cancelled_or_lease_lost'):
+                generate_document(db, document, enabled, job_id=jobid, lease_token=token,
+                    expected_sha256=document.sha256, generator=SimpleNamespace(generate=provider))
+    with factory() as db:
+        assert db.scalar(select(AIGenerationRunV2).where(AIGenerationRunV2.job_id == jobid)) is None
+    assert client.get(f'/api/v1/pipeline-v2/jobs/{jobid}/artifacts', headers=alice).json()['artifacts'] == []
+
+
+def test_learning_model_is_used_without_changing_extraction_model(v2_env):
+    from app.services.v2_generation import _real_generator
+    settings = v2_env[2].model_copy(update={'learning_llm_model': 'learning-model'})
+    service = _real_generator(settings)
+    assert service.profiles['summary'].model == 'learning-model'
+    assert service.profiles['critic'].model == 'learning-model'
+    assert service.profiles['extraction'].model == settings.llm_model
+
+
+def test_mcq_persists_batch_calls_once_including_rejected_attempts(v2_env):
+    from edumind_ai_core.providers.base import ProviderMetadata
+    client, factory, settings, alice, _bob, doc, _other = v2_env
+    enabled = enable_generation(settings)
+    with factory() as db:
+        set_ready(db, doc)
+    response = client.post(f'/api/v1/pipeline-v2/documents/{doc}/jobs', headers=alice,
+        json={'job_type': 'learning_generate', 'generation_kind': 'mcq', 'count': 2,
+              'allow_external_processing': True})
+    assert response.status_code == 202
+    jobid = response.json()['id']
+    runs = tuple(ProviderMetadata(model='offline', mode='fixture_test', prompt_version='test',
+        latency_ms=1, provider_response_id=f'call-{i}') for i in range(4))
+    with factory() as db:
+        _, token = claim_next(db, lease_seconds=120)
+        document = db.get(Document, doc)
+        output = sample_output(doc, document.sha256, kind='mcq')
+        batch = SimpleNamespace(accepted=(output,), missing_blueprint_ids=('bp-missing',), provider_runs=runs)
+        with patch('app.services.v2_generation.load_generation_sources', return_value=(object(), ())):
+            result = generate_document(db, document, enabled, job_id=jobid, lease_token=token,
+                expected_sha256=document.sha256,
+                generator=SimpleNamespace(generate_mcq_batch=lambda *a, **kw: batch))
+        assert finish(db, jobid, token, result=result) == 'completed'
+    with factory() as db:
+        run = db.scalar(select(AIGenerationRunV2).where(AIGenerationRunV2.job_id == jobid))
+        assert [r['provider_response_id'] for r in run.provider_runs_json] == [f'call-{i}' for i in range(4)]
+        assert run.validation_json['accepted'] == 1
+        assert run.validation_json['missing'] == 1
+
+
+@pytest.mark.parametrize('foreign', [False, True])
+def test_source_page_links_are_taken_only_from_owned_preparation_evidence(v2_env, foreign):
+    from edumind_ai_core.contracts.knowledge import EvidenceReference
+    from edumind_ai_core.v2.contracts import V2Evidence
+    from app.db.models import EvidenceReferenceV2
+    client, factory, _settings, alice, _bob, doc, other = v2_env
+    jobid, enabled = queued_summary(v2_env)
+    quote = 'A class contains methods.'
+    with factory() as db:
+        state = db.scalar(select(DocumentAIState).where(DocumentAIState.document_id == doc))
+        document = db.get(Document, doc)
+        document.page_count = 3
+        reference = EvidenceReference(evidence_id='e1', document_id=other if foreign else doc,
+            source_chunk_id='source-1', quote=quote, page_from=2, page_to=2,
+            chunk_start=0, chunk_end=len(quote), claim_status='supported_claim', support_method='exact_extractive')
+        wrapped = V2Evidence(reference=reference, quote_sha256=sha256(quote.encode()).hexdigest())
+        db.add(EvidenceReferenceV2(state_id=state.id, evidence_id='e1', quote_hash=wrapped.quote_sha256,
+            payload_json=wrapped.model_dump(mode='json')))
+        _, token = claim_next(db, lease_seconds=120)
+        db.commit()
+        output = sample_output(doc, document.sha256)
+        fake = SimpleNamespace(generate=lambda *a, **kw: output)
+        with patch('app.services.v2_generation.load_generation_sources', return_value=(object(), ())):
+            result = generate_document(db, document, enabled, job_id=jobid, lease_token=token,
+                expected_sha256=document.sha256, generator=fake)
+        finish(db, jobid, token, result=result)
+    response = client.get(f'/api/v1/pipeline-v2/jobs/{jobid}/artifacts', headers=alice)
+    assert response.status_code == 200
+    expected = [] if foreign else [{'page_from': 2, 'page_to': 2}]
+    assert response.json()['artifacts'][0]['source_pages'] == expected
+    assert 'quote_sha256' not in response.text and 'source_chunk_id' not in response.text
+
+
+def test_public_quality_never_returns_raw_critic_text_or_claim_ids():
+    from app.services.v2_generation import public_quality
+    report = public_quality({'statuses': ['needs_review', 'rejected'],
+        'reason_codes': ['claim_unsupported:private-claim', 'private provider response with answer key']})
+    assert report['needs_review_candidates'] == report['rejected_candidates'] == 1
+    assert report['reasons'][0]['code'] == 'claim_unsupported'
+    assert 'private' not in str(report)

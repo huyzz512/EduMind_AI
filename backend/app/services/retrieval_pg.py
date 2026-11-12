@@ -113,6 +113,8 @@ class PGVectorStore:
         concept_ids: Sequence[str] | None = None,
         min_similarity: float | None = None,
         owner_id: str | None = None,
+        source_revision: str | None = None,
+        source_chunk_ids: Sequence[str] | None = None,
     ) -> tuple[RetrievalHit, ...]:
         self._verify_metadata(metadata)
         if type(top_k) is not int or not 1 <= top_k <= 20:
@@ -131,6 +133,8 @@ class PGVectorStore:
         if min_similarity is not None and not (-1 <= min_similarity <= 1):
             raise ValueError("min_similarity must be within [-1,1]")
         query = validate_vectors(np.asarray(query_vector).reshape(1, -1), 1, metadata)[0]
+        revision_scope = ([Document.sha256 == source_revision] if source_revision is not None else [])
+        chunk_scope = ([SourceChunk.id.in_(source_chunk_ids)] if source_chunk_ids is not None else [])
 
         # Metadata identity is scoped by index_key, and document ownership has
         # already been checked by the API; this query repeats the document filter.
@@ -146,6 +150,7 @@ class PGVectorStore:
                     .where(ChunkEmbedding.index_key == self.index_key,
                            SourceChunk.document_id.in_(ids),
                            Document.id.in_(ids),
+                           *revision_scope, *chunk_scope,
                            *([Document.owner_id == owner_id] if owner_id is not None else []))
                     .order_by(distance.asc(), SourceChunk.id.asc())
                     .limit(top_k))
@@ -157,6 +162,7 @@ class PGVectorStore:
                     .join(Document, Document.id == SourceChunk.document_id)
                     .where(ChunkEmbedding.index_key == self.index_key,
                            SourceChunk.document_id.in_(ids),
+                           *revision_scope, *chunk_scope,
                            *([Document.owner_id == owner_id] if owner_id is not None else [])))
             scored = []
             for row, vector in self.db.execute(stmt):

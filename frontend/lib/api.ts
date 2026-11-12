@@ -2,6 +2,8 @@ import type {
   DocumentChunk, DocumentItem, DocumentPage,
   ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer, V2PipelineStatus, V2Job, V2Preparation, V2GenerationKind, V2ArtifactResponse, V2QuizResult,
 } from "@/lib/types";
+import { aiServiceErrorMessage } from "@/lib/ai-errors";
+import type { AIUsageReport } from "@/lib/types";
 
 // HttpOnly cookie authentication. This marker is NOT a secret or a JWT.
 export const SESSION_AUTH_MARKER = "@browser-session";
@@ -45,6 +47,8 @@ function describeError(
   status?: number,
   validationIssues: ValidationIssue[] = [],
 ): string {
+  const serviceMessage = aiServiceErrorMessage(detail);
+  if (serviceMessage) return serviceMessage;
   // The 422 payload includes safe schema paths. Explain them instead of the
   // unhelpful English string "Invalid request data". Never echo submitted data.
   if (status === 422) {
@@ -292,11 +296,12 @@ export const api = {
     return request<V2Preparation[]>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/preparations`, { token });
   },
   v2SubmitJob(token: string, docId: string, kind: "document_preflight" | "knowledge_prepare" | "learning_generate",
-    consent: boolean, idempotencyKey: string, generationKind?: V2GenerationKind, count = 1): Promise<V2Job> {
+    consent: boolean, idempotencyKey: string, generationKind?: V2GenerationKind, count = 1, question?: string): Promise<V2Job> {
     return request<V2Job>(`/pipeline-v2/documents/${encodeURIComponent(docId)}/jobs`, {
       method: "POST", token,
       headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({ job_type: kind, allow_external_processing: consent,
+        ...(kind === "learning_generate" && generationKind === "qa" ? {question} : {}),
         ...(kind === "learning_generate" ? { generation_kind: generationKind, count } : {}) }),
     });
   },
@@ -325,6 +330,9 @@ export const api = {
   // Admin overview is role-gated on FastAPI; client visibility is NOT authorization.
   adminOverview(token: string): Promise<{ users: number; documents: number }> {
     return request<{ users: number; documents: number }>("/admin/overview", { token });
+  },
+  adminAiUsage(token: string, days = 7): Promise<AIUsageReport> {
+    return request<AIUsageReport>(`/admin/ai-usage?days=${encodeURIComponent(days)}`, { token });
   },
 
   // Step 10: backend always derives user_id from JWT (never a client-provided id).

@@ -16,6 +16,7 @@ COPY database/ /app/database/
 # Model weights and paid API credentials are NOT baked into the image.
 RUN python -m pip install --upgrade pip \
  && python -m pip install /app/ai_core /app/backend \
+ && python -c "import redis" \
  && useradd --create-home --uid 10001 edumind \
  && mkdir -p /app/backend/uploads \
  && chown -R edumind:edumind /app/backend/uploads

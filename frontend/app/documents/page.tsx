@@ -9,6 +9,8 @@ import { useAuth } from "@/components/auth-provider";
 import { ErrorMessage } from "@/components/error-message";
 import { StatusBadge } from "@/components/status-badge";
 import { UiIcon } from "@/components/ui-icon";
+import { SelectField } from "@/components/select-field";
+import { documentMatchesStatus } from "@/lib/document-filters";
 import type { DocumentItem } from "@/lib/types";
 
 const MAX_CLIENT_FILE_BYTES = 15 * 1024 * 1024;
@@ -76,11 +78,12 @@ function DocumentsContent() {
   const filtered = useMemo(
     () => documents
       .filter(doc => doc.original_filename.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")))
-      .filter(doc => statusFilter === "all" || (statusFilter === "processed" ? ["processed", "completed"].includes(doc.status) : doc.status === statusFilter))
+      .filter(doc => documentMatchesStatus(doc.status,statusFilter))
       .sort((a, b) => (sortOrder === "az" ? 1 : -1) * a.original_filename.localeCompare(b.original_filename, "vi")),
     [documents, search, statusFilter, sortOrder],
   );
   useEffect(() => { setPage(1); }, [search, statusFilter, sortOrder]);
+  const hasFilters = Boolean(search.trim()) || statusFilter !== "all";
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const visible = filtered.slice((Math.min(page, totalPages) - 1) * pageSize, Math.min(page, totalPages) * pageSize);
   const completed = documents.filter((d) => ["processed", "completed"].includes(d.status)).length;
@@ -104,11 +107,18 @@ function DocumentsContent() {
       <section className="panel space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="section-title">Tài liệu của tôi</h2><p className="mt-1 text-sm text-muted">Chọn một tài liệu để đọc, ôn tập hoặc làm Quiz.</p></div><button type="button" className="btn-secondary text-sm" onClick={()=>{setLoading(true);void refresh();}} disabled={loading}><UiIcon name="refresh" size={17}/> Làm mới</button></div>
         <div className="relative"><label className="sr-only" htmlFor="document-search">Tìm kiếm tài liệu</label><UiIcon name="search" size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"/><input id="document-search" className="input-field pl-12" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm theo tên tài liệu..." /></div>
-        <div className="flex flex-wrap gap-3">
-          <label className="text-xs font-semibold text-muted dark:text-slate-300">Trạng thái <select aria-label="Lọc tài liệu theo trạng thái" className="ml-2 rounded-lg border border-line bg-surface px-2 py-2 dark:border-slate-700 dark:bg-slate-900" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Tất cả</option><option value="processed">Đã xử lý</option><option value="needs_ocr">Cần OCR</option><option value="failed">Thất bại</option><option value="uploaded">Mới tải lên</option><option value="running">Đang xử lý</option></select></label>
-          <label className="text-xs font-semibold text-muted dark:text-slate-300">Sắp xếp <select aria-label="Sắp xếp tài liệu" className="ml-2 rounded-lg border border-line bg-surface px-2 py-2 dark:border-slate-700 dark:bg-slate-900" value={sortOrder} onChange={e=>setSortOrder(e.target.value as "az" | "za")}><option value="az">Tên A–Z</option><option value="za">Tên Z–A</option></select></label>
+        <div className="grid gap-3 sm:grid-cols-2 sm:max-w-lg">
+          <div><label htmlFor="document-status" className="edm-filter-label">Trạng thái</label>
+            <SelectField id="document-status" label="Lọc tài liệu theo trạng thái" value={statusFilter} onChange={setStatusFilter}
+              options={[{value:"all",label:"Tất cả trạng thái"},{value:"processed",label:"Đã xử lý"},
+                {value:"processing",label:"Đang xử lý"},{value:"uploaded",label:"Mới tải lên"},
+                {value:"needs_ocr",label:"Cần OCR"},{value:"failed",label:"Thất bại"}]}/></div>
+          <div><label htmlFor="document-sort" className="edm-filter-label">Sắp xếp</label>
+            <SelectField id="document-sort" label="Sắp xếp tài liệu" value={sortOrder}
+              onChange={value=>setSortOrder(value as "az"|"za")}
+              options={[{value:"az",label:"Tên A–Z"},{value:"za",label:"Tên Z–A"}]}/></div>
         </div>
-        {loading ? <div role="status" aria-label="Đang tải danh sách tài liệu" className="grid gap-3 sm:grid-cols-2"><span className="sr-only">Đang tải thư viện của bạn...</span>{Array.from({length:4},(_,i)=><div key={i} className="edm-document-skeleton animate-pulse"><span className="h-12 w-12 shrink-0 rounded-xl bg-surface-3"/><span className="min-w-0 flex-1 space-y-3"><span className="block h-4 w-4/5 rounded-full bg-surface-3"/><span className="block h-3 w-2/5 rounded-full bg-surface-3"/></span></div>)}</div> : filtered.length===0 ? <div className="empty-state"><span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-primary-soft text-violet-600"><UiIcon name={search?"search":"upload"} size={32}/></span><p className="mt-4 text-lg font-bold text-fg">{search?"Chưa tìm thấy tài liệu":"Thư viện đang trống"}</p><p className="mt-2 text-sm text-muted">{search?"Thử tìm bằng từ khóa khác nhé.":"Tải PDF đầu tiên để bắt đầu xây dựng kho kiến thức."}</p>{!search && <button className="btn-primary mt-5" onClick={()=>fileInput.current?.click()} type="button" disabled={uploading}>Tải PDF đầu tiên <UiIcon name="arrow-right" size={17}/></button>}</div> :
+        {loading ? <div role="status" aria-label="Đang tải danh sách tài liệu" className="grid gap-3 sm:grid-cols-2"><span className="sr-only">Đang tải thư viện của bạn...</span>{Array.from({length:4},(_,i)=><div key={i} className="edm-document-skeleton animate-pulse"><span className="h-12 w-12 shrink-0 rounded-xl bg-surface-3"/><span className="min-w-0 flex-1 space-y-3"><span className="block h-4 w-4/5 rounded-full bg-surface-3"/><span className="block h-3 w-2/5 rounded-full bg-surface-3"/></span></div>)}</div> : filtered.length===0 ? <div className="empty-state"><span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-primary-soft text-violet-600"><UiIcon name={search?"search":"upload"} size={32}/></span><p className="mt-4 text-lg font-bold text-fg">{hasFilters?"Không có tài liệu khớp bộ lọc":"Thư viện đang trống"}</p><p className="mt-2 text-sm text-muted">{hasFilters?"Thử đổi từ khóa hoặc đặt lại trạng thái để xem các tài liệu khác.":"Tải PDF đầu tiên để bắt đầu xây dựng kho kiến thức."}</p>{hasFilters && <button className="btn-secondary mt-5" type="button" onClick={()=>{setSearch("");setStatusFilter("all");}}>Đặt lại bộ lọc</button>}{!hasFilters && <button className="btn-primary mt-5" onClick={()=>fileInput.current?.click()} type="button" disabled={uploading}>Tải PDF đầu tiên <UiIcon name="arrow-right" size={17}/></button>}</div> :
           <div className="grid gap-3 sm:grid-cols-2">{visible.map(document=><Link key={document.id} href={`/documents/${encodeURIComponent(document.id)}`} className="edm-document-card group flex items-start gap-4"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><UiIcon name="file" size={27}/></span><div className="min-w-0 flex-1"><h3 className="break-words text-sm font-bold leading-6 text-fg">{document.original_filename}</h3><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-muted">{document.page_count ?? "—"} trang</span><StatusBadge status={document.status}/></div></div><UiIcon name="chevron-right" size={19} className="mt-3 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-primary"/></Link>)}</div>}
         {totalPages > 1 && <nav aria-label="Phân trang tài liệu" className="flex items-center justify-center gap-3"><button type="button" className="btn-secondary text-xs" disabled={page <= 1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Trang trước</button><span className="text-sm text-muted dark:text-slate-300">Trang {Math.min(page,totalPages)}/{totalPages}</span><button type="button" className="btn-secondary text-xs" disabled={page >= totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Trang sau</button></nav>}
       </section>

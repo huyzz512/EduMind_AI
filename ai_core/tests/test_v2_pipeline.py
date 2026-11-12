@@ -11,7 +11,7 @@ from edumind_ai_core.contracts.knowledge import ConceptRelationship, EvidenceRef
 from edumind_ai_core.contracts.errors import fail
 from edumind_ai_core.contracts.retrieval import EmbeddingMetadata, RetrievalHit
 from edumind_ai_core.contracts.source import SourceChunk
-from edumind_ai_core.providers.base import LLMResponse, ProviderMetadata
+from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
 from edumind_ai_core.providers.fixture import FixtureLLMProvider
 from edumind_ai_core.providers.gemini import HTTPResponse
 from edumind_ai_core.v2.contracts import (
@@ -242,6 +242,22 @@ def test_rrf_scope_diversity_budget_and_cache_invalidation():
                 return (hits[0].model_copy(update={"chunk": other}),)
         HybridRetriever(Leak(), InMemoryLexicalSearcher(()), reranker, TestCounter()).retrieve(
             "pointer", authorized_document_ids=["doc1"], source_revision=DOC_HASH)
+
+
+def test_full_candidate_pool_keeps_below_cutoff_and_budget_excluded_sources():
+    from types import SimpleNamespace
+    metadata=EmbeddingMetadata(model_id="test",model_revision="rev1",dimension=3,normalized=True,mode="fixture_test")
+    hits=tuple(RetrievalHit(chunk=chunk(f"candidate-{i}",text),similarity_score=.5,
+        retrieval_rank=i+1,embedding_metadata=metadata) for i,text in enumerate(("pointer memory","unrelated content")))
+    dense=SimpleNamespace(embedding_revision="rev1",search=lambda *a,**kw:hits)
+    lexical=SimpleNamespace(lexical_revision="test",search=lambda *a,**kw:())
+    reranker=SimpleNamespace(revision="test",score=lambda query,items:[.9 if h.chunk_id=="candidate-0" else .1 for h in items])
+    retriever=HybridRetriever(dense,lexical,reranker,TestCounter())
+    context=retriever.retrieve("pointer",authorized_document_ids=("doc1",),min_relevance=.95,source_revision=DOC_HASH)
+    assert context.passages==() and context.candidate_pool_complete
+    assert [p.rerank_score for p in context.candidates]==[.9,.1]
+    budget=retriever.retrieve("pointer",authorized_document_ids=("doc1",),min_relevance=0,token_budget=1,source_revision=DOC_HASH)
+    assert budget.passages==() and len(budget.candidates)==2
 
 
 def test_preparation_fixture_once_and_consent():
@@ -514,8 +530,11 @@ def test_mcq_batch_regenerates_only_rejected_rows():
                 latency_ms=1))
     class Critic:
         calls = 0
+        last_run = None
         def assess(self, artifact, source_claims):
             self.calls += 1
+            self.last_run = ProviderMetadata(model='mock', mode='fixture_test',
+                prompt_version='critic-test', latency_ms=1, provider_response_id=f'critic-{self.calls}')
             return FixedCritic(correctness=.5 if self.calls == 1 else 1).assess(artifact, source_claims)
     provider = BatchProvider()
     profile = ModelProfile(task="mcq", model="mock", thinking_level="low",
@@ -529,3 +548,41 @@ def test_mcq_batch_regenerates_only_rejected_rows():
                                           output, chunks=(source,), authorized_document_ids=("doc1",))
     assert provider.calls == 2 and result.attempts == 2
     assert len(result.accepted) == 1 and not result.missing_blueprint_ids
+    assert len(result.provider_runs) == 4  # two drafts and both critic decisions
+    assert [run.provider_response_id for run in result.provider_runs
+            if run.provider_response_id] == ['critic-1', 'critic-2']
+
+
+def test_quality_trace_does_not_reuse_a_skipped_judge_call():
+    source, output = prepared()
+
+    class TracedJudge(FixedJudge):
+        last_run = None
+
+        def assess(self, claims, evidence):
+            self.last_run = ProviderMetadata(model='mock', mode='fixture_test',
+                prompt_version='judge-test', latency_ms=1, provider_response_id='judge-once')
+            return super().assess(claims, evidence)
+
+    generator = TaskSpecificGenerator(provider=None, counters={}, profiles={},
+        quality=QualityRunner(QualityGateV2(judge=TracedJudge(), critic=FixedCritic())))
+    first = generator._validate(summary_artifact('A pointer holds a memory address.'), output,
+        (source,), ('doc1',), [])
+    assert [run.provider_response_id for run in first.provider_runs] == ['judge-once']
+    exact = generator._validate(summary_artifact(), output, (source,), ('doc1',), [])
+    assert exact.validation.status == 'accepted'
+    assert exact.provider_runs == ()
+
+
+def test_task_provider_trace_records_each_response_once():
+    from unittest.mock import patch
+    response = LLMResponse(text='{}', metadata=ProviderMetadata(model='mock', mode='fixture_test',
+        prompt_version='test', latency_ms=1))
+    provider = TaskProvider(api_key=SecretStr('offline-test-key'),
+        profiles=default_profiles(generation_model='mock', extraction_model='mock'))
+    request = LLMRequest(
+        task='test', system_instruction='Synthetic request', user_data={}, response_schema={}, prompt_version='test')
+    with patch('edumind_ai_core.v2.provider.GeminiProvider.generate', return_value=response):
+        provider.generate('summary', request)
+        provider.generate('critic', request)
+    assert provider.runs == [response.metadata, response.metadata]

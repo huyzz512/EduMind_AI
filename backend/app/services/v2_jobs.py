@@ -11,14 +11,18 @@ from hashlib import sha256
 import json
 import secrets
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.models import AIJobV2, Document
+from app.db.models import AIJobV2, Document, User
 
 SUPPORTED_KINDS = frozenset({"document_preflight", "knowledge_prepare", "learning_generate"})
 MAX_RETRY_REQUESTS = 2
+
+
+class JobLimitExceeded(Exception):
+    pass
 
 
 def now() -> datetime:
@@ -33,7 +37,8 @@ def new_request_hash(owner_id: str, document_id: str, idempotency_key: str) -> s
 def enqueue(db: Session, document: Document, *, owner_id: str,
             kind: str, idempotency_key: str,
             allow_external_processing: bool = False,
-            generation_request: dict | None = None) -> tuple[AIJobV2, bool]:
+            generation_request: dict | None = None,
+            max_active_jobs: int = 8, daily_paid_job_limit: int = 100) -> tuple[AIJobV2, bool]:
     if kind not in SUPPORTED_KINDS:
         raise ValueError("unsupported_job_type")
     if kind in {"knowledge_prepare", "learning_generate"} and not allow_external_processing:
@@ -45,12 +50,24 @@ def enqueue(db: Session, document: Document, *, owner_id: str,
                         **({"allow_external_processing": True} if kind in {"knowledge_prepare", "learning_generate"} else {}),
                         **({"generation": generation_request} if generation_request is not None else {})}
     request_hash = new_request_hash(owner_id, document.id, idempotency_key)
+    # Serialize submissions per owner, including different documents/keys.
+    # Check idempotency under this lock so a replay still works at the quota.
+    owner = db.scalar(select(User.id).where(User.id == owner_id).with_for_update())
+    if owner is None or document.owner_id != owner_id:
+        raise ValueError("unauthorized_job_scope")
     existing = db.scalar(select(AIJobV2).where(AIJobV2.owner_id == owner_id,
         AIJobV2.document_id == document.id, AIJobV2.request_hash == request_hash))
     if existing is not None:
         if existing.job_type != kind or existing.request_json != expected_request:
             raise ValueError("idempotency_conflict")
         return existing, False
+    active = db.scalar(select(func.count()).select_from(AIJobV2).where(
+        AIJobV2.owner_id == owner_id, AIJobV2.status.in_(("queued", "running"))))
+    paid = db.scalar(select(func.count()).select_from(AIJobV2).where(
+        AIJobV2.owner_id == owner_id, AIJobV2.job_type.in_(("knowledge_prepare", "learning_generate")),
+        AIJobV2.created_at >= now() - timedelta(days=1)))
+    if active >= max_active_jobs or (kind != "document_preflight" and paid >= daily_paid_job_limit):
+        raise JobLimitExceeded()
     job = AIJobV2(owner_id=owner_id, document_id=document.id, request_hash=request_hash,
                   job_type=kind, status="queued", current_stage="pending", progress_percent=0,
                   attempts=0, max_attempts=3, retry_count=0, cancel_requested=False,
@@ -152,7 +169,8 @@ def claim_next(db: Session, *, lease_seconds: int) -> tuple[str, str] | None:
 
 def heartbeat(db: Session, job_id: str, token: str, *, lease_seconds: int) -> bool:
     job = db.scalar(select(AIJobV2).where(AIJobV2.id == job_id,
-        AIJobV2.status == "running", AIJobV2.lease_token == token).with_for_update())
+        AIJobV2.status == "running", AIJobV2.lease_token == token,
+        AIJobV2.lease_until > now()).with_for_update())
     if job is None:
         db.rollback()
         return False
@@ -161,10 +179,41 @@ def heartbeat(db: Session, job_id: str, token: str, *, lease_seconds: int) -> bo
     return True
 
 
+def update_stage(db: Session, job_id: str, token: str, *, stage: str, progress: int) -> bool:
+    job = db.scalar(select(AIJobV2).where(
+        AIJobV2.id == job_id, AIJobV2.status == "running", AIJobV2.lease_token == token,
+        AIJobV2.lease_until > now(), AIJobV2.cancel_requested.is_(False))
+        .with_for_update().execution_options(populate_existing=True))
+    if job is None:
+        db.rollback()
+        return False
+    job.current_stage, job.progress_percent = stage, max(job.progress_percent, progress)
+    db.commit()
+    return True
+
+
+def defer(db: Session, job_id: str, token: str, *, seconds: float) -> str:
+    """Yield a busy preparation identity without consuming a provider attempt."""
+    job = db.scalar(select(AIJobV2).where(
+        AIJobV2.id == job_id, AIJobV2.status == "running", AIJobV2.lease_token == token,
+        AIJobV2.lease_until > now()).with_for_update().execution_options(populate_existing=True))
+    if job is None:
+        db.rollback()
+        return "stale_lease"
+    job.status = "cancelled" if job.cancel_requested else "queued"
+    job.current_stage = "cancelled" if job.cancel_requested else "waiting_for_preparation"
+    job.attempts = max(0, job.attempts - 1)
+    job.next_attempt_at = now() + timedelta(seconds=seconds)
+    job.lease_token = job.lease_until = None
+    db.commit()
+    return job.status
+
+
 def finish(db: Session, job_id: str, token: str, *, result: dict | None = None,
            error_code: str | None = None, retryable: bool = False) -> str:
     job = db.scalar(select(AIJobV2).where(AIJobV2.id == job_id,
-        AIJobV2.status == "running", AIJobV2.lease_token == token).with_for_update())
+        AIJobV2.status == "running", AIJobV2.lease_token == token,
+        AIJobV2.lease_until > now()).with_for_update().execution_options(populate_existing=True))
     if job is None:
         db.rollback()
         return "stale_lease"

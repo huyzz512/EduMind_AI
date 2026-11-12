@@ -95,6 +95,10 @@ class HybridContext(ContractModel):
     query: NonEmptyStr
     task: Literal["qa", "summary", "flashcard", "mcq", "mindmap"]
     passages: tuple[RankedPassage, ...]
+    # Private evaluation input, before cutoff/diversity/token selection. Older
+    # contexts cannot be used to calibrate a censored candidate distribution.
+    candidates: Annotated[tuple[RankedPassage, ...], Field(max_length=40)] = ()
+    candidate_pool_complete: bool = False
     status: Literal["ready", "insufficient_context"]
     token_count: Annotated[int, Field(strict=True, ge=0)]
     tokenizer_model: NonEmptyStr
@@ -112,6 +116,16 @@ class HybridContext(ContractModel):
             raise ValueError("Passage ranks must be consecutive")
         if len({p.hit.chunk_id for p in self.passages}) != len(self.passages):
             raise ValueError("Duplicate context chunks")
+        if [p.rank for p in self.candidates] != list(range(1, len(self.candidates)+1)):
+            raise ValueError("Candidate ranks must be consecutive")
+        by_id = {p.hit.chunk_id: p for p in self.candidates}
+        if len(by_id) != len(self.candidates):
+            raise ValueError("Duplicate candidate chunks")
+        if self.candidate_pool_complete and any(
+            p.hit.chunk_id not in by_id or p.hit != by_id[p.hit.chunk_id].hit
+            or p.rerank_score != by_id[p.hit.chunk_id].rerank_score
+            for p in self.passages):
+            raise ValueError("Selected passages do not match full candidate pool")
         return self
 
 
@@ -167,9 +181,9 @@ class HybridRetriever:
             raise fail("reranker_unavailable", "Cross encoder reranker is unavailable", "retrieval", retryable=True) from None
         if len(reranked) != len(hits) or any(not math.isfinite(score) for score in reranked):
             raise ValueError("Reranker returned invalid scores")
-        ranked = sorted(((hit, fusion, score) for (hit, fusion), score in zip(fused, reranked)
-                         if min_relevance is None or score >= min_relevance),
+        all_ranked = sorted(((hit, fusion, score) for (hit, fusion), score in zip(fused, reranked)),
                         key=lambda row: (-row[2], -row[1], row[0].chunk_id))
+        ranked = [row for row in all_ranked if min_relevance is None or row[2] >= min_relevance]
         warnings: list[str] = []
         if not ranked:
             warnings.append("no_relevant_source")
@@ -202,6 +216,9 @@ class HybridRetriever:
         if len(selected) < min(top_k, len(ranked)):
             warnings.append("limited_context")
         context = HybridContext(query=query, task=task,
+                                candidates=tuple(RankedPassage(hit=hit, fusion_score=fusion,
+                                    rerank_score=score, rank=i) for i,(hit,fusion,score) in enumerate(all_ranked,1)),
+                                candidate_pool_complete=True,
                                 passages=tuple(RankedPassage(hit=hit, fusion_score=fusion,
                                                                rerank_score=score, rank=i)
                                                for i, (hit, fusion, score) in enumerate(selected, 1)),

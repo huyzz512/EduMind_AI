@@ -4,6 +4,8 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from edumind_ai_core.providers.base import LLMRequest
 from app.services.llm_provider import get_llm_provider
+from app.services.provider_usage import request_usage_scope
+from edumind_ai_core.contracts.errors import AICoreError
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -169,8 +171,13 @@ def answer_from_document(
         prompt_version="real_cited_qa_v1",
     )
     try:
-        llm_result = get_llm_provider(settings).generate(req)
+        with request_usage_scope(db, owner_id=user.id,
+            document_id=data.document_ids[0] if data.document_ids and len(data.document_ids) == 1 else None,
+            origin="cited_qa_v1"):
+            llm_result = get_llm_provider(settings).generate(req)
         structured = _ProviderAnswer.model_validate_json(llm_result.text)
+    except AICoreError as exc:
+        raise HTTPException(status_code=503, detail=f"AI processing failed: {exc.error.code}") from None
     except (ValueError, TypeError, ValidationError) as exc:
         raise HTTPException(status_code=502, detail="AI returned invalid answer format") from exc
     # Provider/model outages handled by the API's safe 500 wrapper; no secrets in response.

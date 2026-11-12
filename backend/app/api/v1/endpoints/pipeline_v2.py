@@ -3,16 +3,18 @@ from typing import Annotated, Literal
 import re
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.core.config import Settings, get_settings
 from app.db.models import AIJobV2, Document, DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, User
 from app.db.session import get_db
-from app.services.v2_jobs import enqueue, manual_retry, owned_job, request_cancel
+from app.services.v2_jobs import JobLimitExceeded, enqueue, manual_retry, owned_job, request_cancel
 from app.services.v2_wakeup import publish_wakeup
 from app.services.v2_generation import ready_state, public_generation, GenerationFailure
 from app.services.v2_quiz import quiz_result, submit_quiz, QuizV2Error
+from app.services.v2_qa import qa_configuration_ready
+from app.workers.health import worker_active
 from edumind_ai_core.v2.contracts import GenerationInput, GenerationScope
 
 router = APIRouter(prefix="/pipeline-v2", tags=["AI Pipeline v2 (preview queue)"])
@@ -21,7 +23,8 @@ class JobSubmit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job_type: Literal["document_preflight", "knowledge_prepare", "learning_generate"]
     allow_external_processing: bool = False
-    generation_kind: Literal["summary", "flashcard", "mindmap", "mcq"] | None = None
+    generation_kind: Literal["qa", "summary", "flashcard", "mindmap", "mcq"] | None = None
+    question: str | None = Field(default=None, min_length=2, max_length=1000)
     count: int = Field(default=1, ge=1, le=10, strict=True)
 
 
@@ -53,7 +56,9 @@ def pipeline_v2_status(settings: Annotated[Settings, Depends(get_settings)]) -> 
             "state": "generation_preview", "serving": "v1",
             "preparation_enabled": settings.ai_v2_preparation_enabled,
             "generation_enabled": settings.ai_v2_generation_enabled,
-            "missing": ["hybrid_reranker_for_qa", "gold_benchmark", "release_approval"]}
+            "qa_preview_enabled": settings.ai_v2_qa_enabled,
+            "reranker_configured": qa_configuration_ready(settings),
+            "missing": (["hybrid_reranker_for_qa"] if not qa_configuration_ready(settings) else []) + ["gold_benchmark", "release_approval"]}
 
 @router.get("/documents/{document_id}/status")
 def document_pipeline_v2_status(document_id: str,
@@ -62,6 +67,10 @@ def document_pipeline_v2_status(document_id: str,
     settings: Annotated[Settings, Depends(get_settings)]) -> dict:
     doc = owned_document(db, user, document_id)
     return {"document_id": doc.id, "document_hash": doc.sha256,
+            "worker_online": worker_active(db, "v2"),
+            "qa_worker_online": worker_active(db, "v2_qa"),
+            "qa_preview_enabled": settings.ai_v2_qa_enabled,
+            "reranker_configured": qa_configuration_ready(settings),
             "feature_flag_enabled": settings.ai_pipeline_v2_enabled,
             "queue_preview_enabled": settings.ai_v2_queue_enabled,
             "preparation_enabled": settings.ai_v2_preparation_enabled,
@@ -90,7 +99,14 @@ def submit_job(document_id: str, data: JobSubmit,
             raise HTTPException(status_code=403, detail="Explicit consent required")
         if data.generation_kind is None:
             raise HTTPException(status_code=422, detail="generation_kind is required")
-        if (data.generation_kind in {"summary", "mindmap"} and data.count != 1 or
+        if data.generation_kind == "qa":
+            if not data.question or len(data.question.strip()) < 2:
+                raise HTTPException(status_code=422, detail="A question is required for QA")
+            if not qa_configuration_ready(settings) or not worker_active(db, "v2_qa"):
+                raise HTTPException(status_code=503, detail="QA preview models are not ready")
+        elif data.question is not None:
+            raise HTTPException(status_code=422, detail="question is only valid for QA")
+        if (data.generation_kind in {"qa", "summary", "mindmap"} and data.count != 1 or
             data.generation_kind == "flashcard" and not 1 <= data.count <= 10 or
             data.generation_kind == "mcq" and not 1 <= data.count <= 5):
             raise HTTPException(status_code=422, detail="Invalid artifact count")
@@ -103,9 +119,9 @@ def submit_job(document_id: str, data: JobSubmit,
                    "mindmap": "Tạo sơ đồ chỉ có quan hệ rõ ràng trong tài liệu.",
                    "mcq": "Tạo câu hỏi trắc nghiệm dựa trên kiến thức đã kiểm định."}
         generation_request = GenerationInput(document_id=doc.id, kind=data.generation_kind,
-            scope=GenerationScope(kind="document"), query=prompts[data.generation_kind],
+            scope=GenerationScope(kind="document"), query=data.question.strip() if data.generation_kind == "qa" else prompts[data.generation_kind],
             count=data.count, allow_external_processing=True).model_dump(mode="json")
-    elif data.generation_kind is not None or data.count != 1:
+    elif data.generation_kind is not None or data.question is not None or data.count != 1:
         raise HTTPException(status_code=422, detail="Generation fields are only valid for learning_generate")
     if data.job_type == "knowledge_prepare":
         if doc.status != "processed":
@@ -124,7 +140,12 @@ def submit_job(document_id: str, data: JobSubmit,
         job, created = enqueue(db, doc, owner_id=user.id,
                                kind=data.job_type, idempotency_key=idempotency_key,
                                allow_external_processing=data.allow_external_processing,
-                               generation_request=generation_request)
+                               generation_request=generation_request,
+                               max_active_jobs=settings.ai_v2_max_active_jobs,
+                               daily_paid_job_limit=settings.ai_v2_daily_paid_job_limit)
+    except JobLimitExceeded:
+        raise HTTPException(status_code=429, detail="V2 job limit reached; try again later",
+                            headers={"Retry-After": "60"}) from None
     except ValueError:
         raise HTTPException(status_code=409, detail="Idempotency key conflict") from None
     if created:
@@ -199,15 +220,19 @@ def list_preparations(document_id: str,
     states = db.scalars(select(DocumentAIState).where(
         DocumentAIState.document_id == document_id,
     ).order_by(DocumentAIState.created_at.desc()).limit(10)).all()
+    ids = [state.id for state in states]
+    unit_counts = dict(db.execute(select(KnowledgeUnitV2.state_id, func.count())
+        .where(KnowledgeUnitV2.state_id.in_(ids)).group_by(KnowledgeUnitV2.state_id)).all()) if ids else {}
+    evidence_counts = dict(db.execute(select(EvidenceReferenceV2.state_id, func.count())
+        .where(EvidenceReferenceV2.state_id.in_(ids)).group_by(EvidenceReferenceV2.state_id)).all()) if ids else {}
     result = []
     for state in states:
         # No PDF quotations, prompts or unreviewed knowledge in this API.
-        unit_count = db.query(KnowledgeUnitV2).filter_by(state_id=state.id).count()
-        evidence_count = db.query(EvidenceReferenceV2).filter_by(state_id=state.id).count()
         result.append({"id": state.id, "status": state.status,
                        "pipeline_version": state.pipeline_version,
                        "document_hash": state.document_hash,
-                       "unit_count": unit_count, "evidence_count": evidence_count})
+                       "unit_count": unit_counts.get(state.id, 0),
+                       "evidence_count": evidence_counts.get(state.id, 0)})
     return result
 
 

@@ -177,11 +177,13 @@ export type StudentDashboard = {
 
 // V2 preview contracts. These never replace the v1 learning / Quiz types.
 export type V2JobType = "document_preflight" | "knowledge_prepare" | "learning_generate";
-export type V2GenerationKind = "summary" | "flashcard" | "mindmap" | "mcq";
+export type V2GenerationKind = "qa" | "summary" | "flashcard" | "mindmap" | "mcq";
 export type V2PipelineStatus = {
   document_id: string; document_hash: string; serving: "v1";
   queue_preview_enabled: boolean; preparation_enabled: boolean;
   generation_enabled: boolean; feature_flag_enabled: boolean; state: string;
+  worker_online: boolean;
+  qa_preview_enabled: boolean; reranker_configured: boolean; qa_worker_online: boolean;
 };
 export type V2Job = {
   id: string; document_id: string; job_type: V2JobType;
@@ -190,7 +192,7 @@ export type V2Job = {
   retry_count: number; cancel_requested: boolean;
   error: { code?: string; safe_detail?: string; retryable?: boolean } | null;
   result: { status?: string; artifact_type?: V2GenerationKind;
-    requested?: number; accepted?: number; missing?: number;
+    requested?: number; accepted?: number; missing?: number; abstained?: boolean;
     review_required?: number; units_valid?: number; evidence_verified?: number } | null;
 };
 export type V2Preparation = {
@@ -200,19 +202,44 @@ export type V2Preparation = {
 export type V2Summary = { kind: "summary"; title: string; outline: string[];
   chapters: { chapter: string; text: string; claim_ids: string[] }[]; display_content: string };
 export type V2Flashcards = { kind: "flashcard"; items: { item_id: string; front: string; back: string; objective: string; difficulty: string }[] };
-export type V2Mindmap = { kind: "mindmap"; nodes: { node_id: string; label: string }[];
-  edges: { source: string; target: string; label: string }[] };
+export type V2Mindmap = { kind: "mindmap"; nodes: { node_id: string; label: string; concept_id: string; evidence_ids?: string[] }[];
+  edges: { source: string; target: string; label: string; evidence_ids?: string[] }[] };
 export type V2McqItem = { item_id: string; question: string; difficulty: string;
   options: { option_id: string; text: string }[] };
-export type V2PublicArtifact =
+export type V2PublicArtifact = { source_pages?: {page_from: number; page_to: number}[] } & (
+  | { artifact_id: string; kind: "qa"; payload: {kind: "qa"; answer: string; abstained: boolean} }
   | { artifact_id: string; kind: "summary"; payload: V2Summary }
   | { artifact_id: string; kind: "flashcard"; payload: V2Flashcards }
   | { artifact_id: string; kind: "mindmap"; payload: V2Mindmap }
-  | { artifact_id: string; kind: "mcq"; items: V2McqItem[] };
+  | { artifact_id: string; kind: "mcq"; items: V2McqItem[] });
 export type V2ArtifactResponse = { status: string; artifacts: V2PublicArtifact[];
-  accepted: number; quality_gate?: "v2"; artifact_count?: number };
+  accepted: number; quality_gate?: "v2"; artifact_count?: number;
+  requested?: number; missing?: number; abstained?: boolean;
+  quality?: {needs_review_candidates: number; rejected_candidates: number;
+    reasons: {code: string; message: string}[]} };
 export type V2QuizResult = { job_id: string; document_id: string;
   total_questions: number; correct_count: number; score_percent: number;
   mode: "v2_preview"; bkt_updated: false;
   answers: { item_id: string; selected_option_id: string; correct_option_id: string;
     is_correct: boolean; explanation: string }[] };
+
+export type AIUsageTotals = {
+  calls: number; generation_calls: number; count_token_calls: number; failed_calls: number;
+  provider_retry_calls: number; input_tokens_known: number; output_tokens_known: number;
+  thinking_tokens_known: number; cached_input_tokens_known: number;
+  usage_complete_calls: number; usage_incomplete_calls: number;
+  latency_p50_ms: number | null; latency_p95_ms: number | null;
+  priced_calls: number; cost_unmeasured_calls: number;
+  known_estimated_cost_usd: string | null; estimated_total_cost_usd: string | null;
+};
+export type AIUsageReport = {
+  window_days: number; generated_at: string;
+  usage: { totals: AIUsageTotals;
+    by_model: (AIUsageTotals & {model: string; price_effective_date: string | null})[];
+    error_counts: Record<string, number>; task_counts: Record<string, number>;
+    cost_basis: string; usage_basis: string; limitations: string[] };
+  quality: {total_jobs: number; status_counts: Record<string, number>;
+    accepted_items_in_persisted_runs: number; requested_items_in_persisted_runs: number;
+    missing_items_in_persisted_runs: number; gold_accuracy: null; gold_recall: null;
+    production_release_approved: false};
+};

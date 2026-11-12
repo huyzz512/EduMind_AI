@@ -7,7 +7,8 @@ import { UiIcon } from "@/components/ui-icon";
 import { buildTopicSuggestions, cleanTopic, learningErrorMessage } from "@/lib/topic-suggestions";
 import type { FlashcardPayload, LearningArtifact } from "@/lib/types";
 
-const TARGET_DECK_SIZE = 10;
+const INITIAL_DECK_SIZE = 10;
+const ADDITIONAL_CARDS_PER_BATCH = 5;
 // One manual batch can send at most 12 individual generation requests. Each may cost money.
 const MAX_ATTEMPTS_PER_BATCH = 12;
 type RecallStatus = "remembered" | "review";
@@ -55,6 +56,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   const [artifacts, setArtifacts] = useState<LearningArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [showGenerator, setShowGenerator] = useState(false);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -144,10 +146,12 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
     let newCards = 0;
     let noGrowth = 0;
     const signatures = new Set(cards.map(card => signature(card.payload.front, card.payload.back)));
-    const remaining = Math.max(0, TARGET_DECK_SIZE - signatures.size);
-    const limit = Math.min(MAX_ATTEMPTS_PER_BATCH, remaining + 2);
+    // First fill a study-ready deck of 10. Afterwards, let the learner add a
+    // small batch at a time instead of hiding the creation control forever.
+    const remainingForInitialDeck = Math.max(0, INITIAL_DECK_SIZE - signatures.size);
+    const requestedCards = remainingForInitialDeck || ADDITIONAL_CARDS_PER_BATCH;
+    const limit = Math.min(MAX_ATTEMPTS_PER_BATCH, requestedCards + 2);
     setProgress({ attempted: 0, limit, accepted: 0 });
-    if (!remaining) { setNotice("Bộ thẻ đã có đủ 10 câu hỏi. Bạn có thể học ngay."); setBusy(false); return; }
 
     try {
       // The PDF supplies topics internally. The learner doesn't need a topic picker.
@@ -161,7 +165,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
       const filename = cleanTopic(doc.original_filename).slice(0, 120) || "Tài liệu đang học";
       const topics = buildTopicSuggestions(doc.original_filename, chunks, artifacts);
       if (!topics.length) topics.push(filename);
-      while (attempts < limit && signatures.size < TARGET_DECK_SIZE && !stopRef.current) {
+      while (attempts < limit && newCards < requestedCards && !stopRef.current) {
         const topic = topics[attempts % topics.length].slice(0, 200);
         // Each request yields ONE AI-generated flashcard in the current backend contract.
         const query = `Dựa duy nhất vào PDF, tạo một thẻ hỏi đáp ngắn, rõ nghĩa, có bằng chứng về ${topic}; mỗi lượt chọn một kiến thức khác trong tài liệu (lượt ${attempts + 1}).`;
@@ -211,9 +215,14 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
         <h2 className="section-title mt-1">Thẻ ghi nhớ AI</h2>
         <p className="mt-1 text-sm leading-6 text-muted">Thẻ được trích xuất từ PDF và chỉ hiển thị khi vượt Quality Gate. Không cần chọn chủ đề.</p>
       </div>
-      <button type="button" className="btn-secondary min-h-11" onClick={() => void refresh()} disabled={busy || loading}>
-        <UiIcon name="refresh" size={17}/> Làm mới
-      </button>
+      <div className="flex flex-wrap gap-2">
+        {hasChunks && <button type="button" className="btn-primary min-h-11" onClick={() => { setShowGenerator(value => !value); setError(null); setNotice(null); }} disabled={busy || loading} aria-expanded={showGenerator} aria-controls="flashcard-generator">
+          <UiIcon name="sparkles" size={17}/> {showGenerator ? "Ẩn phần tạo thẻ" : cards.length ? "Tạo thêm thẻ" : "Tạo bộ thẻ"}
+        </button>}
+        <button type="button" className="btn-secondary min-h-11" onClick={() => void refresh()} disabled={busy || loading}>
+          <UiIcon name="refresh" size={17}/> Làm mới
+        </button>
+      </div>
     </div>
 
     {loading ? <div className="min-h-[300px] animate-pulse rounded-3xl border border-line bg-surface-2" role="status" aria-label="Đang tải thẻ"/> : <>
@@ -276,9 +285,9 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
       </div>}
     </>}
 
-    {hasChunks && cards.length < TARGET_DECK_SIZE && <div className="rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
+    {hasChunks && showGenerator && <div id="flashcard-generator" className="rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><p className="font-semibold text-fg">{cards.length ? "Bổ sung thẻ từ PDF" : "Tạo bộ thẻ tự động"}</p><p className="mt-1 text-sm leading-6 text-muted">AI tự lấy các đề mục và đoạn nguồn PDF; không cần chọn chủ đề. Mục tiêu tối đa {TARGET_DECK_SIZE} thẻ, chỉ tính thẻ đã được kiểm định.</p></div>
+        <div><p className="font-semibold text-fg">{cards.length ? "Bổ sung thẻ từ PDF" : "Tạo bộ thẻ tự động"}</p><p className="mt-1 text-sm leading-6 text-muted">AI tự lấy các đề mục và đoạn nguồn PDF; không cần chọn chủ đề. {cards.length < INITIAL_DECK_SIZE ? `Mục tiêu đủ ${INITIAL_DECK_SIZE} thẻ đầu tiên` : `Mỗi lần bổ sung tối đa ${ADDITIONAL_CARDS_PER_BATCH} thẻ mới`}, chỉ tính thẻ đã được kiểm định.</p></div>
         <span className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">Có thể phát sinh chi phí Gemini</span>
       </div>
       <label className="mt-4 flex cursor-pointer items-start gap-3 text-sm leading-6 text-fg">
@@ -286,7 +295,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
         <span>Tôi có quyền sử dụng PDF và đồng ý gửi đoạn trích cần thiết đến AI bên ngoài để tạo tối đa {MAX_ATTEMPTS_PER_BATCH} lượt thẻ. Tôi hiểu có thể phát sinh chi phí.</span>
       </label>
       <div className="mt-4 flex flex-wrap gap-3">
-        <button className="btn-primary min-h-11" type="button" disabled={!consent || busy || loading || !token} onClick={() => void generateDeck()}><UiIcon name="sparkles" size={18}/>{busy ? `Đang tạo ${progress.attempted}/${progress.limit} lượt...` : cards.length ? "Tạo thêm thẻ AI" : "Tạo bộ thẻ AI từ PDF"}</button>
+        <button className="btn-primary min-h-11" type="button" disabled={!consent || busy || loading || !token} onClick={() => void generateDeck()}><UiIcon name="sparkles" size={18}/>{busy ? `Đang tạo ${progress.attempted}/${progress.limit} lượt...` : cards.length ? `Tạo thêm tối đa ${cards.length < INITIAL_DECK_SIZE ? INITIAL_DECK_SIZE - cards.length : ADDITIONAL_CARDS_PER_BATCH} thẻ AI` : `Tạo tối đa ${INITIAL_DECK_SIZE} thẻ AI`}</button>
         {busy && <button type="button" className="btn-secondary min-h-11" onClick={() => { stopRef.current = true; }}>Dừng sau lượt hiện tại</button>}
       </div>
       {busy && <p className="mt-3 text-sm text-muted" role="status">Đã thực hiện {progress.attempted}/{progress.limit} lượt tạo; có thêm {progress.accepted} thẻ đạt kiểm định. Có thể mất thời gian vì mỗi lượt gọi Gemini tạo một thẻ.</p>}

@@ -30,12 +30,14 @@ services:
     image: edumind-backend:local
     command: ["python", "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"]
     restart: "no"
+    healthcheck:
+      disable: true
     environment: &backend_environment
       DATABASE_URL: postgresql+psycopg://edumind_user:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/edumind_db
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.docker}
       JWT_ACCESS_TOKEN_MINUTES: "30"
       ENVIRONMENT: ${ENVIRONMENT:-development}
-      DEBUG: "false"
+      APP_DEBUG: "false"
       APP_VERSION: "1.0.0-demo"
       LOG_LEVEL: INFO
       AUTH_RATE_LIMIT_ENABLED: "true"
@@ -45,6 +47,9 @@ services:
       CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
       UPLOAD_DIR: /app/backend/uploads
       MAX_UPLOAD_BYTES: "15728640"
+      PDF_BACKGROUND_TASKS_ENABLED: "false"
+      PDF_POLL_SECONDS: ${PDF_POLL_SECONDS:-2}
+      PDF_LEASE_SECONDS: ${PDF_LEASE_SECONDS:-120}
       EMBEDDING_MODE: ${EMBEDDING_MODE:-disabled}
       LLM_MODE: ${LLM_MODE:-real_model}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -55,9 +60,22 @@ services:
       AI_V2_QUEUE_ENABLED: ${AI_V2_QUEUE_ENABLED:-false}
       AI_V2_PREPARATION_ENABLED: ${AI_V2_PREPARATION_ENABLED:-false}
       AI_V2_GENERATION_ENABLED: ${AI_V2_GENERATION_ENABLED:-false}
+      AI_V2_QA_ENABLED: ${AI_V2_QA_ENABLED:-false}
+      QA_RERANKER_MODEL_PATH: ${QA_RERANKER_MODEL_PATH:-}
+      QA_RERANKER_REVISION: ${QA_RERANKER_REVISION:-}
+      QA_RERANKER_DEVICE: ${QA_RERANKER_DEVICE:-cpu}
+      QA_CPU_THREADS: ${QA_CPU_THREADS:-2}
+      QA_RERANKER_BATCH_SIZE: ${QA_RERANKER_BATCH_SIZE:-4}
+      QA_RERANKER_MAX_LENGTH: ${QA_RERANKER_MAX_LENGTH:-512}
+      AI_V2_QA_TOP_K: ${AI_V2_QA_TOP_K:-4}
+      AI_V2_QA_TOKEN_BUDGET: ${AI_V2_QA_TOKEN_BUDGET:-4000}
+      AI_V2_QA_MIN_RELEVANCE: ${AI_V2_QA_MIN_RELEVANCE:-0.5}
       AI_V2_REDIS_URL: ${AI_V2_REDIS_URL:-redis://redis:6379/0}
       AI_V2_POLL_SECONDS: ${AI_V2_POLL_SECONDS:-2}
       AI_V2_LEASE_SECONDS: ${AI_V2_LEASE_SECONDS:-120}
+      AI_V2_MAX_ACTIVE_JOBS: ${AI_V2_MAX_ACTIVE_JOBS:-8}
+      AI_V2_DAILY_PAID_JOB_LIMIT: ${AI_V2_DAILY_PAID_JOB_LIMIT:-100}
+      AI_USAGE_PRICES_USD_JSON: ${AI_USAGE_PRICES_USD_JSON:-}
       BGE_MODEL_PATH: ${BGE_MODEL_PATH:-}
       BGE_MODEL_REVISION: ${BGE_MODEL_REVISION:-}
       BGE_DEVICE: ${BGE_DEVICE:-cpu}
@@ -103,14 +121,39 @@ services:
     command: ["python", "-m", "app.workers.v2"]
     restart: unless-stopped
     environment: *backend_environment
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.workers.health", "v2"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    stop_grace_period: 60s
     volumes:
       - uploads_data:/app/backend/uploads:ro
       - ../../models:/models:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
-      redis:
-        condition: service_healthy
+    networks: [edumind_private]
+
+  # Always-on ingestion worker; queued uploads survive API/worker restarts.
+  pdf-worker:
+    image: edumind-backend:local
+    command: ["python", "-m", "app.workers.pdf"]
+    restart: unless-stopped
+    environment: *backend_environment
+    volumes:
+      - uploads_data:/app/backend/uploads:ro
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.workers.health", "pdf"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    stop_grace_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     networks: [edumind_private]
 
   frontend:

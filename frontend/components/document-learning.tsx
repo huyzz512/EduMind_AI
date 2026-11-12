@@ -4,13 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
-import { LearningMindmap } from "@/components/learning-mindmap";
+import dynamic from "next/dynamic";
 import { TopicPicker } from "@/components/topic-picker";
 import { UiIcon } from "@/components/ui-icon";
 import { reasonsForUser } from "@/lib/vi-labels";
 import { readableSentence, summaryBlocks, readableParagraphs, displayKeyPoints, displaySummaryTitle } from "@/lib/text";
 import { aiTopicRequest, buildTopicSuggestions, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
 import type { ArtifactType, LearningArtifact, SummaryPayload } from "@/lib/types";
+
+const LearningMindmap = dynamic(() => import("@/components/learning-mindmap").then(module => module.LearningMindmap), {
+  ssr: false, loading: () => <p role="status" className="soft-note">Đang tải sơ đồ tư duy...</p>,
+});
 
 const labels: Record<ArtifactType, string> = {
   summary: "Tóm tắt", flashcard: "Thẻ ghi nhớ", mindmap: "Sơ đồ tư duy", mcq: "Trắc nghiệm",

@@ -17,6 +17,7 @@ from edumind_ai_core.config import DEFAULT_GEMINI_MODEL
 from edumind_ai_core.contracts.base import ContractModel, NonEmptyStr
 from edumind_ai_core.contracts.errors import AICoreError, fail
 from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
+from edumind_ai_core.providers.telemetry import ProviderCallEvent, emit_provider_call, usage_fields
 
 
 class GeminiProviderConfig(ContractModel):
@@ -150,15 +151,26 @@ class GeminiProvider:
         started = self.monotonic()
         for attempt in range(1, self.config.max_retries + 2):
             response = None
+            attempt_started = time.monotonic()
             try:
                 response = self.transport(url, headers, body, self.config.timeout_seconds)
+            except AICoreError as exc:
+                self._record_call(request, attempt, attempt_started, response, exc.error.code)
+                raise
             except (TimeoutError, URLError, OSError) as exc:
                 code = "provider_timeout" if isinstance(exc, TimeoutError) or isinstance(getattr(exc, "reason", None), TimeoutError) else "provider_network_error"
                 error = fail(code, "Gemini request could not complete", "provider", retryable=True)
             else:
                 if response.status == 200:
-                    return self._parse_response(response, request, attempt, started)
+                    try:
+                        result = self._parse_response(response, request, attempt, started)
+                    except AICoreError as exc:
+                        self._record_call(request, attempt, attempt_started, response, exc.error.code)
+                        raise
+                    self._record_call(request, attempt, attempt_started, response)
+                    return result
                 error = self._http_error(response.status)
+            self._record_call(request, attempt, attempt_started, response, error.error.code)
             if not error.error.retryable or attempt > self.config.max_retries:
                 raise error from None
             delay = self.config.backoff_seconds * 2 ** (attempt - 1) * (1 + self.jitter() * .25)
@@ -173,6 +185,14 @@ class GeminiProvider:
                         pass
             self.sleeper(min(delay, self.config.max_backoff_seconds))
         raise AssertionError("Bounded retry loop did not terminate")
+
+    def _record_call(self, request, attempt, started, response, error_code=None):
+        emit_provider_call(ProviderCallEvent(operation="generate", task=request.task,
+            model=self.config.model, prompt_version=request.prompt_version, attempt=attempt,
+            latency_ms=max(0.0, (time.monotonic() - started) * 1000),
+            status="failed" if error_code else "succeeded", error_code=error_code,
+            http_status=response.status if response else None,
+            **(usage_fields(response.body) if response and response.status == 200 else {})))
 
     @staticmethod
     def _http_error(status: int) -> AICoreError:

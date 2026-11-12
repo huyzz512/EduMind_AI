@@ -1,12 +1,23 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from datetime import date
+from decimal import Decimal
 
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # __file__ ở backend/app/core/config.py -> parents[2] là backend/
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class ProviderTokenPrice(BaseModel):
+    """Operator-supplied USD rates, never assumed current or treated as an invoice."""
+    model_config = ConfigDict(extra="forbid")
+    effective_date: date
+    input_per_million: Decimal = Field(ge=0, allow_inf_nan=False)
+    output_per_million: Decimal = Field(ge=0, allow_inf_nan=False)
+    cached_input_per_million: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class Settings(BaseSettings):
@@ -42,6 +53,10 @@ class Settings(BaseSettings):
     # In Docker/production use persistent volume or object storage adapter.
     upload_dir: Path = BACKEND_DIR / "uploads"
     max_upload_bytes: int = Field(default=15 * 1024 * 1024, ge=1024, le=50 * 1024 * 1024)
+    # Local fast-start is optional; the independent PDF worker recovers persisted jobs.
+    pdf_background_tasks_enabled: bool = True
+    pdf_lease_seconds: int = Field(default=120, ge=30, le=3600)
+    pdf_poll_seconds: float = Field(default=2.0, ge=0.2, le=30)
 
     # Step 7: explicit mode. Fixture hashing is NOT semantic AI.
     embedding_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
@@ -67,9 +82,38 @@ class Settings(BaseSettings):
     ai_v2_preparation_enabled: bool = False
     # Stage 3B opt-in; does NOT switch the user-facing v1 endpoints.
     ai_v2_generation_enabled: bool = False
+    ai_v2_qa_enabled: bool = False
+    qa_reranker_model_path: Path | None = None
+    qa_reranker_revision: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}$")
+    qa_reranker_device: str = "cpu"
+    qa_reranker_batch_size: int = Field(default=4, ge=1, le=16)
+    qa_reranker_max_length: int = Field(default=512, ge=64, le=1024)
+    qa_cpu_threads: int = Field(default=2, ge=1, le=8)
+    ai_v2_qa_top_k: int = Field(default=4, ge=1, le=10)
+    ai_v2_qa_token_budget: int = Field(default=4000, ge=256, le=6000)
+    ai_v2_qa_min_relevance: float = Field(default=.5, ge=0, le=1, allow_inf_nan=False)
     ai_v2_redis_url: str | None = None
     ai_v2_poll_seconds: float = Field(default=2.0, ge=0.2, le=30.0)
     ai_v2_lease_seconds: int = Field(default=120, ge=30, le=3600)
+    ai_v2_max_active_jobs: int = Field(default=8, ge=1, le=100)
+    ai_v2_daily_paid_job_limit: int = Field(default=100, ge=1, le=10000)
+    # JSON keyed by exact model ID. Empty means money estimates are unmeasured.
+    ai_usage_prices_usd_json: str = "{}"
+
+    @field_validator("qa_reranker_model_path", "qa_reranker_revision", mode="before")
+    @classmethod
+    def empty_qa_setting(cls, value):
+        return None if value == "" else value
+
+    @field_validator("ai_usage_prices_usd_json")
+    @classmethod
+    def valid_prices(cls, value: str) -> str:
+        TypeAdapter(dict[str, ProviderTokenPrice]).validate_json(value or "{}")
+        return value or "{}"
+
+    @property
+    def ai_usage_prices_usd(self) -> dict[str, ProviderTokenPrice]:
+        return TypeAdapter(dict[str, ProviderTokenPrice]).validate_json(self.ai_usage_prices_usd_json)
 
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",

@@ -32,8 +32,10 @@ def authorized_scope(db: Session, owner_id: str, document_ids: Sequence[str]) ->
 class PGScopedLexicalSearcher:
     lexical_revision = "pg-fts-simple-v2-1"
 
-    def __init__(self, db: Session, *, owner_id: str, metadata: EmbeddingMetadata):
+    def __init__(self, db: Session, *, owner_id: str, metadata: EmbeddingMetadata,
+                 source_revision: str | None = None, source_chunk_ids: Sequence[str] | None = None):
         self.db, self.owner_id, self.metadata = db, owner_id, metadata
+        self.source_revision, self.source_chunk_ids = source_revision, source_chunk_ids
 
     def _statement(self, query: str, ids: Sequence[str], limit: int):
         config = literal_column("'simple'::regconfig")  # constant matches indexed expression
@@ -43,6 +45,8 @@ class PGScopedLexicalSearcher:
         return (select(SourceChunk, score.label('fts_score'))
                 .join(Document, Document.id == SourceChunk.document_id)
                 .where(Document.owner_id == self.owner_id, Document.id.in_(ids),
+                       *([Document.sha256 == self.source_revision] if self.source_revision is not None else []),
+                       *([SourceChunk.id.in_(self.source_chunk_ids)] if self.source_chunk_ids is not None else []),
                        vector.op('@@')(tsquery))
                 .order_by(score.desc(), SourceChunk.id.asc()).limit(limit))
 
@@ -60,8 +64,10 @@ class PGScopedLexicalSearcher:
 
 
 class PGScopedDenseSearcher:
-    def __init__(self, db: Session, *, owner_id: str, embedding):
+    def __init__(self, db: Session, *, owner_id: str, embedding,
+                 source_revision: str | None = None, source_chunk_ids: Sequence[str] | None = None):
         self.db, self.owner_id, self.embedding = db, owner_id, embedding
+        self.source_revision, self.source_chunk_ids = source_revision, source_chunk_ids
         self.metadata = embedding.get_model_metadata()
         self.embedding_revision = self.metadata.model_revision
         self.store = PGVectorStore(db, self.metadata)
@@ -73,4 +79,5 @@ class PGScopedDenseSearcher:
         if self.db.get_bind().dialect.name != "postgresql":
             raise RuntimeError("Vector preview requires PostgreSQL; no fixture fallback")
         return self.store.search_similar(self.embedding.embed_query(query), self.metadata,
-                                         top_k=limit, document_ids=ids, owner_id=self.owner_id)
+            top_k=limit, document_ids=ids, owner_id=self.owner_id,
+            source_revision=self.source_revision, source_chunk_ids=self.source_chunk_ids)

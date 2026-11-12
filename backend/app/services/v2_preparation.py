@@ -13,6 +13,8 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.db.models import Document, SourceChunk, DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2
 from app.services.retrieval_pg import chunk_from_db
+from app.services.v2_jobs import now
+from app.services.v2_preparation_lock import preparation_lock
 from edumind_ai_core.knowledge.extraction import ExtractionPromptBuilder
 from edumind_ai_core.v2.contracts import PreparationIdentity, PreparationInput, PreparationOutput
 from edumind_ai_core.v2.preparation import KnowledgePreparer
@@ -36,13 +38,16 @@ class PostgresPreparationRepository:
         self.job_id = job_id
         self.lease_token = lease_token
 
-    def ensure_live_job(self) -> None:
+    def ensure_live_job(self, *, lock: bool = False) -> None:
         if self.job_id is None:
             return  # Repository can be used by approved migration/testing code.
-        valid = self.db.scalar(select(AIJobV2.id).where(
+        stmt = select(AIJobV2.id).where(
             AIJobV2.id == self.job_id, AIJobV2.document_id == self.identity.document_id,
             AIJobV2.lease_token == self.lease_token, AIJobV2.status == "running",
-            AIJobV2.cancel_requested.is_(False)))
+            AIJobV2.lease_until > now(), AIJobV2.cancel_requested.is_(False))
+        if lock:
+            stmt = stmt.with_for_update()
+        valid = self.db.scalar(stmt)
         if valid is None:
             raise PreparationFailure("job_cancelled_or_lease_lost")
 
@@ -74,7 +79,7 @@ class PostgresPreparationRepository:
     def save(self, cache_key: str, output: PreparationOutput) -> PreparationOutput:
         if cache_key != self.identity.cache_key or output.identity != self.identity:
             raise ValueError("preparation_cache_identity_mismatch")
-        self.ensure_live_job()
+        self.ensure_live_job(lock=True)
         cached = self.load(cache_key)
         if cached is not None:
             return cached
@@ -93,7 +98,7 @@ class PostgresPreparationRepository:
         # Verify the source revision is still current BEFORE persisting expensive output.
         doc = self.db.scalar(select(Document).where(
             Document.id == self.identity.document_id,
-            Document.sha256 == self.identity.document_hash))
+            Document.sha256 == self.identity.document_hash).with_for_update())
         if doc is None:
             raise PreparationFailure("document_revision_changed")
         try:
@@ -159,16 +164,17 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
         raise PreparationFailure("document_revision_changed")
     request = preparation_input(db, document, settings)
     repository = PostgresPreparationRepository(db, request.identity, job_id=job_id, lease_token=lease_token)
-    repository.ensure_live_job()
-    output = repository.load(request.identity.cache_key)
-    cached = output is not None
-    if output is None:
-        profiles = default_profiles(extraction_model=settings.llm_model)
-        profile = profiles["extraction"]
-        real_provider = provider or TaskProvider(api_key=SecretStr(settings.gemini_api_key), profiles=profiles)
-        real_counter = counter or real_provider.counter("extraction")
-        output = KnowledgePreparer(provider=real_provider, counter=real_counter,
-                                   profile=profile, repository=repository).prepare(request)
+    with preparation_lock(db, request.identity.cache_key):
+        repository.ensure_live_job()
+        output = repository.load(request.identity.cache_key)
+        cached = output is not None
+        if output is None:
+            profiles = default_profiles(extraction_model=settings.llm_model)
+            profile = profiles["extraction"]
+            real_provider = provider or TaskProvider(api_key=SecretStr(settings.gemini_api_key), profiles=profiles)
+            real_counter = counter or real_provider.counter("extraction")
+            output = KnowledgePreparer(provider=real_provider, counter=real_counter,
+                                       profile=profile, repository=repository).prepare(request)
     return {"preparation_key": request.identity.cache_key,
             "pipeline_version": request.identity.pipeline_version,
             "source_verified": True,

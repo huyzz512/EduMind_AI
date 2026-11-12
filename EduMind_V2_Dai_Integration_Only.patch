@@ -1,0 +1,196 @@
+diff --git a/backend/app/api/v1/endpoints/pipeline_v2.py b/backend/app/api/v1/endpoints/pipeline_v2.py
+--- a/backend/app/api/v1/endpoints/pipeline_v2.py
++++ b/backend/app/api/v1/endpoints/pipeline_v2.py
+@@ -33,6 +33,19 @@
+             "retry_count": job.retry_count, "cancel_requested": job.cancel_requested,
+             "error": job.error_json if job.status == "failed" else None,
+             "result": job.result_json if job.status == "completed" else None}
++
++
++def _count_explicit_relations(db: Session, state_id: str) -> int:
++    """Return an aggregate only; never expose private prepared knowledge."""
++    payloads = db.scalars(select(KnowledgeUnitV2.payload_json).where(
++        KnowledgeUnitV2.state_id == state_id)).all()
++    return sum(
++        1 for payload in payloads
++        if isinstance(payload, dict)
++        and isinstance(payload.get("unit"), dict)
++        and payload["unit"].get("unit_type") == "relation"
++        and payload["unit"].get("relation") is not None
++    )
+ 
+ 
+ def queue_enabled(settings: Settings) -> None:
+@@ -95,9 +108,15 @@
+             data.generation_kind == "mcq" and not 1 <= data.count <= 5):
+             raise HTTPException(status_code=422, detail="Invalid artifact count")
+         try:
+-            ready_state(db, doc)
++            state = ready_state(db, doc)
+         except GenerationFailure:
+             raise HTTPException(status_code=409, detail="Prepare validated knowledge before generation") from None
++        # Fail before enqueueing a paid generation job: explicit, validated
++        # relations are mandatory for source-grounded v2 mind maps.
++        if (data.generation_kind == "mindmap"
++                and _count_explicit_relations(db, state.id) == 0):
++            raise HTTPException(status_code=409,
++                detail="mindmap_no_explicit_relations_in_prepared_knowledge")
+         prompts = {"summary": "Tóm tắt kiến thức có bằng chứng của tài liệu.",
+                    "flashcard": "Tạo thẻ ghi nhớ dựa trên kiến thức đã kiểm định.",
+                    "mindmap": "Tạo sơ đồ chỉ có quan hệ rõ ràng trong tài liệu.",
+@@ -207,7 +226,8 @@
+         result.append({"id": state.id, "status": state.status,
+                        "pipeline_version": state.pipeline_version,
+                        "document_hash": state.document_hash,
+-                       "unit_count": unit_count, "evidence_count": evidence_count})
++                       "unit_count": unit_count, "evidence_count": evidence_count,
++                       "relation_count": _count_explicit_relations(db, state.id)})
+     return result
+ 
+ 
+diff --git a/backend/tests/test_v2_generation_stage3b.py b/backend/tests/test_v2_generation_stage3b.py
+--- a/backend/tests/test_v2_generation_stage3b.py
++++ b/backend/tests/test_v2_generation_stage3b.py
+@@ -194,3 +194,32 @@
+         jobid=job.id;db.commit()
+     response=c.get('/api/v1/pipeline-v2/jobs/'+jobid+'/artifacts',headers=alice)
+     assert response.status_code==200 and response.json()['artifacts']==[]
++
++
++def test_mindmap_requires_validated_relations_before_enqueue(v2_env):
++    """Never spend a Gemini call when prepared knowledge lacks source relations."""
++    from app.db.models import KnowledgeUnitV2
++
++    client, factory, settings, alice, bob, doc_id, _other = v2_env
++    enable_generation(settings)
++    with factory() as db:
++        state = set_ready(db, doc_id)
++    path = f'/api/v1/pipeline-v2/documents/{doc_id}/jobs'
++    body = {'job_type': 'learning_generate', 'generation_kind': 'mindmap',
++            'allow_external_processing': True}
++    failed = client.post(path, headers=alice, json=body)
++    assert failed.status_code == 409
++    assert failed.json()['detail'] == 'mindmap_no_explicit_relations_in_prepared_knowledge'
++
++    with factory() as db:
++        db.add(KnowledgeUnitV2(state_id=state.id, unit_id='relation-1',
++            content_hash='a'*64, payload_json={'unit': {
++                'unit_type': 'relation', 'relation': {
++                    'subject_concept_id': 'a', 'predicate': 'contains',
++                    'object_concept_id': 'b', 'evidence_ids': ['e1']}}}))
++        db.commit()
++    prep = client.get(f'/api/v1/pipeline-v2/documents/{doc_id}/preparations', headers=alice)
++    assert prep.status_code == 200
++    assert prep.json()[0]['relation_count'] == 1
++    created = client.post(path, headers=alice, json=body)
++    assert created.status_code == 202
+diff --git a/frontend/lib/types.ts b/frontend/lib/types.ts
+--- a/frontend/lib/types.ts
++++ b/frontend/lib/types.ts
+@@ -195,7 +195,7 @@
+ };
+ export type V2Preparation = {
+   id: string; status: string; pipeline_version: string; document_hash: string;
+-  unit_count: number; evidence_count: number;
++  unit_count: number; evidence_count: number; relation_count: number;
+ };
+ export type V2Summary = { kind: "summary"; title: string; outline: string[];
+   chapters: { chapter: string; text: string; claim_ids: string[] }[]; display_content: string };
+diff --git a/frontend/components/document-v2-lab.tsx b/frontend/components/document-v2-lab.tsx
+--- a/frontend/components/document-v2-lab.tsx
++++ b/frontend/components/document-v2-lab.tsx
+@@ -14,7 +14,15 @@
+   summary: "Tóm tắt", flashcard: "Flashcard", mindmap: "Sơ đồ tư duy", mcq: "Trắc nghiệm",
+ };
+ const ongoing = (job: V2Job) => job.status === "queued" || job.status === "running";
++const errorHelp: Record<string, string> = {
++  no_explicit_relations: "Không có quan hệ khái niệm được kiểm chứng trong dữ liệu đã chuẩn bị. Hãy kiểm tra PDF và chuẩn bị lại tri thức với prompt trích xuất mới.",
++  duplicate_claim_id: "Các chương có ID dẫn chứng bị trùng. Cần cập nhật logic gán ID của AI Core trước khi tạo lại tóm tắt.",
++};
++const needsCodeOrPreparationFix = (job: V2Job) =>
++  job.error?.code === "no_explicit_relations" || job.error?.code === "duplicate_claim_id";
+ function safeError(err: unknown) {
++  if (err instanceof ApiError && err.message.includes("mindmap_no_explicit_relations_in_prepared_knowledge"))
++    return "Tri thức đã chuẩn bị chưa có quan hệ rõ ràng để tạo sơ đồ tư duy. Cần chuẩn bị lại tri thức có bằng chứng quan hệ; không tự vẽ quan hệ giả.";
+   if (err instanceof ApiError && err.status === 503) return "Chức năng thử nghiệm v2 chưa được bật trên Backend.";
+   return err instanceof Error ? err.message : "Không thể hoàn tất yêu cầu.";
+ }
+@@ -131,7 +139,9 @@
+   const [notice, setNotice] = useState<string | null>(null);
+   const current = jobs.find(j => j.id === selectedId) ?? jobs[0] ?? null;
+   const hasActive = jobs.some(ongoing);
+-  const ready = preparations.some(p => p.status === "ready" && p.document_hash === status?.document_hash);
++  const latestReady = preparations.find(p => p.status === "ready" && p.document_hash === status?.document_hash);
++  const ready = Boolean(latestReady);
++  const hasExplicitRelations = (latestReady?.relation_count ?? 0) > 0;
+ 
+   const refresh = useCallback(async () => {
+     if (!token) return;
+@@ -236,9 +246,10 @@
+             {Array.from({length:maxCount},(_,i)=>i+1).map(n => <option key={n} value={n}>{n}</option>)}
+           </select>
+         </label>
+-        <button type="button" className="btn-primary min-h-11" disabled={!status?.queue_preview_enabled || !status?.generation_enabled || !ready || !consent || busy || hasActive} onClick={() => void addJob("learning_generate")}>Tạo bằng AI v2</button>
++        <button type="button" className="btn-primary min-h-11" disabled={!status?.queue_preview_enabled || !status?.generation_enabled || !ready || !consent || busy || hasActive || (kind === "mindmap" && !hasExplicitRelations)} onClick={() => void addJob("learning_generate")}>Tạo bằng AI v2</button>
+       </div>
+       {!ready && <p className="text-sm text-muted">Cần chuẩn bị KnowledgeUnit hợp lệ trước khi tạo học liệu. Không thể bỏ qua Quality Gate.</p>}
++      {ready && kind === "mindmap" && !hasExplicitRelations && <p role="status" className="text-sm text-muted">Chưa có quan hệ khái niệm được xác thực. Không thể tạo sơ đồ tư duy cho đến khi AI trích xuất được quan hệ có bằng chứng trong tài liệu.</p>}
+     </section>
+     <section className="panel space-y-4">
+       <h3 className="text-lg font-bold">Công việc và tiến độ</h3>
+@@ -255,10 +266,10 @@
+           </div>
+           <p className="text-xs text-muted">{current.progress_percent}% · Giai đoạn: {current.stage ?? "Đang chờ"} · Số lần thử: {current.attempts}</p>
+           {current.result && <p className="text-sm">Kết quả: {current.result.accepted ?? current.result.units_valid ?? 0} mục đạt. {current.result.missing ? `Còn thiếu ${current.result.missing}.` : ""}</p>}
+-          {current.error?.code && <p role="alert" className="text-sm text-danger">Mã lỗi: {current.error.code}. {current.error.safe_detail ?? ""}</p>}
++          {current.error?.code && <p role="alert" className="text-sm text-danger">Mã lỗi: {current.error.code}. {errorHelp[current.error.code] ?? current.error.safe_detail ?? "Công việc không thể hoàn tất."}</p>}
+           <div className="flex flex-wrap gap-2">
+             {ongoing(current) && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("cancel")}>Yêu cầu hủy</button>}
+-            {current.status === "failed" && current.retry_count < 2 && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("retry")}>Thử lại công việc</button>}
++            {current.status === "failed" && current.retry_count < 2 && !needsCodeOrPreparationFix(current) && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("retry")}>Thử lại công việc</button>}
+           </div>
+         </div>}
+       </>}
+diff --git a/infra/docker/backend.Dockerfile b/infra/docker/backend.Dockerfile
+--- a/infra/docker/backend.Dockerfile
++++ b/infra/docker/backend.Dockerfile
+@@ -7,6 +7,13 @@
+     PYTHONPATH=/app/backend
+ 
+ WORKDIR /app
++# Install the large optional embedding stack BEFORE copying application source.
++# Source-only changes no longer re-run Torch / FlagEmbedding installation.
++ARG INSTALL_REAL_EMBEDDING=false
++RUN if [ "$INSTALL_REAL_EMBEDDING" = "true" ]; then \
++      python -m pip install FlagEmbedding; \
++    fi
++
+ # Copy sources required by editable-independent package installation.
+ COPY ai_core/ /app/ai_core/
+ COPY backend/ /app/backend/
+@@ -20,12 +27,6 @@
+  && mkdir -p /app/backend/uploads \
+  && chown -R edumind:edumind /app/backend/uploads
+ 
+-# Real BGE-M3 requires the optional FlagEmbedding/Torch dependency stack.
+-ARG INSTALL_REAL_EMBEDDING=false
+-RUN if [ "$INSTALL_REAL_EMBEDDING" = "true" ]; then \
+-      python -m pip install '/app/ai_core[embedding]'; \
+-    fi
+-
+ USER edumind
+ WORKDIR /app/backend
+ EXPOSE 8000
+diff --git a/infra/docker/compose.full.yml b/infra/docker/compose.full.yml
+--- a/infra/docker/compose.full.yml
++++ b/infra/docker/compose.full.yml
+@@ -101,6 +101,9 @@
+     profiles: ["v2"]
+     command: ["python", "-m", "app.workers.v2"]
+     restart: unless-stopped
++    # The backend image has an HTTP healthcheck, but this worker has no HTTP port.
++    healthcheck:
++      disable: true
+     environment: *backend_environment
+     volumes:
+       - uploads_data:/app/backend/uploads:ro

@@ -278,6 +278,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         ? `Đã có đủ ${available}/${target} câu hỏi đạt kiểm định. Nhấn “Bắt đầu làm bài” để luyện tập.`
         : `Hiện có ${available}/${target} câu hỏi đủ điều kiện. ${stopBatchRef.current
           ? "Đã dừng theo yêu cầu."
+          : failure ? "Tạo câu hỏi bị gián đoạn do lỗi dịch vụ; xem thông báo bên dưới."
           : "Chưa thể bổ sung đủ câu từ PDF và Quality Gate hiện tại."}`;
       setMessage(finalMessage);
       if (failure) setError(failure);

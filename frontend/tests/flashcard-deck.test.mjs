@@ -40,9 +40,11 @@ test('Generates PDF-sourced AI cards without manual topic selection and without 
   assert.match(code, /disabled=\{!consent \|\| busy/);
   assert.doesNotMatch(code, /<TopicPicker|learning-topic|learning-query/);
 });
-test('Caps paid calls, stops on quality errors, never accepts needs_review content', () => {
+test('Caps each paid batch, permits controlled additions, and never accepts needs_review content', () => {
   assert.match(code, /MAX_ATTEMPTS_PER_BATCH = 12/);
-  assert.match(code, /attempts < limit && signatures\.size < TARGET_DECK_SIZE && !stopRef\.current/);
+  assert.match(code, /ADDITIONAL_CARDS_PER_BATCH = 5/);
+  assert.match(code, /requestedCards = remainingForInitialDeck \|\| ADDITIONAL_CARDS_PER_BATCH/);
+  assert.match(code, /attempts < limit && newCards < requestedCards && !stopRef\.current/);
   assert.match(code, /result\.status === "accepted"/);
   assert.match(code, /caught\.status === 409 \|\| caught\.status === 422/);
   assert.match(code, /noGrowth >= 3/);

@@ -195,3 +195,84 @@ def test_cancelled_or_stale_lease_cannot_persist_preparation(v2_env):
         with pytest.raises(PreparationFailure):repo.save(ident.cache_key,
             PreparationOutput(identity=ident,units=(),evidence=(),provider_runs=(),status='insufficient_knowledge'))
         assert len(db.scalars(select(DocumentAIState)).all())==0
+
+
+def test_preparation_busy_defers_without_spending_provider_attempt(v2_env):
+    from app.services.v2_preparation_lock import PreparationBusy
+    c, factory, settings, hdr, _bad, doc, _other = v2_env
+    response = c.post(f'/api/v1/pipeline-v2/documents/{doc}/jobs', headers=hdr,
+        json={'job_type': 'knowledge_prepare', 'allow_external_processing': True})
+    with patch('app.workers.v2.prepare_document', side_effect=PreparationBusy()):
+        assert execute_one(factory, settings)
+    with factory() as db:
+        job = db.get(AIJobV2, response.json()['id'])
+        assert job.status == 'queued'
+        assert job.current_stage == 'waiting_for_preparation'
+        assert job.attempts == 0
+        assert job.lease_token is None
+
+
+def test_job_limit_does_not_reject_an_idempotent_replay(v2_env):
+    c, factory, settings, hdr, _bad, doc, _other = v2_env
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(update={'ai_v2_max_active_jobs': 1})
+    url = f'/api/v1/pipeline-v2/documents/{doc}/jobs'
+    body = {'job_type': 'document_preflight'}
+    first = c.post(url, headers=hdr, json=body)
+    assert first.status_code == 202
+    replay = c.post(url, headers=hdr, json=body)
+    assert replay.status_code == 202 and not replay.json()['created']
+    limited = c.post(url, headers={**hdr, 'Idempotency-Key': 'another-key-12345'}, json=body)
+    assert limited.status_code == 429
+    assert limited.headers['retry-after'] == '60'
+    with factory() as db:
+        assert len(db.scalars(select(AIJobV2)).all()) == 1
+
+
+def test_daily_paid_limit_also_counts_completed_jobs(v2_env):
+    c, factory, settings, hdr, _bad, doc, _other = v2_env
+    app.dependency_overrides[get_settings] = lambda: settings.model_copy(update={'ai_v2_daily_paid_job_limit': 1})
+    url = f'/api/v1/pipeline-v2/documents/{doc}/jobs'
+    body = {'job_type': 'knowledge_prepare', 'allow_external_processing': True}
+    first = c.post(url, headers=hdr, json=body)
+    assert first.status_code == 202
+    with factory() as db:
+        db.get(AIJobV2, first.json()['id']).status = 'completed'
+        db.commit()
+    assert c.post(url, headers=hdr, json=body).status_code == 202
+    assert c.post(url, headers={**hdr, 'Idempotency-Key': 'paid-limit-another-123'}, json=body).status_code == 429
+    assert c.post(url, headers={**hdr, 'Idempotency-Key': 'free-preflight-12345'},
+                  json={'job_type': 'document_preflight'}).status_code == 202
+
+
+@pytest.mark.parametrize('acquired', [True, False])
+def test_preparation_lock_is_released_on_failure_and_not_returned_to_pool_locked(acquired):
+    from unittest.mock import MagicMock
+    from app.services.v2_preparation_lock import PreparationBusy, preparation_lock
+    db = MagicMock()
+    engine = db.get_bind.return_value
+    engine.dialect.name = 'postgresql'
+    connection = engine.connect.return_value.__enter__.return_value
+    connection.scalar.return_value = acquired
+    expected = RuntimeError if acquired else PreparationBusy
+    with pytest.raises(expected):
+        with preparation_lock(db, 'a' * 64):
+            raise RuntimeError('provider failed')
+    if acquired:
+        assert 'pg_advisory_unlock' in str(connection.execute.call_args.args[0])
+        connection.invalidate.assert_not_called()
+    else:
+        connection.execute.assert_not_called()
+
+
+def test_preparation_lock_invalidates_connection_when_unlock_fails():
+    from unittest.mock import MagicMock
+    from app.services.v2_preparation_lock import preparation_lock
+    db = MagicMock()
+    db.get_bind.return_value.dialect.name = 'postgresql'
+    connection = db.get_bind.return_value.connect.return_value.__enter__.return_value
+    connection.scalar.return_value = True
+    connection.execute.side_effect = RuntimeError('connection lost')
+    with pytest.raises(RuntimeError):
+        with preparation_lock(db, 'a' * 64):
+            pass
+    connection.invalidate.assert_called_once()

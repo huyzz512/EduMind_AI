@@ -166,3 +166,21 @@ def test_semantic_review_does_not_run_without_explicit_consent(sample, monkeypat
     monkeypatch.setattr(learning, "build_quality_review",
                         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not call review")))
     assert c.post(f"/api/v1/learning/documents/{doc}/generate", headers=alice, json=body()).status_code == 403
+
+
+def test_provider_auth_failure_preserves_safe_code_without_signing_student_out(sample, monkeypatch):
+    from edumind_ai_core.contracts.errors import fail
+    from app.services import learning
+    c, _, _, alice, _, doc, _ = sample
+    index(c, doc, alice)
+
+    class DeniedProvider:
+        def generate(self, request):
+            raise fail('provider_authentication', 'private upstream credential must never leak', 'provider')
+
+    monkeypatch.setattr(learning, 'get_llm_provider', lambda _: DeniedProvider())
+    response = c.post(f'/api/v1/learning/documents/{doc}/generate', headers=alice, json=body('mcq'))
+    assert response.status_code == 503
+    assert response.json()['detail'] == 'AI processing failed: provider_authentication'
+    assert response.headers['x-request-id']
+    assert 'private upstream credential' not in response.text

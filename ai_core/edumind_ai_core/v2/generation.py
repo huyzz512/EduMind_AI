@@ -70,6 +70,7 @@ class MCQBatchResult(ContractModel):
     missing_blueprint_ids: tuple[Identifier, ...]
     attempts: int = Field(strict=True, ge=0, le=2)
     provider_runs: tuple[ProviderMetadata, ...]
+    decisions: tuple[ValidationResult, ...] = ()
 
 
 def build_question_blueprint(units: Sequence[KnowledgeUnit], count: int,
@@ -160,6 +161,9 @@ class TaskSpecificGenerator:
                                           dqs=None, scores=None,
                                           reason_codes=("quality_gate_not_configured",))
         else:
+            for component in (self.quality.gate.judge, self.quality.gate.critic, self.quality.reviser):
+                if component is not None and hasattr(component, "last_run"):
+                    component.last_run = None
             artifact, validation = self.quality.run(artifact, prepared, chunks=chunks,
                                                     authorized_document_ids=authorized_document_ids)
             for component in (self.quality.gate.judge, self.quality.gate.critic):
@@ -328,6 +332,7 @@ class TaskSpecificGenerator:
         accepted: dict[str, GenerationOutput] = {}
         used_questions: set[str] = set()
         all_runs: list[ProviderMetadata] = []
+        decisions: list[ValidationResult] = []
         attempts = 0
         while pending and attempts < max_attempts:
             attempts += 1
@@ -359,13 +364,16 @@ class TaskSpecificGenerator:
                 artifact = self._artifact(request, prepared, MCQPayload(items=(item,)), item_claims,
                                           runs[0].model, self.profiles["mcq"].prompt_version)
                 output = self._validate(artifact, prepared, chunks, authorized_document_ids, list(runs))
+                decisions.append(output.validation)
+                # The draft call belongs to the batch once, not once per question.
+                all_runs.extend(output.provider_runs[len(runs):])
                 if output.validation.status == "accepted":
                     accepted[item.blueprint_id] = output
                     pending.pop(item.blueprint_id)
         return MCQBatchResult(accepted=tuple(accepted[b.blueprint_id] for b in blueprint
                                              if b.blueprint_id in accepted),
                               missing_blueprint_ids=tuple(pending), attempts=attempts,
-                              provider_runs=tuple(all_runs))
+                              provider_runs=tuple(all_runs), decisions=tuple(decisions))
 
     def _qa(self, request, prepared, chunks, authorized, context):
         if context is None:

@@ -73,11 +73,12 @@ async def upload_pdf(
         if not total or b"%PDF-" not in signature:
             raise HTTPException(status_code=415, detail="File is not a PDF")
 
-        # Same owner + same bytes: return existing document (single-user MVP).
-        # Concurrency-safe uniqueness needs a DB unique index in a later migration.
+        # Serialize uploads by owner before checking the hash. This also works
+        # on existing databases containing historical duplicate documents.
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
         old = db.scalar(select(Document).where(
             Document.owner_id == user.id, Document.sha256 == digest.hexdigest()
-        ).order_by(Document.created_at.desc()))
+        ).order_by(Document.created_at.desc(), Document.id.desc()))
         if old is not None:
             job = db.scalar(select(ProcessingJob).where(
                 ProcessingJob.document_id == old.id
@@ -107,7 +108,8 @@ async def upload_pdf(
             target.unlink(missing_ok=True)
             raise HTTPException(status_code=503, detail="Unable to save upload metadata") from None
 
-        background_tasks.add_task(process_document_job, job.id, worker_sessions, settings)
+        if settings.pdf_background_tasks_enabled:
+            background_tasks.add_task(process_document_job, job.id, worker_sessions, settings)
         return UploadResponse(document_id=document_id, job_id=job.id,
                               status="queued", duplicate=False)
     finally:

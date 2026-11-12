@@ -2,6 +2,8 @@
 No connection is made to the user's PostgreSQL; no Google/Gemini call is used.
 """
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pymupdf
 import pytest
@@ -193,3 +195,135 @@ def test_original_pdf_preview_requires_document_owner(environment):
     assert response.headers["content-type"].startswith("application/pdf")
     assert "no-store" in response.headers["cache-control"]
     assert response.content == content
+
+
+def queued_upload(environment):
+    client, sessions, settings, tokens = environment
+    worker_settings = settings.model_copy(update={'pdf_background_tasks_enabled': False})
+    app.dependency_overrides[get_settings] = lambda: worker_settings
+    response = upload(client, tokens['alice'], pdf_bytes())
+    assert response.status_code == 202, response.text
+    return response.json(), worker_settings
+
+
+def test_pdf_worker_processes_upload_without_http_background_task(environment):
+    from app.workers.pdf import execute_one
+    client, sessions, _settings, tokens = environment
+    payload, settings = queued_upload(environment)
+    with sessions() as db:
+        assert db.get(ProcessingJob, payload['job_id']).status == 'queued'
+        assert not db.scalars(select(DocumentPage)).all()
+    assert execute_one(sessions, settings)
+    assert not execute_one(sessions, settings)
+    job = client.get(f"/api/v1/documents/{payload['document_id']}/jobs/{payload['job_id']}",
+                     headers=tokens['alice']).json()
+    assert job['status'] == 'completed'
+    assert job['attempt_count'] == 1
+
+
+def test_pdf_crash_recovery_fences_previous_worker(environment):
+    from app.services.pdf_jobs import claim_pdf, heartbeat_pdf
+    from app.services.pdf_processing import process_document_job
+    _client, sessions, _settings, _tokens = environment
+    payload, settings = queued_upload(environment)
+    with sessions() as db:
+        first = claim_pdf(db, lease_seconds=60)
+        job = db.get(ProcessingJob, payload['job_id'])
+        job.lease_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+        second = claim_pdf(db, lease_seconds=60)
+        assert first[1] != second[1]
+        assert not heartbeat_pdf(db, *first, lease_seconds=60)
+    with patch('app.services.pdf_processing.PDFPipeline.run', side_effect=AssertionError('stale worker parsed')):
+        assert not process_document_job(first[0], sessions, settings, lease_token=first[1])
+    assert process_document_job(second[0], sessions, settings, lease_token=second[1])
+    with sessions() as db:
+        assert db.get(ProcessingJob, first[0]).status == 'completed'
+        assert len(db.scalars(select(DocumentPage)).all()) == 1
+        assert db.get(ProcessingJob, first[0]).lease_token is None
+
+
+def test_pdf_lease_lost_during_parsing_cannot_publish_pages(environment):
+    from app.services.pdf_jobs import claim_pdf
+    from app.services.pdf_processing import process_document_job, PDFPipeline
+    _client, sessions, _settings, _tokens = environment
+    payload, settings = queued_upload(environment)
+    real_run = PDFPipeline.run
+
+    def lose_lease(self, *args, **kwargs):
+        result = real_run(self, *args, **kwargs)
+        with sessions() as db:
+            db.get(ProcessingJob, payload['job_id']).lease_token = 'replacement-token'
+            db.commit()
+        return result
+
+    with sessions() as db:
+        jobid, token = claim_pdf(db, lease_seconds=60)
+    with patch('app.services.pdf_processing.PDFPipeline.run', lose_lease):
+        assert process_document_job(jobid, sessions, settings, lease_token=token)
+    with sessions() as db:
+        assert not db.scalars(select(DocumentPage)).all()
+        assert not db.scalars(select(SourceChunk)).all()
+        assert db.get(ProcessingJob, jobid).status == 'running'
+
+
+def test_pdf_transient_storage_error_retries_then_completes(environment):
+    from app.workers.pdf import execute_one
+    _client, sessions, _settings, _tokens = environment
+    payload, settings = queued_upload(environment)
+    with patch('app.services.pdf_processing.PDFPipeline.run', side_effect=OSError('private storage detail')):
+        assert execute_one(sessions, settings)
+    with sessions() as db:
+        job = db.get(ProcessingJob, payload['job_id'])
+        assert job.status == 'queued' and job.stage == 'retry_scheduled'
+        assert 'private storage detail' not in job.error_message
+        assert job.lease_token is None
+        job.next_attempt_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+    assert execute_one(sessions, settings)
+    with sessions() as db:
+        job = db.get(ProcessingJob, payload['job_id'])
+        assert job.status == 'completed' and job.attempt_count == 2
+        assert job.error_code is None
+        assert len(db.scalars(select(DocumentPage)).all()) == 1
+
+
+def test_pdf_recovery_is_bounded_and_legacy_jobs_can_be_claimed(environment):
+    from app.services.pdf_jobs import claim_pdf
+    _client, sessions, _settings, _tokens = environment
+    payload, _settings = queued_upload(environment)
+    with sessions() as db:
+        job = db.get(ProcessingJob, payload['job_id'])
+        job.status = 'running'
+        job.lease_until = None  # Job left running before lease support was deployed.
+        db.commit()
+        assert claim_pdf(db, lease_seconds=60)
+        job = db.get(ProcessingJob, payload['job_id'])
+        job.attempt_count = job.max_attempts
+        job.lease_until = datetime.now(timezone.utc) - timedelta(seconds=1)
+        db.commit()
+        assert claim_pdf(db, lease_seconds=60) is None
+        assert db.get(ProcessingJob, payload['job_id']).status == 'failed'
+        assert db.get(Document, payload['document_id']).status == 'failed'
+
+
+def test_worker_readiness_requires_a_recent_heartbeat(environment, tmp_path):
+    from app.db.models import WorkerHeartbeat
+    from app.workers.health import WorkerPulse, worker_active
+    _client, sessions, _settings, _tokens = environment
+    with sessions() as db:
+        assert not worker_active(db, 'v2')
+        db.add(WorkerHeartbeat(id='old-worker', kind='v2',
+            last_seen_at=datetime.now(timezone.utc) - timedelta(minutes=1)))
+        db.commit()
+        assert not worker_active(db, 'v2')
+    path = tmp_path / 'worker.heartbeat'
+    with patch('app.workers.health.heartbeat_path', return_value=path):
+        with WorkerPulse(sessions, 'v2'):
+            with sessions() as db:
+                assert worker_active(db, 'v2')
+                assert not worker_active(db, 'pdf')
+            assert path.is_file()
+        assert not path.exists()
+    with sessions() as db:
+        assert not worker_active(db, 'v2')

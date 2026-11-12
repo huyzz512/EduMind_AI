@@ -5,10 +5,13 @@ centralized logging, durable queues or deployment-level security review.
 """
 from time import perf_counter
 from uuid import uuid4
+import re
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import Settings
 from app.core.observability import configure_access_logger
@@ -21,6 +24,18 @@ def install_http_hardening(app: FastAPI, settings: Settings) -> None:
         limit=settings.auth_rate_limit_requests,
         window_seconds=settings.auth_rate_limit_window_seconds,
     )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def safe_http_error(request: Request, exc: StarletteHTTPException) -> Response:
+        # Link stable AI error codes to the trace ID; never log the upstream message.
+        detail = exc.detail if isinstance(exc.detail, str) else ""
+        match = re.fullmatch(r"AI processing failed: ([a-z][a-z0-9_]{0,63})", detail)
+        if match:
+            access_logger.warning("ai_request_failed", extra={"safe_fields": {
+                "request_id": getattr(request.state, "request_id", ""),
+                "error_code": match.group(1), "status_code": exc.status_code,
+            }})
+        return await http_exception_handler(request, exc)
 
     @app.exception_handler(RequestValidationError)
     async def safe_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

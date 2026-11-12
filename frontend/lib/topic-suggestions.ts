@@ -1,4 +1,5 @@
 import type { ArtifactType, DocumentChunk, LearningArtifact } from "@/lib/types";
+import { aiServiceErrorMessage } from "@/lib/ai-errors";
 
 /**
  * Topic candidates are extracted from the user's actual PDF metadata/text.
@@ -106,6 +107,8 @@ export function learningErrorMessage(error: unknown, fallback = "Không tạo đ
   const info = error as { status?: number; message?: string; requestId?: string };
   const message = typeof info.message === "string" ? info.message : fallback;
   const suffix = info.requestId ? ` (Mã yêu cầu: ${info.requestId})` : "";
+  const serviceMessage = aiServiceErrorMessage(message);
+  if (serviceMessage) return `${serviceMessage}${suffix}`;
   if (info.status === 409) {
     if (message.includes("No indexed RAG context")) {
       return `PDF chưa được lập chỉ mục AI. Hãy lập chỉ mục tài liệu trước khi tạo học liệu.${suffix}`;
@@ -116,7 +119,13 @@ export function learningErrorMessage(error: unknown, fallback = "Không tạo đ
     return `${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
   }
   if (info.status === 500) return `Máy chủ gặp lỗi khi xử lý học liệu. Kiểm tra log Backend và Next.js.${suffix}`;
-  if (info.status === 503) return `Dịch vụ AI/embedding chưa sẵn sàng. Vui lòng thử lại sau.${suffix}`;
+  if (info.status === 503) {
+    // ApiError may already contain a translated provider-specific message.
+    if (message && message !== fallback && message !== "Dịch vụ AI hiện chưa sẵn sàng.") {
+      return `${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
+    }
+    return `Dịch vụ AI hiện chưa sẵn sàng. Vui lòng thử lại sau.${suffix}`;
+  }
   if (info.status === 422) return `Yêu cầu hoặc dữ liệu AI không hợp lệ. ${message}${info.requestId && !message.includes(info.requestId) ? suffix : ""}`;
   return message;
 }
