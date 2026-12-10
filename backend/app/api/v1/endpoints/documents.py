@@ -20,6 +20,7 @@ from app.schemas.documents import (
     ChunkResponse, DocumentResponse, JobResponse, PageResponse, UploadResponse,
 )
 from app.services.pdf_processing import process_document_job
+from app.services.document_quality import document_quality_report
 from app.services.storage import (document_path, sanitized_filename, storage_reference,
                                   stage_document_deletion, delete_document_file)
 
@@ -34,6 +35,12 @@ def _owned_document(db: Session, owner_id: str, document_id: str) -> Document:
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
+
+
+@router.get("/{document_id}/quality")
+def quality_report(document_id: str, user: Annotated[User, Depends(get_current_user)],
+                   db: Annotated[Session, Depends(get_db)]) -> dict:
+    return document_quality_report(db, _owned_document(db, user.id, document_id))
 
 
 @router.delete("/{document_id}", status_code=204)

@@ -1,6 +1,6 @@
 """V2 platform persistence. No v2 generation is served until all release gates pass."""
 from datetime import datetime
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base
 from app.db.models.common import JSON_DATA, new_id
@@ -67,9 +67,11 @@ class AIJobV2(Base):
 
 class AIGenerationRunV2(Base):
     __tablename__ = "ai_generation_runs_v2"
-    __table_args__ = (UniqueConstraint("job_id", name="uq_v2_generation_job"),)
+    __table_args__ = (UniqueConstraint("job_id", name="uq_v2_generation_job"),
+                      Index("ix_v2_generation_context_cache", "context_hash"))
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
     job_id: Mapped[str] = mapped_column(String(64), ForeignKey("ai_jobs_v2.id", ondelete="CASCADE"), nullable=False)
+    context_hash: Mapped[str | None] = mapped_column(String(64))
     state_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("document_ai_states.id", ondelete="SET NULL"))
     artifact_json: Mapped[dict] = mapped_column(JSON_DATA, nullable=False, default=dict)
     validation_json: Mapped[dict] = mapped_column(JSON_DATA, nullable=False, default=dict)

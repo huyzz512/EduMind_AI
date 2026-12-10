@@ -26,7 +26,8 @@ from app.api.v1.endpoints.documents import upload_pdf
 from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import (AIJobV2, Document, DocumentAIState, EvidenceReferenceV2,
-    KnowledgeUnitV2, ProcessingJob, SourceChunk, User, AIProviderCall, AIGenerationRunV2, AIQuizSubmissionV2)
+    KnowledgeUnitV2, ProcessingJob, SourceChunk, User, AIProviderCall, AIGenerationRunV2, AIQuizSubmissionV2,
+    ContentReview, LearningArtifact)
 from app.db.models.quiz import LearnerMastery
 from app.services.pdf_jobs import claim_pdf
 from app.services.v2_jobs import JobLimitExceeded, claim_next, enqueue, now
@@ -79,7 +80,7 @@ def postgres_engine(tmp_path_factory):
 def pg_env(postgres_engine, tmp_path):
     tables = [model.__table__ for model in (User, Document, ProcessingJob, SourceChunk,
         DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2, AIProviderCall,
-        AIGenerationRunV2, AIQuizSubmissionV2, LearnerMastery)]
+        AIGenerationRunV2, AIQuizSubmissionV2, LearnerMastery, LearningArtifact, ContentReview)]
     Base.metadata.create_all(postgres_engine, tables=tables)
     sessions = sessionmaker(postgres_engine, expire_on_commit=False, autoflush=False)
     with sessions() as db:
@@ -268,6 +269,32 @@ def test_postgres_usage_migration_preserves_old_rows(postgres_engine):
         connection.execute(text('DROP SCHEMA usage_migration_test CASCADE'))
 
 
+def test_postgres_llm_cache_migration_preserves_artifacts_and_usage(postgres_engine):
+    path = Path(__file__).resolve().parents[2] / 'database/migrations/versions/0013_llm_context_cache.py'
+    spec = spec_from_file_location('context_cache_migration', path)
+    migration = module_from_spec(spec); spec.loader.exec_module(migration)
+    with postgres_engine.begin() as connection:
+        connection.execute(text('CREATE SCHEMA context_cache_migration_test'))
+        connection.execute(text('SET LOCAL search_path TO context_cache_migration_test'))
+        connection.execute(text('CREATE TABLE learning_artifacts (id varchar(64) primary key, document_id varchar(64))'))
+        connection.execute(text('CREATE TABLE ai_generation_runs_v2 (id varchar(64) primary key)'))
+        connection.execute(text('CREATE TABLE ai_provider_calls (id varchar(32) primary key, task varchar(128))'))
+        connection.execute(text("INSERT INTO learning_artifacts VALUES ('old-artifact','document')"))
+        connection.execute(text("INSERT INTO ai_generation_runs_v2 VALUES ('old-run')"))
+        connection.execute(text("INSERT INTO ai_provider_calls VALUES ('old-call','knowledge_extract')"))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+        assert connection.scalar(text('SELECT context_hash FROM learning_artifacts')) is None
+        row=connection.execute(text('SELECT task_type, cache_hit FROM ai_provider_calls')).one()
+        assert row.task_type == 'knowledge_extract' and row.cache_hit is False
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+        assert connection.scalar(text('SELECT count(*) FROM learning_artifacts')) == 1
+        assert connection.scalar(text('SELECT count(*) FROM ai_generation_runs_v2')) == 1
+        assert connection.scalar(text('SELECT count(*) FROM ai_provider_calls')) == 1
+        connection.execute(text('DROP SCHEMA context_cache_migration_test CASCADE'))
+
+
 def test_postgres_token_version_migration_preserves_existing_users(postgres_engine):
     path = Path(__file__).resolve().parents[2] / 'database/migrations/versions/0012_user_token_version.py'
     spec = spec_from_file_location('token_version_migration', path)
@@ -329,3 +356,62 @@ def test_postgres_v2_duplicate_submissions_apply_one_observation(pg_env):
         assert len(db.scalars(select(AIQuizSubmissionV2)).all()) == 1
         state=db.get(LearnerMastery,(owner,'class-concept'))
         assert state.mastery == results[0]['answers'][0]['mastery_next']
+
+
+def test_postgres_review_migration_keeps_existing_learning_data(postgres_engine):
+    path = Path(__file__).resolve().parents[2] / 'database/migrations/versions/0014_content_reviews.py'
+    spec = spec_from_file_location('content_review_migration', path)
+    migration = module_from_spec(spec); spec.loader.exec_module(migration)
+    with postgres_engine.begin() as connection:
+        connection.execute(text('CREATE SCHEMA review_migration_test'))
+        connection.execute(text('SET LOCAL search_path TO review_migration_test'))
+        for table in ('users','documents','learning_artifacts'):
+            connection.execute(text(f'CREATE TABLE {table} (id varchar(64) primary key)'))
+            connection.execute(text(f"INSERT INTO {table} VALUES ('existing')"))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+        assert connection.scalar(text('SELECT count(*) FROM content_reviews')) == 0
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+        assert connection.scalar(text('SELECT count(*) FROM learning_artifacts')) == 1
+        connection.execute(text('DROP SCHEMA review_migration_test CASCADE'))
+
+
+def test_postgres_concurrent_moderators_publish_unique_note_versions(pg_env):
+    from app.services.content_review import moderate, revision
+    from app.schemas.content_review import ReviewDecision
+    from sqlalchemy import select
+    sessions, _settings, owner, docid = pg_env
+    content='Router connects networks.'
+    with sessions() as db:
+        admins=[User(email=f'moderator-{i}@test.invalid',full_name='Reviewer',password_hash='unused',role='admin') for i in range(2)]
+        db.add_all(admins)
+        db.add(SourceChunk(id='review-source',document_id=docid,text=content,page_from=1,page_to=1,
+            source_block_ids=['review-block'],source_spans=[],pipeline_version='0.1.0',parser_version='test',
+            chunker_version='test',tokenizer_version='whitespace-v1'))
+        artifact=LearningArtifact(document_id=docid,candidate_id='review-candidate',artifact_type='flashcard',
+            mode='real_model',validation_status='accepted',topic='Networks',query='Router',
+            candidate_json={'payload':{'kind':'flashcard','front':'Router?','back':content}},quality_json={
+                'source_revision_sha256':'a'*64,'evidence_ids':['e1'],'source_references':[{
+                    'evidence_id':'e1','document_id':docid,'source_chunk_id':'review-source','quote':content,
+                    'chunk_start':0,'chunk_end':len(content),'page_from':1,'page_to':1}]})
+        db.add(artifact);db.flush()
+        expected=revision(db.get(Document,docid),artifact)
+        rows=[ContentReview(document_id=docid,artifact_id=artifact.id,reporter_id=owner,
+            client_request_id=f'pg-review-key-{i}',source_revision='a'*64,target_revision=expected,
+            reason='knowledge_error',suggestion='Please verify this explanation.') for i in range(2)]
+        db.add_all(rows);db.commit()
+        ids=[row.id for row in rows];admin_ids=[user.id for user in admins];artifact_id=artifact.id
+    barrier=threading.Barrier(2)
+    def publish(i):
+        with sessions() as db:
+            moderator=db.get(User,admin_ids[i])
+            barrier.wait(timeout=10)
+            return moderate(db,moderator,ids[i],ReviewDecision(decision='verified',
+                note=f'Verified correction note number {i}.',expected_revision=expected))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results=list(pool.map(publish,range(2)))
+    assert sorted(row['published_version'] for row in results)==[1,2]
+    with sessions() as db:
+        assert db.get(LearningArtifact,artifact_id).validation_status=='accepted'
+        assert len(db.scalars(select(ContentReview).where(ContentReview.status=='verified')).all())==2

@@ -104,6 +104,8 @@ def process_document_job(
                     diagnostics={
                         "display_text": sanitize_extracted_text(cleaned.cleaned_text or parsed.raw_text),
                         "warnings": list(parsed.warnings),
+                        "cleaning_warnings": sorted({*cleaned.warnings, *(warning for block in cleaned.blocks for warning in block.warnings)}),
+                        "cleaning_change_count": sum(block.raw_text != block.cleaned_text for block in cleaned.blocks),
                         "extraction_method": parsed.extraction_method,
                     },
                 ))
@@ -144,6 +146,12 @@ def process_document_job(
                 "pages": result.parsed_document.page_count,
                 "chunks": len(result.chunks),
                 "warnings": list(result.parsed_document.warnings),
+                "cleaning_report": {
+                    "cleaner_version": result.cleaned_document.cleaner_version,
+                    "noise_suggestions": len(result.cleaned_document.noise_suggestions),
+                    "duplicate_paragraphs": len(result.cleaned_document.duplicate_paragraphs),
+                    "verified_removed_blocks": len(result.cleaned_document.verified_removed_block_ids),
+                },
             }
             job.finished_at = datetime.now(timezone.utc)
             job.lease_token = job.lease_until = None

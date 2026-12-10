@@ -18,8 +18,9 @@ import { ApiError, api } from "@/lib/api";
 import { aiServiceErrorMessage } from "@/lib/ai-errors";
 import { startVisiblePolling } from "@/lib/polling";
 import { LoadingSkeleton } from "@/components/motion-primitives";
+import { isQualityReport } from "@/lib/data-quality";
 import { useStudy } from "@/components/study-provider";
-import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob, LearningArtifact } from "@/lib/types";
+import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob, LearningArtifact, DocumentQualityReport } from "@/lib/types";
 
 type Tab = "pages" | "chunks";
 export type WorkspaceSection = "reader" | "summary" | "flashcards" | "mindmap" | "quiz" | "sources" | "quality" | "ai-v2";
@@ -47,6 +48,8 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   const [pages, setPages] = useState<DocumentPage[]>([]);
   const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [qualityArtifacts, setQualityArtifacts] = useState<LearningArtifact[]>([]);
+  const [qualityReport,setQualityReport] = useState<DocumentQualityReport|null>(null);
+  const qualityController = useRef<AbortController|null>(null);
   const [qualityLoading, setQualityLoading] = useState(false);
   const [qualityError, setQualityError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>("pages");
@@ -83,16 +86,22 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
 
   const refreshQuality = useCallback(async () => {
     if (!token) return;
+    qualityController.current?.abort();
+    const controller=new AbortController();qualityController.current=controller;
     setQualityLoading(true);
     try {
-      setQualityArtifacts(await api.listLearning(token, documentId));
+      const [artifacts,report]=await Promise.all([api.listLearning(token,documentId,controller.signal),api.documentQuality(token,documentId,controller.signal)]);
+      if(controller.signal.aborted)return;
+      if(!isQualityReport(report)||report.document_id!==documentId)throw new Error("Báo cáo chất lượng chưa sẵn sàng.");
+      setQualityArtifacts(artifacts);setQualityReport(report);
       setQualityError(null);
     } catch (err) {
+      if(controller.signal.aborted)return;
       if (err instanceof ApiError && err.status === 401) signOut();
       else setQualityError(err instanceof Error ? err.message : "Không tải được báo cáo Quality Gate.");
-    } finally { setQualityLoading(false); }
+    } finally { if(!controller.signal.aborted)setQualityLoading(false); }
   }, [token, documentId, signOut]);
-  useEffect(() => { if (section === "quality") void refreshQuality(); }, [section, refreshQuality]);
+  useEffect(() => { setQualityReport(null); if (section === "quality") void refreshQuality(); return()=>qualityController.current?.abort(); }, [section, refreshQuality]);
 
 
   const shouldPoll = jobId !== null && (job === null || ["queued", "running"].includes(job.status))
@@ -152,7 +161,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
       {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
       {section === "quiz" && <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>}
       {section === "ai-v2" && <DocumentV2Lab documentId={documentId}/>}
-      {section === "quality" && <DocumentQuality documentId={documentId} document={document} pages={pages} chunks={chunks} artifacts={qualityArtifacts} loading={qualityLoading || loading} error={qualityError || error} refresh={() => { void refresh(); void refreshQuality(); }} />}
+      {section === "quality" && <DocumentQuality report={qualityReport?.document_id===documentId ? qualityReport : null} documentId={documentId} document={document} pages={pages} chunks={chunks} artifacts={qualityArtifacts} loading={qualityLoading || loading} error={qualityError || error} refresh={() => { void refresh(); void refreshQuality(); }} />}
 
       {section === "sources" && (
 

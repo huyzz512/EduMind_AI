@@ -9,6 +9,7 @@ from edumind_ai_core.embeddings.service import validate_vectors
 from edumind_ai_core.v2.local_reranker import LocalCrossEncoderReranker, verify_reranker_snapshot
 from edumind_ai_core.v2.retrieval import HybridRetriever
 from app.services.embedding_provider import get_embedding_service
+from app.services.context_budget import budget_hybrid
 from app.services.v2_retrieval_acl import PGScopedDenseSearcher, PGScopedLexicalSearcher
 from app.db.models import Document, SourceChunk
 from app.db.models.chunk_embedding import ChunkEmbedding
@@ -87,8 +88,9 @@ def retrieve_qa(db, document, request, settings, chunks, counter, *, retriever=N
         lexical = PGScopedLexicalSearcher(db, metadata=dense.metadata, **scope)
         retriever = HybridRetriever(dense, lexical, reranker, counter)
     context = retriever.retrieve(request.query, authorized_document_ids=(document.id,),
-        task="qa", top_k=settings.ai_v2_qa_top_k, token_budget=settings.ai_v2_qa_token_budget,
+        task="qa", top_k=settings.ai_v2_qa_top_k, token_budget=min(settings.ai_v2_qa_token_budget, settings.max_context_tokens),
         min_relevance=settings.ai_v2_qa_min_relevance, source_revision=document.sha256)
+    context = budget_hybrid(context, settings.max_context_tokens, counter)
     # Metadata only: never persist a second copy of question or private source text.
     trace = {key: getattr(context, key) for key in ("status", "token_count", "tokenizer_model",
         "embedding_revision", "lexical_revision", "reranker_revision", "source_revision")}
@@ -103,5 +105,5 @@ def retrieve_qa(db, document, request, settings, chunks, counter, *, retriever=N
         passages=[dict(chunk_id=p.hit.chunk_id, rank=p.rank, rerank_score=p.rerank_score,
                        fusion_score=p.fusion_score) for p in context.passages],
         min_relevance=settings.ai_v2_qa_min_relevance, top_k=settings.ai_v2_qa_top_k,
-        token_budget=settings.ai_v2_qa_token_budget)
+        token_budget=min(settings.ai_v2_qa_token_budget, settings.max_context_tokens))
     return context, trace

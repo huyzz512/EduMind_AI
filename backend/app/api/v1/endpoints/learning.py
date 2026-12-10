@@ -13,8 +13,23 @@ from app.services.learning import owned_processed_document, run_generation, to_p
 from app.services.provider_usage import request_usage_scope
 from app.services.learning_sources import artifact_sources
 from app.services.text_display import useful_topic
+from app.schemas.content_review import ReviewProposal, TargetType
+from app.services.content_review import resolve_target, review_history, propose
 
 router = APIRouter(prefix="/learning", tags=["Learning Content / Quality Gate"])
+
+
+@router.get("/documents/{document_id}/reviews")
+def content_history(document_id: str, target_type: TargetType, target_id: str,
+    user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> dict:
+    document, artifact = resolve_target(db, user.id, document_id, target_type, target_id)
+    return review_history(db, document, artifact)
+
+
+@router.post("/documents/{document_id}/reviews", status_code=201)
+def report_content(document_id: str, data: ReviewProposal,
+    user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> dict:
+    return propose(db, user.id, document_id, data)
 
 
 @router.get("/documents/{document_id}/topic-suggestions")

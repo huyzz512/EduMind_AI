@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None  # secret only in backend/.env; never expose in responses
     openai_base_url: str = "https://api.openai.com/v1"
     llm_model: str = "gpt-6.1-sol"
+    llm_fast_model: str | None = None
+    max_context_tokens: int = Field(default=3000, ge=128, le=32000)
     # User-facing learning and retrieval may use a different model without
     # invalidating knowledge prepared with llm_model.
     learning_llm_model: str | None = None
@@ -113,6 +115,10 @@ class Settings(BaseSettings):
     def valid_prices(cls, value: str) -> str:
         TypeAdapter(dict[str, ProviderTokenPrice]).validate_json(value or "{}")
         return value or "{}"
+
+    @property
+    def extraction_model(self) -> str:
+        return self.llm_fast_model or self.llm_model
 
     @property
     def ai_usage_prices_usd(self) -> dict[str, ProviderTokenPrice]:

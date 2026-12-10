@@ -45,6 +45,7 @@ export function AdminAIUsage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[["Lượt gọi tạo nội dung", number(totals.generation_calls)],
           ["Lượt gọi thất bại", number(totals.failed_calls)],
+          ["Tái sử dụng học liệu (cache)", totals.cache_hits === undefined ? "—" : number(totals.cache_hits)],
           ["Độ trễ mỗi lượt gọi P95", duration(totals.latency_p95_ms)],
           ["Chi phí ước tính toàn bộ", money(totals.estimated_total_cost_usd)]].map(([label, value]) =>
             <div key={label} className="rounded-2xl border border-line bg-surface-2 p-4"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-fg">{value}</p></div>)}
@@ -70,6 +71,9 @@ export function AdminAIUsage() {
       </div>
       {Object.keys(report!.usage.error_counts).length > 0 && <div className="flex flex-wrap gap-2" aria-label="Mã lỗi AI đã ghi nhận">
         {Object.entries(report!.usage.error_counts).map(([code, count]) => <span key={code} className="rounded-lg border border-line px-3 py-2 text-xs">{code}: {number(count)}</span>)}
+      </div>}
+      {report!.usage.task_type_counts && <div className="flex flex-wrap gap-2 text-xs" aria-label="Lượt gọi theo loại tác vụ">
+        {Object.entries(report!.usage.task_type_counts).map(([task, count]) => <span key={task} className="rounded-lg border border-line px-3 py-2">{({extraction:"Trích xuất",topic_suggestions:"Gợi ý chủ đề",mcq:"Quiz",flashcard:"Flashcard",summary:"Tóm tắt",mindmap:"Mindmap",critic:"Kiểm định",revision:"Hiệu chỉnh",qa:"Hỏi đáp",edumind_cited_qa:"Hỏi đáp"} as Record<string,string>)[task] ?? "Tác vụ khác"}: {number(count)}</span>)}
       </div>}
     </>}
   </section>;

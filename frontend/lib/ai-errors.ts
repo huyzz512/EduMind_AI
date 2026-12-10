@@ -54,6 +54,7 @@ export function aiServiceErrorMessage(detail: unknown): string | null {
     unauthorized_job_scope: "Bạn không có quyền xử lý nguồn tài liệu này.",
     invalid_option: "Lựa chọn không thuộc bài trắc nghiệm này. Hãy tải lại bài và chọn đáp án.",
     quiz_concept_mapping_unavailable: "Bài Quiz cũ chưa có ánh xạ khái niệm hợp lệ để cập nhật BKT. Hãy chuẩn bị tri thức và tạo bài Quiz V2 mới.",
+    context_budget_exceeded: "Ngữ cảnh vượt giới hạn token. Hãy thu hẹp chủ đề hoặc giảm số câu hỏi/thẻ trong mỗi lần tạo.",
     invalid_accepted_quality_report: "Kết quả chưa có báo cáo kiểm định hợp lệ nên chưa thể hiển thị. Hãy chuẩn bị lại tri thức.",
   };
   if (code && messages[code]) return messages[code];

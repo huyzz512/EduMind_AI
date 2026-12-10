@@ -41,9 +41,14 @@ def summarize_calls(calls, prices: dict[str, ProviderTokenPrice] | None = None):
     groups = defaultdict(list)
     errors = Counter()
     tasks = Counter()
+    task_types, cache_tasks = Counter(), Counter()
     for call in calls:
+        if getattr(call, "cache_hit", False):
+            cache_tasks[getattr(call, "task_type", call.task)] += 1
+            continue
         groups[call.model].append(call)
         tasks[call.task] += 1
+        task_types[getattr(call, "task_type", call.task)] += 1
         if call.error_code:
             errors[call.error_code] += 1
     rows = []
@@ -74,8 +79,9 @@ def summarize_calls(calls, prices: dict[str, ProviderTokenPrice] | None = None):
         price = prices.get(model)
         rows.append({"model": model, **totals(group),
             "price_effective_date": price.effective_date.isoformat() if price else None})
-    return {"totals": totals(all_calls), "by_model": rows,
+    return {"totals": {**totals(all_calls), "cache_hits": sum(cache_tasks.values())}, "by_model": rows,
             "error_counts": dict(errors), "task_counts": dict(tasks),
+            "task_type_counts": dict(task_types), "cache_hit_counts": dict(cache_tasks),
             "cost_basis": "operator_configured_rates_not_invoice",
             "usage_basis": "observed_physical_calls_since_instrumentation",
             "limitations": ["Historical calls are not backfilled.",
@@ -90,7 +96,7 @@ def build_report(db, *, days: int, prices=None):
         AIProviderCall.status, AIProviderCall.attempt, AIProviderCall.error_code,
         AIProviderCall.latency_ms, AIProviderCall.input_tokens, AIProviderCall.output_tokens,
         AIProviderCall.total_tokens, AIProviderCall.cached_input_tokens, AIProviderCall.thinking_tokens,
-        AIProviderCall.created_at]
+        AIProviderCall.created_at, AIProviderCall.task_type, AIProviderCall.cache_hit]
     calls = db.execute(select(*columns).where(AIProviderCall.created_at >= cutoff)).yield_per(1000)
     usage = summarize_calls(calls, prices)
     jobs = db.execute(select(AIJobV2.id, AIJobV2.status, AIJobV2.job_type)

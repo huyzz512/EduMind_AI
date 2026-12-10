@@ -4,6 +4,9 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { reasonsForUser, formatDateTime } from "@/lib/vi-labels";
 import type { DocumentChunk, DocumentItem, DocumentPage, LearningArtifact } from "@/lib/types";
+import type { DocumentQualityReport } from "@/lib/types";
+import { PageQualityHeatmap } from "@/components/page-quality-heatmap";
+import { DataPreparationMetrics, PipelineStepper } from "@/components/pipeline-stepper";
 
 type Props = {
   documentId: string;
@@ -14,6 +17,7 @@ type Props = {
   loading: boolean;
   error?: string | null;
   refresh: () => void;
+  report?: DocumentQualityReport | null;
 };
 
 const kinds: Record<string, string> = {
@@ -33,7 +37,7 @@ function metric(label: string, value: string, detail: string) {
 }
 
 /** Read-only Data-Centric dashboard. No invented benchmark, quality or approval data. */
-export function DocumentQuality({ documentId, document, pages, chunks, artifacts, loading, error, refresh }: Props) {
+export function DocumentQuality({ documentId, document, pages, chunks, artifacts, loading, error, refresh, report }: Props) {
   const stats = useMemo(() => {
     const accepted = artifacts.filter(item => item.status === "accepted").length;
     const review = artifacts.filter(item => item.status === "needs_review").length;
@@ -58,6 +62,7 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
     </div>
     {error && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger dark:bg-rose-950/40 dark:text-rose-200">{error}</p>}
     {loading && <p role="status" className="text-sm text-muted">Đang đọc báo cáo từ Backend...</p>}
+    {report && <><PipelineStepper report={report}/><DataPreparationMetrics report={report}/><PageQualityHeatmap documentId={documentId} report={report}/></>}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {metric("Đoạn PDF được trích", String(chunks.length), `${stats.pageCoverage} trang có chunk; PDF ${document?.page_count ?? "chưa rõ"} trang`)}
       {metric("Học liệu qua kiểm định", `${stats.accepted}/${artifacts.length}`, `${ratio} trong số các lượt tạo học liệu đã lưu`)}
@@ -94,6 +99,6 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
         </article>;
       })}</div>}
     </div>
-    <p className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-xs leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Trang này chỉ cung cấp báo cáo đọc. Chức năng sửa/duyệt KnowledgeUnit bởi giáo viên cần API xác thực vai trò, lưu quyết định và nhật ký kiểm duyệt; chưa được tự ý cấp quyền qua giao diện.</p>
+    <p className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-xs leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Có thể gửi góp ý trên Quiz hoặc thẻ ghi nhớ. Ghi chú chỉ được gắn nhãn kiểm chứng sau khi một người duyệt khác đối chiếu dẫn chứng và lưu quyết định; thao tác này không tự thay điểm Quality Gate hay tiến độ BKT.</p>
   </section>;
 }

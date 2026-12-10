@@ -17,9 +17,15 @@ from sqlalchemy.orm import Session
 
 from edumind_ai_core.contracts.errors import AICoreError
 from edumind_ai_core.contracts.content import FlashcardContent, LearningContentCandidate, MCQContent
-from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
+from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService, ExtractionPromptBuilder
 from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
+from app.services.context_budget import budget_rag, validated_units
+from app.services.artifact_cache import context_cache_key, accepted_context_cache
+from app.services.provider_usage import record_cache_hit
+from app.services.v2_preparation import PostgresPreparationRepository
+from app.db.models import DocumentAIState
+from edumind_ai_core.v2.contracts import PreparationIdentity
 from app.services.quality_review import build_quality_review, REVIEW_PROMPT_VERSION
 from app.services.learning_sources import source_snapshot
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
@@ -243,13 +249,43 @@ def _ensure_document_indexed(db: Session, document: Document, embedding, metadat
         raise HTTPException(status_code=503, detail="Unable to save vectors") from None
 
 
+def prepared_knowledge(db, document, chunks, settings):
+    states = db.scalars(select(DocumentAIState).where(
+        DocumentAIState.document_id == document.id, DocumentAIState.document_hash == document.sha256,
+        DocumentAIState.status == "ready").order_by(DocumentAIState.created_at.desc())).all()
+    allowed = {chunk.chunk_id for chunk in chunks}
+    for state in states:
+        try:
+            identity = PreparationIdentity.model_validate(state.preparation_json["identity"])
+            if (identity.document_id != document.id or identity.document_hash != document.sha256
+                    or identity.extraction_model != settings.extraction_model
+                    or identity.embedding_revision != settings.bge_model_revision
+                    or identity.extraction_prompt_version != ExtractionPromptBuilder.version
+                    or any(chunk.chunker_version != identity.chunking_version for chunk in chunks)
+                    or identity.cache_key != state.preparation_key):
+                continue
+            prepared = PostgresPreparationRepository(db, identity).load(identity.cache_key)
+            units = tuple(w.unit for w in prepared.units if w.unit.mode == settings.llm_mode
+                          and set(w.unit.source_chunk_ids).issubset(allowed))
+            refs = tuple(w.reference for w in prepared.evidence if w.reference.source_chunk_id in allowed)
+            units = validated_units(units, refs, chunks)
+            if units:
+                needed = {eid for unit in units for eid in unit.evidence_ids}
+                return units, tuple(ref for ref in refs if ref.evidence_id in needed)
+        except (AICoreError, KeyError, ValueError, TypeError):
+            continue
+    return None
+
+
 def run_generation(db: Session, document: Document, request: GenerateLearningRequest, settings: Settings) -> LearningArtifactResponse:
+    # Cache hits must obey the same execution-mode policy as fresh providers.
+    if settings.environment == "production" and settings.llm_mode == "fixture_test":
+        raise HTTPException(status_code=503, detail="Fixture LLM cannot run in production")
     # Document ownership alone does not grant consent to transmit PDF text externally.
     if settings.llm_mode == "real_model" and not request.allow_external_processing:
         raise HTTPException(status_code=403, detail="Explicit consent required for external LLM processing")
     # External providers are never selected silently; test provider is test-labelled.
     embedding = get_embedding_service(settings)
-    llm = get_llm_provider(settings)
     metadata = embedding.get_model_metadata()
     store = PGVectorStore(db, metadata, test_mode=settings.environment == "test")
     _ensure_document_indexed(db, document, embedding, metadata, store)
@@ -258,26 +294,38 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
         # Retrieval adapter also enforces the document restriction at SQL level.
         context = rag.retrieve(
             request.query, allowed_document_ids=[document.id], document_ids=[document.id],
-            top_k=request.top_k, token_budget=request.token_budget,
+            top_k=request.top_k, token_budget=min(request.token_budget, settings.max_context_tokens),
         )
+        context = budget_rag(context, settings.max_context_tokens)
         if context.status != "ready":
             raise HTTPException(status_code=409, detail="No indexed RAG context: index this PDF in Step 7")
         chunks = tuple(hit.chunk for hit in context.passages)
-        # Ownership checked by route before any LLM sees PDF text.
-        extracted = KnowledgeExtractionService(llm).extract(
-            chunks, permission_status={document.id: "permitted"}, topic=request.topic,
-        )
-        valid_units = tuple(unit for unit in extracted.units if unit.validation_status == "valid")
-        evidence_ids = {eid for unit in valid_units for eid in unit.evidence_ids}
-        evidence = tuple(ref for ref in extracted.evidence if ref.evidence_id in evidence_ids)
+        source_context_hash, cache_key = context_cache_key(document, request, chunks, settings)
+        cached = accepted_context_cache(db, document, request, chunks, settings, cache_key)
+        if cached is not None:
+            record_cache_hit(f"content_generate:{request.artifact_type}")
+            return to_public_response(cached)
+        llm = get_llm_provider(settings)
+        prepared = prepared_knowledge(db, document, chunks, settings)
+        extracted = None
+        if prepared:
+            valid_units, evidence = prepared
+        else:
+            # First extraction uses validated immutable sources. Chunks do not
+            # have an artifact Quality Gate status; all generated content still does.
+            extracted = KnowledgeExtractionService(llm).extract(
+                chunks, permission_status={document.id: "permitted"}, topic=request.topic)
+            valid_units = validated_units(extracted.units, extracted.evidence, chunks)
+            evidence_ids = {eid for unit in valid_units for eid in unit.evidence_ids}
+            evidence = tuple(ref for ref in extracted.evidence if ref.evidence_id in evidence_ids)
         if not valid_units:
             # Diagnostic metadata only: never log private PDF snippets or model output.
             logger.warning(
                 "knowledge_extraction_no_valid_units document_id=%s unit_statuses=%s issue_codes=%s prompt_version=%s",
                 document.id,
-                dict(Counter(unit.validation_status for unit in extracted.units)),
-                sorted({issue.code for issue in extracted.issues}),
-                extracted.units[0].prompt_version if extracted.units else "none",
+                dict(Counter(unit.validation_status for unit in extracted.units) if extracted else {}),
+                sorted({issue.code for issue in extracted.issues}) if extracted else [],
+                extracted.units[0].prompt_version if extracted and extracted.units else "none",
             )
             raise HTTPException(status_code=409, detail="No validated knowledge extracted from selected sources")
         prior_candidates = stored_candidates(
@@ -372,7 +420,9 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             if not isinstance(prior_history, list):
                 prior_history = []
             # Short, redacted audit trail; no source text or model output.
+            previous.context_hash = cache_key
             previous.quality_json = {
+                "source_context_hash": source_context_hash,
                 **decision.model_dump(mode="json"),
                 **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": REVIEW_PROMPT_VERSION,
@@ -401,8 +451,9 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             document_id=document.id, candidate_id=candidate.artifact_id,
             artifact_type=request.artifact_type, mode=generated.mode,
             validation_status=decision.validation_status, topic=request.topic,
-            query=request.query, candidate_json=candidate.model_dump(mode="json"),
+            query=request.query, context_hash=cache_key, candidate_json=candidate.model_dump(mode="json"),
             quality_json={
+                "source_context_hash": source_context_hash,
                 **decision.model_dump(mode="json"),
                 **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": (

@@ -13,6 +13,7 @@ class LearningArtifact(Base):
     __table_args__ = (
         UniqueConstraint("document_id", "candidate_id", "mode", name="uq_learning_doc_candidate_mode"),
         Index("ix_learning_document", "document_id"),
+        Index("ix_learning_context_cache", "document_id", "context_hash"),
     )
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
     document_id: Mapped[str] = mapped_column(String(64), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
@@ -22,6 +23,7 @@ class LearningArtifact(Base):
     validation_status: Mapped[str] = mapped_column(String(24), nullable=False)
     topic: Mapped[str] = mapped_column(String(200), nullable=False)
     query: Mapped[str] = mapped_column(String(1000), nullable=False)
+    context_hash: Mapped[str | None] = mapped_column(String(64))
     # Full candidate + report retained for audit, including rejected ones.
     candidate_json: Mapped[dict] = mapped_column(JSON_DATA, nullable=False)
     quality_json: Mapped[dict] = mapped_column(JSON_DATA, nullable=False)

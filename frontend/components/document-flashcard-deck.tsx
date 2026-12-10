@@ -1,6 +1,7 @@
 "use client";
 import { sourceDisplayText } from "@/lib/text";
 
+import { ContentReview } from "@/components/content-review";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
@@ -317,6 +318,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
             </button>
           </div>
           {flipped && <div className="flex justify-center"><EvidenceButton target={{ documentId, artifactId: activeCard.artifact.id, evidenceIds: activeCard.payload.evidence_ids }}/></div>}
+          <ContentReview key={activeCard.artifact.id} documentId={documentId} target={{type:"artifact",id:activeCard.artifact.id}}/>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-fg hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" type="button" onClick={() => move(-1)} aria-label="Thẻ trước"><UiIcon name="arrow-left" size={20}/></button>
             <span className="min-w-[72px] text-center text-sm font-semibold tabular-nums text-fg">{safeIndex + 1} / {shown.length}</span>

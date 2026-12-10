@@ -10,7 +10,9 @@ import { SelectField } from "@/components/select-field";
 import { useStudy } from "@/components/study-provider";
 import { cleanQuizOption } from "@/lib/text";
 import { LoadingSkeleton, MasteryBar } from "@/components/motion-primitives";
-import { PipelineStepper } from "@/components/pipeline-stepper";
+import { isQualityReport, qualityWarningLabel } from "@/lib/data-quality";
+import type { DocumentQualityReport } from "@/lib/types";
+import { PipelineStepper, DataPreparationMetrics } from "@/components/pipeline-stepper";
 import { aiServiceErrorMessage } from "@/lib/ai-errors";
 import { reasonsForUser } from "@/lib/vi-labels";
 import { startVisiblePolling } from "@/lib/polling";
@@ -158,6 +160,8 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
 /** Explicit opt-in preview. All existing v1 tabs/Quiz continue independently. */
 export function DocumentV2Lab({ documentId }: { documentId: string }) {
   const { token, signOut } = useAuth();
+  const [qualityReport,setQualityReport] = useState<DocumentQualityReport|null>(null);
+  const [qualityError,setQualityError] = useState("");
   const [status, setStatus] = useState<V2PipelineStatus | null>(null);
   const [jobs, setJobs] = useState<V2Job[]>([]);
   const [preparations, setPreparations] = useState<V2Preparation[]>([]);
@@ -185,11 +189,14 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
     const controller = new AbortController();
     refreshController.current = controller;
     try {
-      const [s, j, p] = await Promise.all([
+      const [s, j, p, q] = await Promise.all([
         api.v2DocumentStatus(token, documentId, controller.signal), api.v2Jobs(token, documentId, controller.signal), api.v2Preparations(token, documentId, controller.signal),
+        api.documentQuality(token,documentId,controller.signal).catch(error=>error),
       ]);
       if (controller.signal.aborted) return;
       setStatus(s); setJobs(j); setPreparations(p); setReadError(null);
+      if(isQualityReport(q)&&q.document_id===documentId){setQualityReport(q);setQualityError("");}
+      else {setQualityReport(null);setQualityError("Không đọc được báo cáo chất lượng. Hãy cập nhật trạng thái để thử lại.");}
       setSelectedId(prev => j.some(item => item.id === prev) ? prev : j[0]?.id ?? null);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -267,6 +274,10 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
     <section className="panel space-y-3">
       <p className="section-eyebrow">Giai đoạn 4 · Thử nghiệm có kiểm soát</p>
       <h2 className="text-2xl font-bold text-fg">AI Pipeline v2</h2>
+      <PipelineStepper job={current} report={qualityReport}/>
+      {qualityReport && <><DataPreparationMetrics report={qualityReport}/>
+        <ul className="space-y-1 text-xs text-muted">{Object.entries(qualityReport.warning_counts).map(([code,count])=><li key={code}>{qualityWarningLabel(code)} · {count} trang</li>)}</ul></>}
+      {qualityError && <p role="alert" className="soft-note">{qualityError}</p>}
       <p className="text-sm leading-7 text-muted">Theo dõi chuẩn bị tri thức, tạo học liệu bất đồng bộ và xem kết quả Quality Gate v2. Đây là khu vực thử nghiệm riêng, các mục học tập v1 vẫn hoạt động bình thường.</p>
       <div className="flex flex-wrap gap-2 text-xs font-semibold">
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Đang phục vụ: v1</span>
@@ -321,7 +332,6 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
         </div>
         {current && <div className="rounded-2xl border border-line bg-surface-2 p-4 space-y-3">
           <div className="flex flex-wrap justify-between gap-2"><strong>{labels[current.job_type]}</strong><span className="text-sm">{labels[current.status]}</span></div>
-          <PipelineStepper job={current}/>
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface border border-line" role="progressbar" aria-valuenow={current.progress_percent} aria-valuemin={0} aria-valuemax={100} aria-label="Tiến độ xử lý AI">
             <div className="edm-progress-fill h-full rounded-full bg-primary" style={{transform:`scaleX(${Math.max(0,Math.min(100,current.progress_percent))/100})`}}/>
           </div>

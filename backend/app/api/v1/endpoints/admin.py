@@ -14,8 +14,32 @@ from app.services.ai_usage_report import build_report
 from app.services.v2_jobs import manual_retry
 from app.services.v2_wakeup import publish_wakeup
 from app.services.storage import document_path
+from app.db.models import ContentReview
+from app.schemas.content_review import ReviewDecision
+from app.services.content_review import public_review, moderation_context, moderate
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
+
+
+@router.get("/content-reviews")
+def pending_reviews(_admin: Annotated[User, Depends(require_admin)],
+                    db: Annotated[Session, Depends(get_db)],
+                    limit: Annotated[int, Query(ge=1, le=100)] = 50) -> list[dict]:
+    rows = db.scalars(select(ContentReview).where(ContentReview.status == "pending")
+        .order_by(ContentReview.created_at, ContentReview.id).limit(limit)).all()
+    return [public_review(row) for row in rows]
+
+
+@router.get("/content-reviews/{review_id}")
+def review_context(review_id: str, _admin: Annotated[User, Depends(require_admin)],
+                    db: Annotated[Session, Depends(get_db)]) -> dict:
+    return moderation_context(db, review_id)
+
+
+@router.post("/content-reviews/{review_id}/decision")
+def review_decision(review_id: str, data: ReviewDecision, admin: Annotated[User, Depends(require_admin)],
+                    db: Annotated[Session, Depends(get_db)]) -> dict:
+    return moderate(db, admin, review_id, data)
 
 
 @router.get("/jobs/failed")

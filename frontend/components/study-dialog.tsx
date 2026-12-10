@@ -34,7 +34,7 @@ export function StudyDialog({ title, onClose, children, drawer = false }: {
     };
   }, []);
   return <dialog ref={ref} aria-labelledby={titleId} data-closing={closing} className={drawer ? "edm-study-dialog edm-evidence-drawer" : "edm-study-dialog"}
-    onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); requestClose(); } }}
+    onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); requestClose(); } }}
     onCancel={event => { event.preventDefault(); requestClose(); }}
     onClose={event => {
       // Cleanup close events may arrive after Strict Mode has reopened this same DOM node.

@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { TopicPicker } from "@/components/topic-picker";
 import { UiIcon } from "@/components/ui-icon";
 import { LoadingSkeleton, MasteryBar } from "@/components/motion-primitives";
+import { ContentReview } from "@/components/content-review";
 import { EvidenceButton } from "@/components/evidence-button";
 import { useStudy } from "@/components/study-provider";
 import { cleanQuizOption, readableSentence } from "@/lib/text";
@@ -485,6 +486,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
                 {result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id && <span className="ml-auto font-semibold">Đáp án đúng</span>}
               </label>
             ))}
+            {!result && (showAll || questionIndex===activeQuestion) && <ContentReview documentId={documentId} target={{type:"quiz_item",id:q.item_id}}/>}
           </fieldset>
         ))}
         {session.status === "in_progress" && <button type="button" disabled={loading || suggestingAI} onClick={() => void submit()} className="btn-primary">Nộp bài và chấm điểm</button>}
@@ -494,6 +496,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         {result.answers.map(a => <div key={a.item_id} className={`rounded-2xl border p-4 text-sm text-fg ${a.is_correct ? "edm-answer-correct" : "edm-answer-wrong"}`}>
           <p className="flex items-center gap-2"><UiIcon name={a.is_correct ? "check" : "x"} size={18} className={a.is_correct ? "text-success" : "text-danger"}/><strong>{a.is_correct ? "Đúng" : "Sai"}.</strong> <span>{session ? `Đã chọn: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.selected_option_id)?.text ?? a.selected_option_id)}; đáp án đúng: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.correct_option_id)?.text ?? a.correct_option_id)}` : "Kết quả đã được chấm trên máy chủ"}</span></p>
           <p className="mt-1">{a.explanation}</p>
+          <ContentReview documentId={documentId} target={{type:"quiz_item",id:a.item_id}}/>
           <p className="mt-2 text-xs text-muted dark:text-slate-300">{readableConceptLabel(a.concept_id, result.answers.findIndex(x => x.item_id === a.item_id), conceptNames)} · Mức nắm vững ước lượng: {formatPercent(a.mastery_next)}</p>
           <MasteryBar value={a.mastery_next} label={`Mức nắm vững sau câu ${result.answers.indexOf(a) + 1}`}/>
           {a.evidence_ids.length > 0 && <div className="mt-3"><EvidenceButton label="Xem trong nội dung gốc" target={{ documentId, artifactId: a.source_artifact_id ?? undefined, evidenceIds: a.evidence_ids }}/></div>}

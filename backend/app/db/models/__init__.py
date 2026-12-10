@@ -12,6 +12,7 @@ from app.db.models.chunk_embedding import ChunkEmbedding
 __all__ = ["User", "Document", "DocumentPage", "SourceChunk", "ProcessingJob", "ChunkEmbedding"]
 
 from app.db.models.learning_artifact import LearningArtifact
+from app.db.models.content_review import ContentReview
 
 from app.db.models.quiz import QuizSession, QuizItem, QuizAnswer, LearnerMastery
 

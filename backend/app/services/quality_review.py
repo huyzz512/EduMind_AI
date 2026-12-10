@@ -24,6 +24,14 @@ logger = logging.getLogger(__name__)
 REVIEW_PROMPT_VERSION = "backend-semantic-review-v1"
 
 
+def verified_review_sources(db, document, artifact):
+    """Read exact current evidence for authorized human moderation; no LLM call."""
+    from app.services.learning_sources import artifact_sources
+    if artifact.validation_status != "accepted":
+        return []
+    return artifact_sources(db, document.owner_id, document.id, artifact.id)["references"]
+
+
 class ClaimVerdict(BaseModel):
     model_config = ConfigDict(extra="forbid")
     index: int = Field(ge=0)

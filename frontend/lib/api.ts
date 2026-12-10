@@ -6,6 +6,7 @@ import { aiServiceErrorMessage } from "@/lib/ai-errors";
 import { withRequestDeadline } from "@/lib/api-transport";
 import type { AIUsageReport } from "@/lib/types";
 import type { ArtifactSources, ReviewTarget } from "@/lib/types";
+import type { DocumentQualityReport, ContentReviewTarget, ContentReviewHistory, ContentReviewReason } from "@/lib/types";
 
 export type QuizFilter = { conceptId?: string; topic?: string };
 
@@ -185,6 +186,19 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 }
 
 export const api = {
+  documentQuality(token: string, documentId: string, signal?: AbortSignal): Promise<DocumentQualityReport> {
+    return request(`/documents/${encodeURIComponent(documentId)}/quality`, { token, signal });
+  },
+  contentReviews(token: string, documentId: string, target: ContentReviewTarget, signal?: AbortSignal): Promise<ContentReviewHistory> {
+    const query = new URLSearchParams({ target_type: target.type, target_id: target.id });
+    return request(`/learning/documents/${encodeURIComponent(documentId)}/reviews?${query}`, { token, signal });
+  },
+  reportContent(token: string, documentId: string, data: {target_type: ContentReviewTarget["type"];target_id:string;
+    expected_revision:string;client_request_id:string;reason:ContentReviewReason;suggestion:string}, signal?: AbortSignal): Promise<ContentReviewHistory> {
+    return request(`/learning/documents/${encodeURIComponent(documentId)}/reviews`, {
+      token, method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(data), signal,
+    });
+  },
   // FastAPI OAuth2PasswordRequestForm can FORM fields 'username' (email) and 'password'.
   login(email: string, password: string): Promise<TokenResponse> {
     const form = new URLSearchParams({ username: email, password });

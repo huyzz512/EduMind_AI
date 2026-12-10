@@ -1,5 +1,7 @@
 # EduMind AI — Đại: BKT V2, vận hành và giao diện gọn
 
+> Vòng tiếp theo: [Tối ưu context, cache và usage LLM](README_TOKEN_OPTIMIZATION.md), gồm migration 0013.
+
 Ngày bàn giao: 11/12/2026. Chỉ phạm vi Full-stack / Product & Integration Lead.
 Không sửa file, thuật toán, schema hoặc ngưỡng trong `ai_core/`.
 

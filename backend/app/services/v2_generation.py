@@ -7,6 +7,8 @@ Worker never publishes a candidate that failed QualityGateV2.
 from __future__ import annotations
 
 import logging
+import json
+from hashlib import sha256
 from time import perf_counter
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,12 +18,15 @@ from app.core.config import Settings
 from app.db.models import (AIJobV2, AIGenerationRunV2, Document, DocumentAIState,
                            SourceChunk, EvidenceReferenceV2)
 from app.services.retrieval_pg import chunk_from_db
+from app.services.context_budget import BUDGET_VERSION, budget_prepared
+from app.services.compact_prompt import CompactTaskProvider
+from app.services.provider_usage import record_cache_hit
 from app.services.v2_preparation import PostgresPreparationRepository
 from app.services.v2_jobs import now, update_stage
 from app.services.v2_qa import retrieve_qa
 from edumind_ai_core.knowledge.extraction import ExtractionPromptBuilder
 from edumind_ai_core.v2.contracts import (GenerationInput, GenerationOutput,
-                                            PreparationIdentity, V2Evidence)
+                                            PreparationIdentity, V2Evidence, PreparationOutput)
 from edumind_ai_core.v2.generation import TaskSpecificGenerator
 from edumind_ai_core.v2.provider import TaskProvider, default_profiles
 from edumind_ai_core.v2.quality import (ProviderPedagogicalCritic, ProviderSemanticJudge,
@@ -60,7 +65,7 @@ def load_generation_sources(db: Session, document: Document, state: DocumentAISt
     if identity.document_id != document.id or identity.document_hash != document.sha256 or identity.cache_key != state.preparation_key:
         raise GenerationFailure("invalid_preparation_identity")
     # Settings/model revisions identify the content actually validated in this run.
-    if (identity.extraction_model != settings.llm_model
+    if (identity.extraction_model != settings.extraction_model
         or identity.embedding_revision != settings.bge_model_revision
         or identity.extraction_prompt_version != ExtractionPromptBuilder.version):
         raise GenerationFailure("preparation_model_revision_mismatch")
@@ -95,16 +100,18 @@ def verify_generation_job(db: Session, job_id: str, lease_token: str, *, lock: b
     return job
 
 
-def _real_generator(settings: Settings, prepared=None):
+def _real_generator(settings: Settings, prepared=None, chunks=()):
     # All calls use real model token counting. No fixture fallback and no blind
     # Astra independently checks Sol-generated citations and pedagogy.
     profiles = default_profiles(generation_model=settings.learning_llm_model or settings.llm_model,
-                                extraction_model=settings.llm_model,
+                                extraction_model=settings.extraction_model,
                                 review_model=settings.review_llm_model)
     # The durable worker owns retries; avoid multiplying paid calls inline.
     profiles["qa"] = profiles["qa"].model_copy(update={"max_retries": 0})
     provider = TaskProvider(api_key=SecretStr(settings.openai_api_key), profiles=profiles,
                             base_url=settings.openai_base_url)
+    if prepared is not None:
+        provider = CompactTaskProvider(provider, prepared, chunks, settings.max_context_tokens)
     counters = {task: provider.counter(task) for task in
                 ("qa", "summary", "flashcard", "mindmap", "mcq", "revision")}
     reviser = (ProviderReviser(provider, profiles["revision"], counters["revision"], prepared)
@@ -159,6 +166,37 @@ def generation_result(request: GenerationInput, outputs: list[GenerationOutput],
             "review_required": reviewed, "quality_gate": "v2"}
 
 
+def generation_context_hash(document, request, prepared, chunks, settings):
+    identity = {"document": document.id, "revision": document.sha256,
+        "preparation": prepared.identity.cache_key, "request": request.model_dump(mode="json"),
+        "units": [(w.unit.knowledge_unit_id, w.content_sha256) for w in prepared.units],
+        "chunks": sorted((c.chunk_id, c.content_sha256) for c in chunks),
+        "model": settings.learning_llm_model or settings.llm_model,
+        "review_model": settings.review_llm_model, "budget": settings.max_context_tokens,
+        "adapter": BUDGET_VERSION,
+        "prompt_versions": {task: profile.prompt_version for task, profile in default_profiles().items()}}
+    return sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def cached_generation(db, document, request, key):
+    rows = db.execute(select(AIGenerationRunV2, AIJobV2)
+        .join(AIJobV2, AIJobV2.id == AIGenerationRunV2.job_id).where(
+            AIJobV2.document_id == document.id, AIJobV2.owner_id == document.owner_id,
+            AIJobV2.status == "completed", AIGenerationRunV2.context_hash == key)
+        .order_by(AIGenerationRunV2.created_at.desc())).all()
+    for run, source_job in rows:
+        try:
+            outputs = [GenerationOutput.model_validate(raw) for raw in run.artifact_json["outputs"]]
+            result = generation_result(request, outputs, document_hash=document.sha256)
+            # Failed/partial/abstained candidates are never a generation cache hit.
+            if (result["accepted"] == request.count and not result["review_required"]
+                    and public_generation(db, source_job).get("accepted") == request.count):
+                return run, outputs, result
+        except (KeyError, ValueError, TypeError, GenerationFailure):
+            continue
+    return None
+
+
 def generate_document(db: Session, document: Document, settings: Settings, *,
                       job_id: str, lease_token: str, expected_sha256: str,
                       generator=None, retriever=None) -> dict:
@@ -195,13 +233,29 @@ def generate_document(db: Session, document: Document, settings: Settings, *,
         except (KeyError, TypeError, ValueError):
             raise GenerationFailure("invalid_persisted_generation") from None
         result = generation_result(request, outputs, document_hash=expected_sha256)
+        record_cache_hit(f"v2_{request.kind}")
         verify_generation_job(db, job_id, lease_token, lock=True)
         return result
     state = ready_state(db, document)
     prepared, chunks = load_generation_sources(db, document, state, settings)
+    if isinstance(prepared, PreparationOutput) and request.kind != "qa":
+        prepared, chunks = budget_prepared(prepared, chunks, request, settings.max_context_tokens)
+    cache_key = (generation_context_hash(document, request, prepared, chunks, settings)
+                 if isinstance(prepared, PreparationOutput) and request.kind != "qa" else None)
+    cached = cached_generation(db, document, request, cache_key) if cache_key else None
+    if cached:
+        source, outputs, result = cached
+        record_cache_hit(f"v2_{request.kind}")
+        verify_generation_job(db, job_id, lease_token, lock=True)
+        db.add(AIGenerationRunV2(job_id=job_id, state_id=state.id, context_hash=cache_key,
+            artifact_json={"outputs": [output.model_dump(mode="json") for output in outputs]},
+            validation_json={**source.validation_json, "cache_hit": True,
+                "generation_latency_ms": max(0, (perf_counter() - started) * 1000)}, provider_runs_json=[]))
+        db.flush()
+        return result
     if not update_stage(db, job_id, lease_token, stage="generation_and_quality", progress=40):
         raise GenerationFailure("job_cancelled_or_lease_lost")
-    service = generator if generator is not None else _real_generator(settings, prepared=prepared)
+    service = generator if generator is not None else _real_generator(settings, prepared=prepared, chunks=chunks)
     trace = getattr(getattr(service, "provider", None), "runs", None)
     trace_start = len(trace) if trace is not None else 0
     context, retrieval_trace = None, None
@@ -236,7 +290,7 @@ def generate_document(db: Session, document: Document, settings: Settings, *,
                      Document.status == "processed").with_for_update())
     if current is None:
         raise GenerationFailure("document_revision_changed")
-    db.add(AIGenerationRunV2(job_id=job_id, state_id=state.id,
+    db.add(AIGenerationRunV2(job_id=job_id, state_id=state.id, context_hash=cache_key,
         artifact_json={"outputs": [r.model_dump(mode="json") for r in outputs]},
         validation_json={"statuses": [decision.status for decision in decisions],
                          **({"retrieval": retrieval_trace} if retrieval_trace is not None else {}),

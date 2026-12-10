@@ -1,7 +1,7 @@
 """Metadata-only usage journal; independent of job/result transactions."""
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -25,6 +25,8 @@ class AIProviderCall(Base):
     job_attempt: Mapped[int | None] = mapped_column(Integer)
     operation: Mapped[str] = mapped_column(String(32), nullable=False)
     task: Mapped[str] = mapped_column(String(128), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(128), nullable=False, default="unknown", server_default="unknown")
+    cache_hit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     model: Mapped[str] = mapped_column(String(128), nullable=False)
     prompt_version: Mapped[str | None] = mapped_column(String(128))
     attempt: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -13,6 +13,8 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.db.models import Document, SourceChunk, DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2
 from app.services.retrieval_pg import chunk_from_db
+from app.services.provider_usage import record_cache_hit
+from app.services.context_budget import token_upper_bound
 from app.services.v2_jobs import now
 from app.services.v2_preparation_lock import preparation_lock
 from edumind_ai_core.knowledge.extraction import ExtractionPromptBuilder
@@ -144,7 +146,7 @@ def preparation_input(db: Session, document: Document, settings: Settings) -> Pr
         document_id=document.id, document_hash=document.sha256,
         chunking_version=rows[0].chunker_version,
         embedding_revision=settings.bge_model_revision,
-        extraction_model=settings.llm_model,
+        extraction_model=settings.extraction_model,
         extraction_prompt_version=ExtractionPromptBuilder.version)
     return PreparationInput(identity=identity,
                             chunks=tuple(chunk_from_db(row) for row in rows),
@@ -168,14 +170,19 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
         repository.ensure_live_job()
         output = repository.load(request.identity.cache_key)
         cached = output is not None
+        if cached:
+            record_cache_hit("v2_extraction")
         if output is None:
-            profiles = default_profiles(extraction_model=settings.llm_model,
+            profiles = default_profiles(extraction_model=settings.extraction_model,
                                         review_model=settings.review_llm_model)
+            profiles["extraction"] = profiles["extraction"].model_copy(update={
+                "context_tokens": min(profiles["extraction"].context_tokens, settings.max_context_tokens)})
             profile = profiles["extraction"]
             real_provider = provider or TaskProvider(
                 api_key=SecretStr(settings.openai_api_key), profiles=profiles,
                 base_url=settings.openai_base_url)
             real_counter = counter or real_provider.counter("extraction")
+            real_counter = ExtractionBudgetCounter(real_counter)
             output = KnowledgePreparer(provider=real_provider, counter=real_counter,
                                        profile=profile, repository=repository).prepare(request)
     return {"preparation_key": request.identity.cache_key,
@@ -185,3 +192,17 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
             "units_valid": len(output.units),
             "evidence_verified": len(output.evidence),
             "cached": cached}
+
+
+class ExtractionBudgetCounter:
+    """Let Core batch extraction under the backend's conservative context cap."""
+    def __init__(self, base):
+        self.base, self.model = base, base.model
+
+    def count(self, text):
+        return self.base.count(text)
+
+    def count_request(self, request):
+        counted = (self.base.count_request(request) if hasattr(self.base, "count_request")
+                   else self.base.count(str(request.user_data)))
+        return max(counted, token_upper_bound(request.user_data))

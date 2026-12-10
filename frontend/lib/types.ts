@@ -8,6 +8,22 @@ export type User = {
   created_at: string;
 };
 
+export type PageQuality = { page_number: number; needs_ocr: boolean; character_count: number;
+  broken_character_count: number; extraction_confidence: number | null; character_integrity: number | null;
+  warnings: string[]; cleaning_change_count: number | null; extraction_method: string | null };
+export type DataStageState = "done" | "running" | "pending" | "partial" | "failed";
+export type DocumentQualityReport = { report_version: string; document_id: string; source_revision: string;
+  page_count: number | null; stored_pages: number; chunk_count: number; valid_chunks: number;
+  invalid_chunks: number; duplicate_chunks: number; embedded_chunks: number; knowledge_units: number;
+  quality: { accepted: number; rejected: number; needs_review: number; v1_artifacts: Record<string,number>; v2_decisions: Record<string,number> };
+  warning_counts: Record<string,number>; pages: PageQuality[]; stages: {id:string;state:DataStageState}[]; limitations: string[] };
+export type ContentReviewTarget = { type: "artifact" | "quiz_item"; id: string };
+export type ContentReviewReason = "knowledge_error" | "text_formula_error" | "ambiguous_answer";
+export type ContentReviewRecord = {id:string;reason:ContentReviewReason;suggestion:string;status:"pending"|"verified"|"dismissed";
+  created_at:string;reviewed_at:string|null;verified_note:string|null;published_version:number|null;is_current:boolean};
+export type ContentReviewHistory = {target_revision:string;version:string;mode:"fixture_test"|"real_model";
+  verification:"verified_note"|"ai_generated";history:ContentReviewRecord[]};
+
 export type TokenResponse = {
   access_token: string;
   token_type: "bearer";
@@ -228,6 +244,7 @@ export type V2QuizResult = { job_id: string; document_id: string;
     is_correct: boolean; explanation: string; concept_id?: string; mastery_next?: number; mastery_category?: string }[] };
 
 export type AIUsageTotals = {
+  cache_hits?: number;
   calls: number; generation_calls: number; count_token_calls: number; failed_calls: number;
   provider_retry_calls: number; input_tokens_known: number; output_tokens_known: number;
   thinking_tokens_known: number; cached_input_tokens_known: number;
@@ -241,6 +258,7 @@ export type AIUsageReport = {
   usage: { totals: AIUsageTotals;
     by_model: (AIUsageTotals & {model: string; price_effective_date: string | null})[];
     error_counts: Record<string, number>; task_counts: Record<string, number>;
+    task_type_counts?: Record<string, number>; cache_hit_counts?: Record<string, number>;
     cost_basis: string; usage_basis: string; limitations: string[] };
   quality: {total_jobs: number; status_counts: Record<string, number>;
     accepted_items_in_persisted_runs: number; requested_items_in_persisted_runs: number;
