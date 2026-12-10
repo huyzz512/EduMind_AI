@@ -78,7 +78,7 @@ class AIGenerationRunV2(Base):
 
 
 class AIQuizSubmissionV2(Base):
-    """One graded submission per owner/job; never impacts v1 BKT by accident."""
+    """One graded submission per owner/job, committed atomically with shared BKT state."""
     __tablename__ = "ai_quiz_submissions_v2"
     __table_args__ = (UniqueConstraint("job_id", "owner_id", name="uq_v2_quiz_submission_once"),)
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)

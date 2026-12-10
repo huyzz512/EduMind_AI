@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { api, ApiError } from "@/lib/api";
 import { TopicPicker } from "@/components/topic-picker";
@@ -8,6 +8,8 @@ import { UiIcon } from "@/components/ui-icon";
 import { LoadingSkeleton, MasteryBar } from "@/components/motion-primitives";
 import { EvidenceButton } from "@/components/evidence-button";
 import { useStudy } from "@/components/study-provider";
+import { cleanQuizOption, readableSentence } from "@/lib/text";
+import { groupQuizQuestions, groupedSelection } from "@/lib/quiz-display";
 import { isTypingTarget } from "@/lib/study-shortcuts";
 import { useSearchParams } from "next/navigation";
 import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
@@ -27,6 +29,9 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
   const [activeQuestion, setActiveQuestion] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const groups = useMemo(() => groupQuizQuestions(session?.questions ?? []), [session]);
+  const displayQuestions = groups.map(group => group.question);
   const [history, setHistory] = useState<QuizHistory[]>([]);
   const [mastery, setMastery] = useState<MasteryRecord[]>([]);
   const [docConceptIds, setDocConceptIds] = useState<string[]>([]);
@@ -357,7 +362,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     const expectedScope = navigationScope.current;
     const payload = session.questions.map(q => ({ item_id: q.item_id, selected_option_id: answers[q.item_id] }));
     if (payload.some(a => !a.selected_option_id)) {
-      setActiveQuestion(payload.findIndex(a => !a.selected_option_id));
+      setActiveQuestion(groups.findIndex(group => group.members.some(q => !answers[q.item_id])));
       setError("Hãy chọn một đáp án cho mỗi câu trước khi nộp bài.");return;
     }
     const graded = await api.submitQuiz(token, session.id, payload);
@@ -373,7 +378,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
 
   function selectAnswer(itemId: string, optionId: string) {
     setAnswers(previous => {
-      const next = { ...previous, [itemId]: optionId };
+      const next = { ...previous, ...groupedSelection(groups, itemId, optionId) };
       if (user && session) {
         try { window.sessionStorage.setItem(`edumind:quiz:${user.id}:${documentId}:${session.id}`, JSON.stringify(next)); } catch { /* optional device draft */ }
       }
@@ -385,12 +390,12 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     const keydown = (event: KeyboardEvent) => {
       const radioNumberKey = /^[1-4]$/.test(event.key) && event.target instanceof HTMLInputElement && event.target.type === "radio" && !event.target.closest("dialog");
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || isTypingTarget(event.target) && !radioNumberKey) return;
-      const question = session.questions[activeQuestion];
+      const question = displayQuestions[activeQuestion];
       if (/^[1-4]$/.test(event.key)) {
         const option = question?.options[Number(event.key) - 1];
         if (option) { event.preventDefault(); selectAnswer(question.item_id, option.option_id); }
       } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault(); setActiveQuestion(index => Math.max(0, Math.min(session.questions.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1))));
+        event.preventDefault(); setActiveQuestion(index => Math.max(0, Math.min(displayQuestions.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1))));
       }
     };
     window.addEventListener("keydown", keydown); return () => window.removeEventListener("keydown", keydown);
@@ -464,17 +469,19 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3" aria-label="Chuyển câu hỏi">
           <button type="button" className="btn-secondary" disabled={activeQuestion <= 0} onClick={() => setActiveQuestion(i => i - 1)}>Câu trước</button>
-          <span className="text-sm tabular-nums text-muted" aria-live="polite">Câu {activeQuestion + 1}/{session.total_questions}</span>
-          <button type="button" className="btn-secondary" disabled={activeQuestion >= session.questions.length - 1} onClick={() => setActiveQuestion(i => i + 1)}>Câu tiếp theo</button>
+          <span className="text-sm tabular-nums text-muted" aria-live="polite">Câu {activeQuestion + 1}/{displayQuestions.length}</span>
+          <button type="button" className="btn-secondary" disabled={activeQuestion >= displayQuestions.length - 1} onClick={() => setActiveQuestion(i => i + 1)}>Câu tiếp theo</button>
         </div>
-        {session.questions.map((q, questionIndex) => (
-          <fieldset key={q.item_id} hidden={questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="edm-enter space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
-            <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {q.position}: {q.question_text}</legend>
-            {q.options.map(o => (
+        <button type="button" className="btn-secondary text-xs" aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? "Làm từng câu" : "Xem toàn bộ câu hỏi"}</button>
+        {displayQuestions.length < session.questions.length && <p className="text-xs text-muted">Đã gộp {session.questions.length - displayQuestions.length} câu trùng nội dung. Lựa chọn được đồng bộ với các mục gốc khi nộp bài.</p>}
+        {displayQuestions.map((q, questionIndex) => (
+          <fieldset key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="edm-enter space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+            <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {questionIndex + 1}: {readableSentence(q.question_text)}</legend>
+            {q.options.map((o, optionIndex) => (
               <label key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
-                <input type="radio" name={q.item_id} value={o.option_id} className="mt-1 accent-violet-700" checked={answers[q.item_id]===o.option_id}
+                <input type="radio" name={q.item_id} value={o.option_id} className="sr-only" checked={answers[q.item_id]===o.option_id}
                   onChange={() => selectAnswer(q.item_id, o.option_id)} />
-                <span>{o.option_id}. {o.text}</span>
+                <span className="edm-option-keycap" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span><span>{cleanQuizOption(o.text)}</span>
                 {result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id && <span className="ml-auto font-semibold">Đáp án đúng</span>}
               </label>
             ))}
@@ -485,11 +492,11 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       {result && <section aria-label="Kết quả" className={`edm-enter ${result.score_percent >= 80 ? "edm-quiz-success" : ""} space-y-4 rounded-3xl border border-primary/30 bg-gradient-to-br from-primary-soft to-surface p-5 dark:border-violet-500/30 sm:p-6`}>
         <p className="section-eyebrow">Kết quả của bạn</p><div className="flex flex-wrap items-center gap-4"><strong className="text-4xl font-bold text-primary dark:text-violet-300">{result.score_percent}%</strong><div><h3 className="font-bold text-fg">Bạn làm đúng {result.correct_count}/{result.total_questions} câu</h3><p className="mt-1 text-sm text-muted dark:text-slate-300">Xem đáp án và lời giải chi tiết bên dưới.</p></div></div>
         {result.answers.map(a => <div key={a.item_id} className={`rounded-2xl border p-4 text-sm text-fg ${a.is_correct ? "edm-answer-correct" : "edm-answer-wrong"}`}>
-          <p className="flex items-center gap-2"><UiIcon name={a.is_correct ? "check" : "x"} size={18} className={a.is_correct ? "text-success" : "text-danger"}/><strong>{a.is_correct ? "Đúng" : "Sai"}.</strong> <span>Đã chọn: {a.selected_option_id}; đáp án đúng: {a.correct_option_id}</span></p>
+          <p className="flex items-center gap-2"><UiIcon name={a.is_correct ? "check" : "x"} size={18} className={a.is_correct ? "text-success" : "text-danger"}/><strong>{a.is_correct ? "Đúng" : "Sai"}.</strong> <span>{session ? `Đã chọn: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.selected_option_id)?.text ?? a.selected_option_id)}; đáp án đúng: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.correct_option_id)?.text ?? a.correct_option_id)}` : "Kết quả đã được chấm trên máy chủ"}</span></p>
           <p className="mt-1">{a.explanation}</p>
           <p className="mt-2 text-xs text-muted dark:text-slate-300">{readableConceptLabel(a.concept_id, result.answers.findIndex(x => x.item_id === a.item_id), conceptNames)} · Mức nắm vững ước lượng: {formatPercent(a.mastery_next)}</p>
           <MasteryBar value={a.mastery_next} label={`Mức nắm vững sau câu ${result.answers.indexOf(a) + 1}`}/>
-          {a.evidence_ids.length > 0 && <div className="mt-3"><EvidenceButton target={{ documentId, artifactId: a.source_artifact_id ?? undefined, evidenceIds: a.evidence_ids }}/></div>}
+          {a.evidence_ids.length > 0 && <div className="mt-3"><EvidenceButton label="Xem trong nội dung gốc" target={{ documentId, artifactId: a.source_artifact_id ?? undefined, evidenceIds: a.evidence_ids }}/></div>}
         </div>)}
       </section>}
       {focusConcepts.length > 0 && <section className="rounded-2xl border border-primary/30 bg-primary-soft/60 p-5 dark:border-violet-500/30 dark:bg-violet-500/10">

@@ -1,4 +1,5 @@
 "use client";
+import { sourceDisplayText } from "@/lib/text";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -212,9 +213,9 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
           {!showText && pdfUrl ? <iframe key={`${page}-${fitWidth ? "fit" : zoom}-${pdfUrl}`} src={`${pdfUrl}#page=${page}&${fitWidth ? "view=FitH" : `zoom=${zoom}`}&toolbar=0`} title="Trình đọc tài liệu PDF" className="edm-pdf-frame block h-[min(78dvh,900px)] min-h-[560px] w-full min-w-0 rounded-xl border border-line bg-white lg:h-full"/> :
             !showText && !pdfError ? <LoadingSkeleton label="Đang tải bản PDF..." className="min-h-60 w-full self-center"/> :
             !showText && pdfError ? <div className="self-center space-y-3 text-center"><p role="alert" className="text-sm text-warning">{pdfError}</p><div className="flex flex-wrap justify-center gap-2"><button type="button" className="btn-secondary text-xs" onClick={()=>setPdfAttempt(v => v + 1)}>Thử tải lại PDF</button><button type="button" className="btn-secondary text-xs" onClick={()=>setShowText(true)}>Đọc văn bản đã trích xuất</button></div></div> :
-            <article ref={textArticle} className="mx-auto h-fit w-full max-w-[75ch] rounded-xl border border-line bg-surface p-5 text-fg shadow-sm sm:p-8" style={{fontSize:`${zoom}%`}}>
+            <article ref={textArticle} className="mx-auto h-fit w-full max-w-[72ch] rounded-xl border border-line bg-surface p-4 text-fg shadow-sm sm:p-5" style={{fontSize:`${zoom}%`}}>
               <p className="mb-4 border-b border-line pb-3 text-xs font-semibold uppercase tracking-widest text-violet-600 dark:border-slate-700">Trang {page}</p>
-              <p className="whitespace-pre-wrap break-words leading-[1.75]">{citation ? <>{sourceText.slice(0, citation.start)}<mark data-evidence-highlight className="edm-evidence-highlight" key={`${target?.nonce ?? 0}:${page}`}>{sourceText.slice(citation.start, citation.end)}</mark>{sourceText.slice(citation.end)}</> : active ? highlighted(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản.",keyword) : "Trang này chưa có văn bản đã trích xuất."}</p>
+              <p className="edm-book-text whitespace-pre-wrap break-words" style={{fontSize:"inherit"}}>{citation ? <>{sourceText.slice(0, citation.start)}<mark data-evidence-highlight className="edm-evidence-highlight" key={`${target?.nonce ?? 0}:${page}`}>{sourceText.slice(citation.start, citation.end)}</mark>{sourceText.slice(citation.end)}</> : active ? highlighted(active.display_text || sourceDisplayText(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản."),keyword) : "Trang này chưa có văn bản đã trích xuất."}</p>
               {target?.quote && !citation && target.page === page && <p className="mt-4 text-xs text-muted">Chưa xác định được vị trí duy nhất của trích dẫn trên bản văn bản trang này. Đối chiếu đoạn nguồn phía trên hoặc PDF gốc.</p>}
               {keyword && <p className="mt-5 text-xs text-muted">Tô sáng hoạt động trên bản văn bản trích xuất; trình xem PDF gốc do trình duyệt điều khiển.</p>}
             </article>}

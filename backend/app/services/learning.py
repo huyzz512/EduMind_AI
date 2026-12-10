@@ -4,13 +4,14 @@ Important: no custom fake summaries or invented citations. Pipeline runs only on
 scoped RAG passages, and Quality Gate decides what can be presented.
 """
 from collections import Counter
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import logging
 import unicodedata
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -30,6 +31,46 @@ from app.services.embedding_provider import get_embedding_service
 from app.services.llm_provider import get_llm_provider
 from app.services.retrieval_pg import PGVectorStore, chunk_from_db
 from edumind_ai_core.contracts.retrieval import VectorRecord
+from edumind_ai_core.bkt.engine import BKTService
+from edumind_ai_core.contracts.learning import BKTObservation, BKTParameters
+from app.db.models.quiz import LearnerMastery
+
+BKT_PARAMS = BKTParameters()
+
+
+def lock_mastery_concepts(db: Session, learner_id: str, concepts) -> None:
+    """Shared V1/V2 lock order, including concepts whose first row does not exist."""
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        for concept_id in sorted(set(concepts)):
+            db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+                       {"lock_key": f"edumind:bkt:{learner_id}:{concept_id}"})
+
+
+def record_bkt_observation(db: Session, *, learner_id: str, question_id: str,
+                           concept_ids: tuple[str, ...], observation_id: str,
+                           is_correct: bool, observed_at=None):
+    """Stage one primary-concept update; caller commits its idempotency record atomically.
+
+    Caller must acquire ALL concept locks in sorted order before the first observation.
+    The AI Core engine and its parameter/category policy are used unchanged.
+    """
+    now = observed_at or datetime.now(timezone.utc)
+    primary = concept_ids[0]
+    state = db.scalar(select(LearnerMastery).where(
+        LearnerMastery.learner_id == learner_id, LearnerMastery.concept_id == primary)
+        .execution_options(populate_existing=True))
+    observation = BKTObservation(observation_id=observation_id, learner_id=learner_id,
+        question_id=question_id, primary_concept_id=primary, concept_ids=concept_ids,
+        is_correct=is_correct, observed_at=now, parameters=BKT_PARAMS)
+    result = BKTService().update(observation, prior_mastery=state.mastery if state else None)
+    if state is None:
+        state = LearnerMastery(learner_id=learner_id, concept_id=primary)
+        db.add(state)
+    state.mastery = result.mastery_next
+    state.parameter_version = result.parameter_version
+    state.updated_at = now
+    db.flush()
+    return result
 
 logger = logging.getLogger(__name__)
 

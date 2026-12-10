@@ -1,4 +1,5 @@
 "use client";
+import { sourceDisplayText } from "@/lib/text";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -169,7 +170,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
             {pages.length === 0 ? <p className="py-10 text-center text-sm text-muted">Chưa có văn bản trang. Nếu job đang xử lý, hãy đợi thêm.</p> : pages.map((page) => (
               <article key={page.page_number} className="rounded-2xl border border-line bg-surface-2/70 p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-fg">Trang {page.page_number}</h3>{page.needs_ocr && <StatusBadge status="needs_ocr"/>}</div>
-                <p className="whitespace-pre-wrap break-words text-sm leading-7 text-fg">{page.cleaned_text || page.raw_text || "Trang chưa có văn bản trích xuất."}</p>
+                <p className="edm-book-text whitespace-pre-wrap break-words text-fg">{page.display_text || sourceDisplayText(page.cleaned_text || page.raw_text || "Trang chưa có văn bản trích xuất.")}</p>
                 {page.cleaned_text !== null && page.cleaned_text !== page.raw_text && (
                   <details className="mt-4 border-t border-line pt-3"><summary className="cursor-pointer text-sm font-semibold text-primary">Xem nội dung gốc</summary>
                     <p className="mt-3 whitespace-pre-wrap break-words text-xs leading-6 text-muted">{page.raw_text}</p></details>
@@ -183,7 +184,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
               <article key={chunk.id} className="rounded-2xl border border-line bg-surface-2/70 p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-bold text-fg">Đoạn {chunk.chunk_index + 1}{chunk.heading ? ` · ${chunk.heading}` : ""}</h3>
                   <span className="rounded-lg bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">Trang {chunk.page_from}–{chunk.page_to}</span></div>
-                <p className="whitespace-pre-wrap break-words text-sm leading-7 text-fg">{chunk.text}</p>
+                <p className="edm-book-text whitespace-pre-wrap break-words text-fg">{chunk.display_text || sourceDisplayText(chunk.text)}</p>
                 <details className="mt-4 border-t border-line pt-3 text-sm"><summary className="cursor-pointer font-semibold text-primary">Chi tiết nguồn</summary>
                   <div className="mt-3 space-y-2 text-xs text-muted"><p className="break-all"><strong>Chunk ID:</strong> {chunk.id}</p>
                     <p><strong>Số đoạn nguồn:</strong> {chunk.source_block_ids.length}</p>

@@ -24,7 +24,7 @@ test('Compact theme switch and illustrated moon icon preserve system preference 
 
 test('PDF opens with best-effort fit-to-width and retains zoom, reading progress, text highlight and citations', () => {
   const reader=src('components/document-reader.tsx');
-  for(const text of ['view=FitH','setFitWidth(true)','zoom=','getPdfBlob','saveReadingProgress','highlighted(active.cleaned_text','navigatePage(p.chunk.page_from)']) assert.ok(reader.includes(text),text);
+  for(const text of ['view=FitH','setFitWidth(true)','zoom=','getPdfBlob','saveReadingProgress','highlighted(active.display_text','navigatePage(p.chunk.page_from)']) assert.ok(reader.includes(text),text);
   assert.match(reader,/lg:h-\[min\(82dvh,940px\)\]/);
 });
 

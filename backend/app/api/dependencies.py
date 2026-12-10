@@ -7,7 +7,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.security import decode_access_token, decode_session_token
+from app.core.security import decode_auth_claims
 from app.db.models import User
 from app.db.session import get_db
 
@@ -32,7 +32,7 @@ def get_current_user(
         if origin not in settings.cors_origins:
             raise HTTPException(status_code=403, detail="Invalid request origin")
     try:
-        user_id = decode_access_token(token, settings) if token else decode_session_token(cookie_token, settings)
+        claims = decode_auth_claims(token or cookie_token, settings, "access" if token else "browser_session")
     except RuntimeError:
         raise HTTPException(status_code=503, detail="JWT signing is not configured") from None
     except jwt.InvalidTokenError:
@@ -43,8 +43,8 @@ def get_current_user(
         ) from None
 
     # Always look up the current user in DB: disabled users lose access immediately.
-    user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    user = db.get(User, claims["sub"])
+    if user is None or not user.is_active or user.token_version != claims["tv"]:
         raise HTTPException(
             status_code=401,
             detail="Invalid or expired access token",

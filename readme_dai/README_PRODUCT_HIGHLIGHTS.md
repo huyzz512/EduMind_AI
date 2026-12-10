@@ -1,5 +1,7 @@
 # EduMind AI — Đại: Product Highlights
 
+> Cập nhật tiếp theo: [BKT V2, bảo mật và Compact UI — 11/12/2026](README_COMPACT_FULLSTACK.md).
+
 Bản tiếp nối motion/integration ngày 10/12/2026. Chỉ thay đổi lớp sản phẩm, frontend và
 adapter/API backend. Không thay đổi file, thuật toán, schema, tham số hoặc ngưỡng trong `ai_core/`.
 Không có migration mới và không tự gọi AI trả phí khi mở trang.

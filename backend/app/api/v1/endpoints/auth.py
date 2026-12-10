@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, create_session_token, hash_password, verify_password
 from app.db.models import User
 from app.db.session import get_db
-from app.schemas.auth import RegisterRequest, TokenResponse, UserResponse
+from app.schemas.auth import ChangePasswordRequest, RegisterRequest, TokenResponse, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -61,7 +61,7 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        token = create_access_token(user.id, settings)
+        token = create_access_token(user.id, settings, user.token_version)
     except RuntimeError:
         raise HTTPException(status_code=503, detail="JWT signing is not configured") from None
 
@@ -92,7 +92,7 @@ def browser_session_login(
     if user is None or not user.is_active or not verify_password(form.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     try:
-        signed = create_session_token(user.id, settings)
+        signed = create_session_token(user.id, settings, user.token_version)
     except RuntimeError:
         raise HTTPException(status_code=503, detail="JWT signing is not configured") from None
     response.set_cookie(
@@ -109,3 +109,26 @@ def browser_session_logout(response: Response) -> None:
     # Clearing browser cookie works even when the session token already expired.
     response.delete_cookie(key="edumind_session", path="/api/v1", samesite="lax", httponly=True)
     return None
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(response: Response, user: Annotated[User, Depends(get_current_user)],
+               db: Annotated[Session, Depends(get_db)]) -> None:
+    db.execute(update(User).where(User.id == user.id).values(token_version=User.token_version + 1))
+    db.commit()
+    response.delete_cookie("edumind_session", path="/api/v1", httponly=True, samesite="lax")
+
+
+@router.post("/change-password", status_code=204)
+def change_password(data: ChangePasswordRequest, response: Response,
+                    user: Annotated[User, Depends(get_current_user)],
+                    db: Annotated[Session, Depends(get_db)]) -> None:
+    # Lock and reload: concurrent password changes cannot verify against a stale hash.
+    locked = db.scalar(select(User).where(User.id == user.id).with_for_update()
+                       .execution_options(populate_existing=True))
+    if not verify_password(data.current_password, locked.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid current password")
+    locked.password_hash = hash_password(data.new_password)
+    locked.token_version += 1
+    db.commit()
+    response.delete_cookie("edumind_session", path="/api/v1", httponly=True, samesite="lax")

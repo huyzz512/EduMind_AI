@@ -6,14 +6,32 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.core.config import Settings, get_settings
-from app.db.models import Document, LearningArtifact, User
+from app.db.models import Document, LearningArtifact, SourceChunk, User
 from app.db.session import get_db
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.learning import owned_processed_document, run_generation, to_public_response
 from app.services.provider_usage import request_usage_scope
 from app.services.learning_sources import artifact_sources
+from app.services.text_display import useful_topic
 
 router = APIRouter(prefix="/learning", tags=["Learning Content / Quality Gate"])
+
+
+@router.get("/documents/{document_id}/topic-suggestions")
+def topic_suggestions(document_id: str, user: Annotated[User, Depends(get_current_user)],
+                      db: Annotated[Session, Depends(get_db)]) -> dict:
+    document = owned_processed_document(db, user.id, document_id)
+    headings = db.scalars(select(SourceChunk.heading).where(SourceChunk.document_id == document.id)
+                         .order_by(SourceChunk.chunk_index).limit(200)).all()
+    topics = db.scalars(select(LearningArtifact.topic).where(
+        LearningArtifact.document_id == document.id, LearningArtifact.validation_status == "accepted")
+        .order_by(LearningArtifact.created_at.desc()).limit(50)).all()
+    found = {}
+    for raw in [*headings, *topics, document.original_filename.removesuffix(".pdf")]:
+        value = useful_topic(raw or "")
+        if value:
+            found.setdefault(value.casefold(), value)
+    return {"topics": list(found.values())[:12]}
 
 
 @router.get("/documents/{document_id}/artifacts/{artifact_id}/sources")

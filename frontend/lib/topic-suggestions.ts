@@ -16,9 +16,13 @@ export function cleanTopic(raw: string): string {
 }
 
 function isUsefulTopic(value: string): boolean {
+  if (/[\uE000-\uF8FF\uFFFD▯□■]/u.test(value)) return false;
   const topic = cleanTopic(value);
   if (topic.length < 3 || topic.length > 120) return false;
   if (!/[\p{L}]/u.test(topic)) return false;
+  if ((topic.match(/\p{L}/gu)?.length ?? 0) < 3) return false;
+  if (/^(?:bức ảnh|hình ảnh|slide|slides|image|picture)[.!?:]*$/iu.test(topic)) return false;
+  if (/^(?:[A-Za-z]\s*[:=+?]\s*)+$/u.test(topic)) return false;
   if (/^(trang|page|mục lục|table of contents|tài liệu|nội dung|chương|phụ lục|giới thiệu|kết luận)$/iu.test(topic)) return false;
   if (/^https?:\/\//i.test(topic)) return false;
   return true;

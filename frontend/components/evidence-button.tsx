@@ -3,7 +3,7 @@
 import { useStudy } from "@/components/study-provider";
 import type { EvidenceTarget } from "@/lib/reader-navigation";
 
-export function EvidenceButton({ target, className = "" }: { target: EvidenceTarget; className?: string }) {
+export function EvidenceButton({ target, className = "", label = "Xem dẫn chứng gốc" }: { target: EvidenceTarget; className?: string; label?: string }) {
   const { openEvidence } = useStudy();
-  return <button type="button" className={`btn-secondary text-xs ${className}`} onClick={() => openEvidence(target)}>Xem dẫn chứng gốc</button>;
+  return <button type="button" className={`btn-secondary text-xs ${className}`} onClick={() => openEvidence(target)}>{label}</button>;
 }

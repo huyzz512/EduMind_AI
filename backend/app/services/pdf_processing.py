@@ -20,6 +20,7 @@ from edumind_ai_core.pipeline import PDFPipeline
 from app.core.config import Settings
 from app.db.models import Document, DocumentPage, ProcessingJob, SourceChunk
 from app.services.storage import document_path
+from app.services.text_display import sanitize_extracted_text
 from app.services.pdf_jobs import claim_pdf, heartbeat_pdf, live_pdf_job
 
 # Configured as privacy-safe JSON log by Step 11, no PDF text or stack traces.
@@ -101,6 +102,7 @@ def process_document_job(
                     needs_ocr=parsed.needs_ocr,
                     parser_version=result.parsed_document.parser_version,
                     diagnostics={
+                        "display_text": sanitize_extracted_text(cleaned.cleaned_text or parsed.raw_text),
                         "warnings": list(parsed.warnings),
                         "extraction_method": parsed.extraction_method,
                     },
@@ -138,6 +140,7 @@ def process_document_job(
                 job.status = "completed"
                 job.stage = "done"
             job.diagnostics = {
+                "manual_retry_count": job.diagnostics.get("manual_retry_count", 0),
                 "pages": result.parsed_document.page_count,
                 "chunks": len(result.chunks),
                 "warnings": list(result.parsed_document.warnings),

@@ -36,7 +36,7 @@ def jwt_signing_key(settings: Settings) -> str:
     return secret
 
 
-def create_access_token(user_id: str, settings: Settings) -> str:
+def create_access_token(user_id: str, settings: Settings, token_version: int = 1) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,  # Only immutable user ID; never put passwords in a JWT.
@@ -45,40 +45,37 @@ def create_access_token(user_id: str, settings: Settings) -> str:
         "iss": JWT_ISSUER,
         "aud": JWT_AUDIENCE,
         "type": "access",
+        "tv": token_version,
     }
     return jwt.encode(payload, jwt_signing_key(settings), algorithm=JWT_ALGORITHM)
 
 
 def decode_access_token(token: str, settings: Settings) -> str:
     """Return subject user ID only after signature, expiry, audience, issuer checks."""
-    data = jwt.decode(
-        token,
-        jwt_signing_key(settings),
-        algorithms=[JWT_ALGORITHM],
-        issuer=JWT_ISSUER,
-        audience=JWT_AUDIENCE,
-        options={"require": ["sub", "exp", "iat", "iss", "aud", "type"]},
-    )
-    if data.get("type") != "access" or not isinstance(data.get("sub"), str) or not data["sub"]:
-        raise jwt.InvalidTokenError("Invalid access token")
-    return data["sub"]
+    return decode_auth_claims(token, settings, "access")["sub"]
 
 
 # A separate, short-lived-in-practice browser session. The cookie is HttpOnly;
 # the browser never writes a JWT to localStorage. Expiry is configurable.
-def create_session_token(user_id: str, settings: Settings) -> str:
+def create_session_token(user_id: str, settings: Settings, token_version: int = 1) -> str:
     now = datetime.now(timezone.utc)
     return jwt.encode({
         "sub": user_id, "iat": now,
         "exp": now + timedelta(hours=settings.browser_session_hours),
         "iss": JWT_ISSUER, "aud": JWT_AUDIENCE, "type": "browser_session",
+        "tv": token_version,
     }, jwt_signing_key(settings), algorithm=JWT_ALGORITHM)
 
 
 def decode_session_token(token: str, settings: Settings) -> str:
+    return decode_auth_claims(token, settings, "browser_session")["sub"]
+
+
+def decode_auth_claims(token: str, settings: Settings, token_type: str) -> dict:
     payload = jwt.decode(token, jwt_signing_key(settings), algorithms=[JWT_ALGORITHM],
                          issuer=JWT_ISSUER, audience=JWT_AUDIENCE,
-                         options={"require": ["sub", "exp", "iat", "iss", "aud", "type"]})
-    if payload.get("type") != "browser_session" or not isinstance(payload.get("sub"), str) or not payload["sub"]:
-        raise jwt.InvalidTokenError("Invalid browser session")
-    return payload["sub"]
+                         options={"require": ["sub", "exp", "iat", "iss", "aud", "type", "tv"]})
+    if (payload.get("type") != token_type or not isinstance(payload.get("sub"), str) or not payload["sub"]
+            or type(payload.get("tv")) is not int or payload["tv"] < 1):
+        raise jwt.InvalidTokenError("Invalid authentication token")
+    return payload

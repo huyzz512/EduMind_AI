@@ -1,12 +1,14 @@
-"""Step 11: bounded, process-local rate limiter for MVP login/register endpoints.
+"""Shared Redis auth throttling and explicit bounded local development fallback.
 
-For production with multiple workers/replicas, use a shared store or ingress rate limiter.
-This code never trusts X-Forwarded-For from a client.
+Transport peers only; never trust a client-supplied X-Forwarded-For.
 """
 from collections import deque
 from math import ceil
 from threading import Lock
 from time import monotonic
+from hashlib import sha256
+import logging
+import redis
 
 
 class LocalAuthRateLimiter:
@@ -51,3 +53,42 @@ class LocalAuthRateLimiter:
                 return False, retry_seconds
             queue.append(now)
             return True, 0
+
+
+class RedisAuthRateLimiter:
+    """Atomic fixed-window shared counter; Redis outages deny auth briefly.
+
+    Local development without a Redis URL uses the bounded local limiter. Once
+    Redis is configured, an outage never silently multiplies limits by replicas.
+    Both connect/read deadlines are bounded; circuit breaker avoids retry storms.
+    """
+    _SCRIPT = """
+local hits = redis.call('INCR', KEYS[1])
+if hits == 1 or redis.call('PTTL', KEYS[1]) < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+return {hits, redis.call('PTTL', KEYS[1])}
+"""
+
+    def __init__(self, url: str, *, limit: int, window_seconds: int):
+        self.limit, self.window_seconds = limit, window_seconds
+        self.client = redis.Redis.from_url(url, socket_connect_timeout=0.2, socket_timeout=0.2,
+                                          retry_on_timeout=False, max_connections=20)
+        self._unavailable_until = 0.0
+        self._circuit_lock = Lock()
+
+    def allow(self, peer: str) -> tuple[bool, int]:
+        with self._circuit_lock:
+            if monotonic() < self._unavailable_until:
+                return False, 5
+        key = "edumind:auth:v1:" + sha256(peer.encode()).hexdigest()
+        try:
+            hits, ttl = self.client.eval(self._SCRIPT, 1, key, self.window_seconds * 1000)
+            return (True, 0) if hits <= self.limit else (False, max(1, ceil(ttl / 1000)))
+        except (redis.RedisError, OSError, ValueError):
+            with self._circuit_lock:
+                first = monotonic() >= self._unavailable_until
+                self._unavailable_until = monotonic() + 5
+            if first:
+                logging.getLogger("edumind.access").warning("auth_limiter_unavailable")
+            return False, 5

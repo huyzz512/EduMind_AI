@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from edumind_ai_core.bkt.engine import classify_mastery
-from app.db.models import Document
+from app.db.models import Document, AIQuizSubmissionV2
 from app.db.models.quiz import QuizSession, LearnerMastery
 from app.schemas.dashboard import (
     DashboardSummary, DashboardQuizPoint, DashboardMasteryCounts,
@@ -41,8 +41,25 @@ def get_student_dashboard(db: Session, user_id: str, recent_limit: int = 12) -> 
          .where(*valid_quizzes)
     ).one()
     total_answered, total_correct = int(total_answered), int(total_correct)
+    ratio_sum = float(average_ratio or 0) * completed
+    v2_points = []
+    for submission, filename in db.execute(select(AIQuizSubmissionV2, Document.original_filename)
+            .join(Document, Document.id == AIQuizSubmissionV2.document_id)
+            .where(AIQuizSubmissionV2.owner_id == user_id, Document.owner_id == user_id)):
+        result = submission.result_json
+        total, correct = result.get("total_questions"), result.get("correct_count")
+        if (type(total) is not int or type(correct) is not int or total < 1 or not 0 <= correct <= total):
+            continue
+        completed += 1
+        total_answered += total
+        total_correct += correct
+        ratio_sum += correct / total
+        v2_points.append(DashboardQuizPoint(session_id=f"v2:{submission.id}",
+            document_id=submission.document_id, document_name=filename,
+            submitted_at=submission.created_at, correct_count=correct, total_questions=total,
+            score_percent=round(100 * correct / total, 2)))
     accuracy = round(100.0 * total_correct / total_answered, 2) if total_answered else None
-    average = round(100.0 * average_ratio, 2) if average_ratio is not None else None
+    average = round(100.0 * ratio_sum / completed, 2) if completed else None
 
     # Most recent N submitted sessions; score trend reverses these into time order.
     recent_rows = db.execute(
@@ -62,6 +79,9 @@ def get_student_dashboard(db: Session, user_id: str, recent_limit: int = 12) -> 
         )
         for row, filename in recent_rows
     ]
+    # SQLite returns naive timestamps; compare consistently with PostgreSQL UTC.
+    recent = sorted(recent + v2_points, key=lambda point: (
+        point.submitted_at.replace(tzinfo=timezone.utc).timestamp(), point.session_id), reverse=True)[:recent_limit]
 
     # AI Core defines the category policy, not the frontend.
     states = db.scalars(

@@ -12,15 +12,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.observability import configure_access_logger
-from app.core.rate_limit import LocalAuthRateLimiter
+from app.core.rate_limit import LocalAuthRateLimiter, RedisAuthRateLimiter
 
 
 def install_http_hardening(app: FastAPI, settings: Settings) -> None:
     access_logger = configure_access_logger(settings.log_level)
-    app.state.auth_rate_limiter = LocalAuthRateLimiter(
+    limiter_class = RedisAuthRateLimiter if settings.auth_rate_limit_redis_url else LocalAuthRateLimiter
+    limiter_options = {"url": settings.auth_rate_limit_redis_url} if settings.auth_rate_limit_redis_url else {}
+    app.state.auth_rate_limiter = limiter_class(**limiter_options,
         limit=settings.auth_rate_limit_requests,
         window_seconds=settings.auth_rate_limit_window_seconds,
     )
@@ -55,10 +58,10 @@ def install_http_hardening(app: FastAPI, settings: Settings) -> None:
         started = perf_counter()
         response: Response
         if (settings.auth_rate_limit_enabled and request.method == "POST"
-                and request.url.path in {f"{settings.api_v1_prefix}/auth/login", f"{settings.api_v1_prefix}/auth/session-login", f"{settings.api_v1_prefix}/auth/register"}):
+                and request.url.path in {f"{settings.api_v1_prefix}/auth/login", f"{settings.api_v1_prefix}/auth/session-login", f"{settings.api_v1_prefix}/auth/register", f"{settings.api_v1_prefix}/auth/change-password"}):
             # Use the actual transport peer; untrusted forwarding headers are ignored.
             peer = request.client.host if request.client is not None else "unknown"
-            allowed, retry_after = app.state.auth_rate_limiter.allow(peer)
+            allowed, retry_after = await run_in_threadpool(app.state.auth_rate_limiter.allow, peer)
             if not allowed:
                 response = JSONResponse(
                     status_code=429,

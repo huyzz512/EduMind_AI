@@ -3,23 +3,25 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Callable
 from uuid import uuid4
+import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
 from app.core.config import Settings, get_settings
-from app.db.models import Document, DocumentPage, ProcessingJob, SourceChunk, User
+from app.db.models import AIJobV2, Document, DocumentPage, ProcessingJob, SourceChunk, User
 from app.db.models.common import new_id
 from app.db.session import get_db, get_session_factory
 from app.schemas.documents import (
     ChunkResponse, DocumentResponse, JobResponse, PageResponse, UploadResponse,
 )
 from app.services.pdf_processing import process_document_job
-from app.services.storage import document_path, sanitized_filename, storage_reference
+from app.services.storage import (document_path, sanitized_filename, storage_reference,
+                                  stage_document_deletion, delete_document_file)
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
@@ -32,6 +34,41 @@ def _owned_document(db: Session, owner_id: str, document_id: str) -> Document:
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
+
+
+@router.delete("/{document_id}", status_code=204)
+def remove_document(document_id: str, user: Annotated[User, Depends(get_current_user)],
+                    db: Annotated[Session, Depends(get_db)],
+                    settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    _owned_document(db, user.id, document_id)
+    # Enqueue operations take this owner lock too. Fence worker claims before the
+    # document lock (workers take job -> document); never delete a live job's file.
+    db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+    for model in (ProcessingJob, AIJobV2):
+        jobs = db.scalars(select(model).where(model.document_id == document_id)
+                          .order_by(model.id).with_for_update()
+                          .execution_options(populate_existing=True)).all()
+        if any(job.status in {"queued", "running"} for job in jobs):
+            raise HTTPException(status_code=409, detail="Wait for active document jobs before deleting")
+    db.scalar(select(Document).where(Document.id == document_id).with_for_update())
+    try:
+        source, staged = stage_document_deletion(settings, owner_id=user.id, document_id=document_id)
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Document storage is unavailable") from None
+    try:
+        db.execute(delete(Document).where(Document.id == document_id, Document.owner_id == user.id))
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        if staged is not None:
+            staged.replace(source)
+        raise
+    try:
+        delete_document_file(staged)
+    except OSError:
+        # Private quarantine is inaccessible through /file. Operator can retry
+        # unlinking .*.delete-*; never log absolute storage paths or PDF content.
+        logging.getLogger("edumind.access").error("document_quarantine_cleanup_pending")
 
 
 @router.post("/upload", response_model=UploadResponse, status_code=202)

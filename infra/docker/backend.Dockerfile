@@ -4,7 +4,7 @@ FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PYTHONPATH=/app/backend
+    PYTHONPATH=/app/ai_core:/app/backend
 
 WORKDIR /app
 # Copy sources required by editable-independent package installation.
@@ -16,7 +16,7 @@ COPY database/ /app/database/
 # Model weights and paid API credentials are NOT baked into the image.
 RUN python -m pip install --upgrade pip \
  && python -m pip install /app/ai_core /app/backend \
- && python -c "import redis" \
+ && python -c "import redis; import app.workers.pdf; import app.workers.v2" \
  && useradd --create-home --uid 10001 edumind \
  && mkdir -p /app/backend/uploads \
  && chown -R edumind:edumind /app/backend/uploads

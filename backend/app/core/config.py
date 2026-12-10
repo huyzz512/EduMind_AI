@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     auth_rate_limit_enabled: bool = True
     auth_rate_limit_requests: int = Field(default=30, ge=1, le=10000)
     auth_rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+    auth_rate_limit_redis_url: str | None = None
     slow_request_ms: int = Field(default=1500, ge=100, le=120000)
     cors_origins: list[str] = Field(default_factory=lambda: [
         "http://localhost:3000", "http://127.0.0.1:3000"

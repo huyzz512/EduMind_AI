@@ -2,7 +2,8 @@
 from hashlib import sha256
 from sqlalchemy import select
 from test_v2_generation_stage3b import v2_env, sample_output, set_ready, enable_generation
-from app.db.models import AIJobV2, AIGenerationRunV2, AIQuizSubmissionV2, Document
+from app.db.models import AIJobV2, AIGenerationRunV2, AIQuizSubmissionV2, Document, KnowledgeUnitV2
+from app.db.models.quiz import LearnerMastery
 
 
 def build_mcq(v2_env):
@@ -13,10 +14,23 @@ def build_mcq(v2_env):
         document = db.get(Document, doc)
         job = AIJobV2(owner_id=document.owner_id, document_id=doc,
             request_hash=sha256(b'stage4-mcq').hexdigest(), job_type='learning_generate',
-            status='completed', progress_percent=100, request_json={'document_sha256':document.sha256})
+            status='completed', progress_percent=100, request_json={'document_sha256':document.sha256,
+            'generation': {'document_id': doc, 'kind': 'mcq', 'count': 1,
+                           'scope': {'kind': 'document'}, 'query': 'Class structure',
+                           'difficulty': 'medium', 'allow_external_processing': True}})
         db.add(job)
         db.flush()
         output = sample_output(doc, document.sha256, kind='mcq')
+        question = output.artifact.payload.items[0].model_copy(update={'blueprint_id': 'bp-1-unit-one'})
+        output = output.model_copy(update={'artifact': output.artifact.model_copy(update={
+            'payload': output.artifact.payload.model_copy(update={'items': (question,)})})})
+        content = 'A class contains methods.'
+        db.add(KnowledgeUnitV2(state_id=state.id, unit_id='unit-one', content_hash=sha256(content.encode()).hexdigest(),
+            payload_json={'content_sha256': sha256(content.encode()).hexdigest(), 'unit': {
+                'knowledge_unit_id': 'unit-one', 'concept_id': 'concept-class', 'concept_name': 'Class',
+                'unit_type': 'concept', 'content': content, 'topic': 'Classes', 'difficulty': 'medium',
+                'evidence_ids': ['e1'], 'source_chunk_ids': ['chunk1'], 'document_id': doc,
+                'extraction_model': 'offline-test', 'prompt_version': 'test', 'validation_status': 'valid'}}))
         db.add(AIGenerationRunV2(job_id=job.id, state_id=state.id,
             artifact_json={'outputs':[output.model_dump(mode='json')]},
             validation_json={'statuses':['accepted']}, provider_runs_json=[]))
@@ -49,12 +63,21 @@ def test_v2_quiz_submission_once_and_validation(v2_env):
     assert response.status_code == 200,response.text
     assert response.json()['score_percent'] == 0
     assert response.json()['answers'][0]['correct_option_id'] == 'a'
-    assert response.json()['bkt_updated'] is False
+    assert response.json()['bkt_updated'] is True
     assert c.post(base+'/submit',headers=alice,json=answers).json() == response.json()
     assert c.post(base+'/submit',headers=alice,json={'answers':[{'item_id':'q1','selected_option_id':'a'}]}).status_code == 409
     assert c.get(base+'/result',headers=alice).json() == response.json()
     with factory() as db:
         assert len(db.scalars(select(AIQuizSubmissionV2)).all()) == 1
+        mastery = db.scalar(select(LearnerMastery))
+        assert mastery.concept_id == 'concept-class'
+        assert mastery.mastery == response.json()['answers'][0]['mastery_next']
+    dashboard = c.get('/api/v1/dashboard/me/overview', headers=alice)
+    assert dashboard.status_code == 200, dashboard.text
+    assert dashboard.json()['summary']['completed_quizzes'] == 1
+    assert dashboard.json()['summary']['total_questions_answered'] == 1
+    assert dashboard.json()['mastery_distribution']['total'] == 1
+    assert c.get('/api/v1/dashboard/me/overview', headers=bob).json()['summary']['completed_quizzes'] == 0
 
 
 def test_v2_quiz_hash_change_blocks_grading(v2_env):

@@ -26,7 +26,8 @@ from app.api.v1.endpoints.documents import upload_pdf
 from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import (AIJobV2, Document, DocumentAIState, EvidenceReferenceV2,
-    KnowledgeUnitV2, ProcessingJob, SourceChunk, User, AIProviderCall)
+    KnowledgeUnitV2, ProcessingJob, SourceChunk, User, AIProviderCall, AIGenerationRunV2, AIQuizSubmissionV2)
+from app.db.models.quiz import LearnerMastery
 from app.services.pdf_jobs import claim_pdf
 from app.services.v2_jobs import JobLimitExceeded, claim_next, enqueue, now
 from app.services.v2_preparation import prepare_document
@@ -77,7 +78,8 @@ def postgres_engine(tmp_path_factory):
 @pytest.fixture
 def pg_env(postgres_engine, tmp_path):
     tables = [model.__table__ for model in (User, Document, ProcessingJob, SourceChunk,
-        DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2, AIProviderCall)]
+        DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2, AIProviderCall,
+        AIGenerationRunV2, AIQuizSubmissionV2, LearnerMastery)]
     Base.metadata.create_all(postgres_engine, tables=tables)
     sessions = sessionmaker(postgres_engine, expire_on_commit=False, autoflush=False)
     with sessions() as db:
@@ -264,3 +266,66 @@ def test_postgres_usage_migration_preserves_old_rows(postgres_engine):
         assert connection.scalar(text('SELECT count(*) FROM ai_provider_calls')) == 0
         assert connection.scalar(text("SELECT count(*) FROM ai_jobs_v2 WHERE id='existing'")) == 1
         connection.execute(text('DROP SCHEMA usage_migration_test CASCADE'))
+
+
+def test_postgres_token_version_migration_preserves_existing_users(postgres_engine):
+    path = Path(__file__).resolve().parents[2] / 'database/migrations/versions/0012_user_token_version.py'
+    spec = spec_from_file_location('token_version_migration', path)
+    migration = module_from_spec(spec); spec.loader.exec_module(migration)
+    with postgres_engine.begin() as connection:
+        connection.execute(text('CREATE SCHEMA token_migration_test'))
+        connection.execute(text('SET LOCAL search_path TO token_migration_test'))
+        connection.execute(text('CREATE TABLE users (id varchar(64) primary key)'))
+        connection.execute(text("INSERT INTO users (id) VALUES ('existing')"))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+        assert connection.scalar(text("SELECT token_version FROM users WHERE id='existing'")) == 1
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.downgrade()
+        assert connection.scalar(text('SELECT count(*) FROM users')) == 1
+        connection.execute(text('DROP SCHEMA token_migration_test CASCADE'))
+
+
+def test_postgres_v2_duplicate_submissions_apply_one_observation(pg_env):
+    from hashlib import sha256
+    from sqlalchemy import select
+    from app.services.v2_quiz import submit_quiz
+    from test_v2_generation_stage3b import sample_output
+    sessions, _settings, owner, docid = pg_env
+    content = 'A class contains methods.'
+    with sessions() as db:
+        state=DocumentAIState(document_id=docid,document_hash='a'*64,preparation_key='b'*64,
+            contract_version='2.0.0',pipeline_version='2.0.0',status='ready',preparation_json={})
+        db.add(state);db.flush()
+        job=AIJobV2(owner_id=owner,document_id=docid,request_hash='c'*64,job_type='learning_generate',
+            status='completed',progress_percent=100,request_json={'document_sha256':'a'*64,'generation':{
+                'document_id':docid,'kind':'mcq','scope':{'kind':'document'},'query':'Classes',
+                'count':1,'difficulty':'medium','allow_external_processing':True}})
+        db.add(job);db.flush();jobid=job.id
+        output=sample_output(docid,'a'*64,kind='mcq')
+        question=output.artifact.payload.items[0].model_copy(update={'blueprint_id':'bp-1-unit-one'})
+        output=output.model_copy(update={'artifact':output.artifact.model_copy(update={
+            'payload':output.artifact.payload.model_copy(update={'items':(question,)})})})
+        db.add(AIGenerationRunV2(job_id=jobid,state_id=state.id,artifact_json={'outputs':[output.model_dump(mode='json')]},
+            validation_json={'statuses':['accepted']},provider_runs_json=[]))
+        db.add(KnowledgeUnitV2(state_id=state.id,unit_id='unit-one',content_hash=sha256(content.encode()).hexdigest(),
+            payload_json={'content_sha256':sha256(content.encode()).hexdigest(),'unit':{
+                'knowledge_unit_id':'unit-one','concept_id':'class-concept','concept_name':'Class',
+                'unit_type':'concept','content':content,'topic':'Classes','difficulty':'medium',
+                'evidence_ids':['e1'],'source_chunk_ids':['chunk1'],'document_id':docid,
+                'extraction_model':'offline-test','prompt_version':'test','validation_status':'valid'}}))
+        db.commit()
+    barrier=threading.Barrier(2)
+    def submit():
+        with sessions() as db:
+            job=db.get(AIJobV2,jobid)
+            barrier.wait(timeout=10)
+            return submit_quiz(db,job,[{'item_id':'q1','selected_option_id':'a'}])
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures=[pool.submit(submit) for _ in range(2)]
+        results=[future.result(timeout=20) for future in futures]
+    assert results[0] == results[1] and results[0]['bkt_updated'] is True
+    with sessions() as db:
+        assert len(db.scalars(select(AIQuizSubmissionV2)).all()) == 1
+        state=db.get(LearnerMastery,(owner,'class-concept'))
+        assert state.mastery == results[0]['answers'][0]['mastery_next']

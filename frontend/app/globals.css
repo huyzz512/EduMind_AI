@@ -86,7 +86,7 @@ button, input, textarea, select { font: inherit; }
 :where(button, input, select, textarea):disabled { cursor: not-allowed; }
 
 @layer components {
-  .panel { @apply rounded-2xl border border-line bg-surface p-5 shadow-panel sm:p-7; }
+  .panel { @apply rounded-2xl border border-line bg-surface p-4 shadow-panel sm:p-5; }
   .glass-panel { @apply rounded-2xl border border-line bg-surface/95 p-5 shadow-panel backdrop-blur sm:p-7; }
   .saas-card { @apply rounded-2xl border border-line bg-surface shadow-panel; }
   .input-field { @apply w-full min-h-11 rounded-xl border border-line bg-surface-2 px-4 py-3 text-[15px] text-fg outline-none transition-colors placeholder:text-muted focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/20; }
@@ -99,7 +99,7 @@ button, input, textarea, select { font: inherit; }
   .nav-pill-active { @apply inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-sm font-semibold text-primary; }
   .soft-note { @apply rounded-xl border border-primary/20 bg-primary-soft p-4 text-sm leading-7 text-fg; }
   .section-eyebrow { @apply text-xs font-semibold uppercase tracking-[0.12em] text-primary; }
-  .section-title { @apply text-xl font-bold tracking-tight text-fg sm:text-2xl; }
+  .section-title { @apply text-lg font-bold tracking-tight text-fg sm:text-xl; }
   .subtle-card { @apply rounded-xl border border-line bg-surface-2 p-4 transition-colors hover:border-primary; }
   .empty-state { @apply rounded-2xl border border-dashed border-line bg-surface-2 px-6 py-12 text-center; }
   .icon-tile { @apply grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary; }
@@ -284,3 +284,13 @@ body:has(dialog[open]) { overflow: hidden; }
 @keyframes edm-dialog-out { to { opacity: 0; transform: translateY(8px); } }
 @keyframes edm-reference-pulse { 50% { outline-offset: 3px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Compact reading and option cards retain 44px touch targets. */
+.edm-book-text { max-width: 72ch; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.edm-search-submit { min-height: 44px; padding: 6px 12px; border-radius: 10px; background: rgb(var(--primary)); color: rgb(var(--primary-fg, 255 255 255)); font-size: 13px; font-weight: 600; }
+.edm-option-keycap { display: inline-grid; flex: 0 0 32px; height: 32px; place-items: center; border: 1px solid currentColor; border-radius: 9px; font-weight: 700; opacity: .9; }
+.edm-quiz-option { position: relative; transition: transform 150ms var(--motion-ease), border-color 150ms var(--motion-ease), background-color 150ms var(--motion-ease); }
+.edm-quiz-option:has(input:focus-visible) { outline: 2px solid rgb(var(--primary)); outline-offset: 3px; }
+.edm-quiz-option:has(input:checked) .edm-option-keycap { background: rgb(var(--primary)); color: white; border-color: rgb(var(--primary)); }
+@media (hover:hover) { .edm-quiz-option:has(input:not(:disabled)):hover { transform: translateY(-1px); border-color: rgb(var(--primary)); } }
+@media (prefers-reduced-motion: reduce) { .edm-quiz-option { transition: none; transform: none !important; } }

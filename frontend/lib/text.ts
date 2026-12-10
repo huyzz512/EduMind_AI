@@ -1,9 +1,26 @@
 /** Format PDF-derived text for display, without synthesizing or changing facts. */
 export type SummaryBlock = { kind: "heading" | "paragraph" | "bullet"; text: string };
 
+/** Display only: source quotes and their offsets must retain the original bytes. */
+export function sanitizeExtractedText(value: string): string {
+  return (value || "").normalize("NFC").replace(/\r\n?/g, "\n")
+    .replace(/^[\t ]*[\uE000-\uF8FF\uFFFD▯□■]+\s*[TPE]\s*:\s*\??[\t ]*/gim, "")
+    .replace(/[\uE000-\uF8FF\uFFFD▯□■]/g, "")
+    .replace(/^[\t ]*[TPE]\s*:[\t ]*\??[\t ]*$/gim, "")
+    .replace(/\u00ad/g, "");
+}
+
+export function sourceDisplayText(value: string): string {
+  return summaryBlocks(value).map(block => block.kind === "bullet" ? `• ${block.text}` : block.text).join("\n\n");
+}
+
+export function cleanQuizOption(value: string): string {
+  return readableSentence(value).replace(/^(?:opt[_-]?(?:[a-z]|\d+)\s*[.):\-]|[A-D]\s*[.):])\s*/i, "");
+}
+
 /** Join PDF soft line wraps and tame odd spaces, preserving the original wording. */
 export function readableSentence(value: string): string {
-  return (value || "")
+  return sanitizeExtractedText(value)
     .replace(/\r\n?/g, "\n")
     .replace(/\u00ad/g, "")
     .replace(/\u00a0|\u2007|\u202f/g, " ")
@@ -41,7 +58,7 @@ function isStandalonePdfNoise(value: string): boolean {
 
 /** Group soft lines as normal paragraphs; keep *real* headings, bullets and blank-line breaks. */
 export function summaryBlocks(input: string): SummaryBlock[] {
-  const lines = (input || "").replace(/\r\n?/g, "\n").split("\n");
+  const lines = sanitizeExtractedText(input).split("\n");
   const blocks: SummaryBlock[] = [];
   let pending: string[] = [];
   const flush = () => {

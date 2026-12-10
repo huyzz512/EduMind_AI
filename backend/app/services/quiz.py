@@ -4,12 +4,12 @@ from hashlib import sha256
 import json
 import unicodedata
 from fastapi import HTTPException
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
-from edumind_ai_core.bkt.engine import BKTService, classify_mastery
+from edumind_ai_core.bkt.engine import classify_mastery
 from edumind_ai_core.contracts.content import MCQContent
 from edumind_ai_core.contracts.learning import (
-    BKTObservation, BKTParameters, RecommendationQuestion, RecommendationRequest,
+    RecommendationQuestion, RecommendationRequest,
 )
 from edumind_ai_core.recommendation.service import RecommendationService
 from app.db.models import Document, LearningArtifact
@@ -18,7 +18,7 @@ from app.schemas.quiz import (CreateQuizRequest, SubmitQuizRequest, QuizSessionR
     PublicQuestion, PublicOption, QuizResultResponse, GradedAnswer, QuizHistoryItem,
     MasteryResponse, RecommendationResponse, ReviewTarget)
 
-BKT_PARAMS = BKTParameters()  # Assumed defaults; NOT fitted from real learners.
+from app.services.learning import BKT_PARAMS, lock_mastery_concepts, record_bkt_observation
 
 
 def _normalized_mcq_text(value: str) -> str:
@@ -182,10 +182,7 @@ def submit_quiz(db: Session, user_id: str, session_id: str, data: SubmitQuizRequ
     # In PostgreSQL serialize updates to the same learner/concept across sessions.
     # Advisory transaction locks also work if mastery row doesn't exist yet.
     concepts = sorted({item.primary_concept_id for item in items})
-    if db.bind is not None and db.bind.dialect.name == "postgresql":
-        for concept_id in concepts:
-            db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
-                {"lock_key": f"edumind:bkt:{user_id}:{concept_id}"})
+    lock_mastery_concepts(db, user_id, concepts)
     now = datetime.now(timezone.utc)
     answers_by_id = {a.item_id: a for a in data.answers}
     correct = 0
@@ -193,23 +190,9 @@ def submit_quiz(db: Session, user_id: str, session_id: str, data: SubmitQuizRequ
         answer = answers_by_id[item.id]
         is_correct = answer.selected_option_id == item.question_json["correct_option_id"]
         correct += int(is_correct)
-        state = db.get(LearnerMastery, (user_id, item.primary_concept_id))
-        prior = state.mastery if state is not None else None
-        # Huy's Bayesian math. One observation updates only primary concept.
-        observation = BKTObservation(observation_id=f"quiz:{row.id}:{item.id}",
-            learner_id=user_id, question_id=item.question_id,
-            primary_concept_id=item.primary_concept_id,
+        result = record_bkt_observation(db, learner_id=user_id, question_id=item.question_id,
             concept_ids=tuple(item.question_json["concept_ids"]),
-            is_correct=is_correct, observed_at=now, parameters=BKT_PARAMS)
-        result = BKTService().update(observation, prior_mastery=prior)
-        if state is None:
-            db.add(LearnerMastery(learner_id=user_id, concept_id=item.primary_concept_id,
-                mastery=result.mastery_next, parameter_version=result.parameter_version, updated_at=now))
-            db.flush()  # Subsequent answers to same concept see this state.
-        else:
-            state.mastery = result.mastery_next
-            state.parameter_version = result.parameter_version
-            state.updated_at = now
+            observation_id=f"quiz:{row.id}:{item.id}", is_correct=is_correct, observed_at=now)
         db.add(QuizAnswer(session_id=row.id, item_id=item.id,
             selected_option_id=answer.selected_option_id, is_correct=is_correct,
             bkt_result_json=result.model_dump(mode="json"), observed_at=now))

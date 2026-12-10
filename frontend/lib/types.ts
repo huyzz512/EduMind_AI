@@ -42,14 +42,14 @@ export type ProcessingJob = {
 export type DocumentPage = {
   page_number: number;
   raw_text: string;
-  cleaned_text: string | null;
+  cleaned_text: string | null; display_text?: string;
   needs_ocr: boolean;
   diagnostics: Record<string, unknown>;
 };
 
 export type DocumentChunk = {
   id: string;
-  chunk_index: number;
+  chunk_index: number; display_text?: string;
   text: string;
   heading: string | null;
   page_from: number;
@@ -223,9 +223,9 @@ export type V2ArtifactResponse = { status: string; artifacts: V2PublicArtifact[]
     reasons: {code: string; message: string}[]} };
 export type V2QuizResult = { job_id: string; document_id: string;
   total_questions: number; correct_count: number; score_percent: number;
-  mode: "v2_preview"; bkt_updated: false;
+  mode: "v2_preview" | "v2"; bkt_updated: boolean; parameter_version?: string;
   answers: { item_id: string; selected_option_id: string; correct_option_id: string;
-    is_correct: boolean; explanation: string }[] };
+    is_correct: boolean; explanation: string; concept_id?: string; mastery_next?: number; mastery_category?: string }[] };
 
 export type AIUsageTotals = {
   calls: number; generation_calls: number; count_token_calls: number; failed_calls: number;

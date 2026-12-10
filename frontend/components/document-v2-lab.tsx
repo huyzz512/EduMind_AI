@@ -7,7 +7,9 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
 import { SelectField } from "@/components/select-field";
-import { LoadingSkeleton } from "@/components/motion-primitives";
+import { useStudy } from "@/components/study-provider";
+import { cleanQuizOption } from "@/lib/text";
+import { LoadingSkeleton, MasteryBar } from "@/components/motion-primitives";
 import { PipelineStepper } from "@/components/pipeline-stepper";
 import { aiServiceErrorMessage } from "@/lib/ai-errors";
 import { reasonsForUser } from "@/lib/vi-labels";
@@ -41,6 +43,7 @@ function QuizPreview({ token, jobId, questions }: {
   token: string; jobId: string; questions: V2McqItem[];
 }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const { refreshMastery } = useStudy();
   const [result, setResult] = useState<V2QuizResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,10 +62,11 @@ function QuizPreview({ token, jobId, questions }: {
       const graded = await api.v2QuizSubmit(token, jobId,
         questions.map(q => ({ item_id: q.item_id, selected_option_id: answers[q.item_id] })));
       setResult(graded);
+      await refreshMastery();
     } catch (err) { setError(safeError(err)); } finally { setBusy(false); }
   }
   return <div className="space-y-4" aria-label="Luyện tập thử nghiệm AI v2">
-    <p className="soft-note text-sm">Chỉ câu hỏi đã vượt Quality Gate v2 mới được hiển thị. Đáp án và giải thích được giữ ở Backend cho đến khi nộp bài. Điểm này chưa cập nhật BKT v1.</p>
+    <p className="soft-note text-sm">Chỉ câu hỏi đã vượt Quality Gate v2 mới được hiển thị. Đáp án và giải thích được giữ ở Backend cho đến khi nộp bài. Kết quả mới được đồng bộ vào tiến độ ghi nhớ và Dashboard.</p>
     {questions.map((q, idx) => {
       const review = result?.answers.find(a => a.item_id === q.item_id);
       return <fieldset key={q.item_id} disabled={Boolean(result)} className="rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
@@ -72,16 +76,16 @@ function QuizPreview({ token, jobId, questions }: {
             checked={answers[q.item_id] === o.option_id}
             onChange={() => setAnswers(current => ({ ...current, [q.item_id]: o.option_id }))}
             className="h-4 w-4 accent-violet-600" />
-          <span>{o.text}</span>
+          <span>{cleanQuizOption(o.text)}</span>
         </label>)}</div>
         {review && <div className={`mt-3 rounded-xl border p-3 text-sm ${review.is_correct ? "border-success/40 bg-success-soft" : "border-danger/40 bg-danger-soft"}`}>
           <strong className="flex items-center gap-2"><UiIcon name={review.is_correct ? "check" : "x"} size={16}/>{review.is_correct ? "Đúng" : "Sai"}</strong>
           <p className="mt-1">Đáp án: {q.options.find(option => option.option_id === review.correct_option_id)?.text ?? review.correct_option_id}</p>
-          <p className="mt-1">{review.explanation}</p>
+          <p className="mt-1">{review.explanation}</p>{typeof review.mastery_next === "number" && <MasteryBar value={review.mastery_next} label="Mức nắm vững sau câu trả lời"/>}
         </div>}
       </fieldset>;
     })}
-    {result ? <p className="soft-note" role="status">Kết quả: {result.correct_count}/{result.total_questions} câu đúng ({result.score_percent}%). Chưa đồng bộ BKT.</p> :
+    {result ? <p className="soft-note" role="status">Kết quả: {result.correct_count}/{result.total_questions} câu đúng ({result.score_percent}%). {result.bkt_updated ? "Đã đồng bộ BKT và Dashboard." : "Kết quả cũ chưa có dữ liệu BKT."}</p> :
       <button type="button" className="btn-primary min-h-11" disabled={!complete || busy} onClick={() => void submit()}>
         {busy ? "Đang chấm..." : `Nộp bài (${Object.keys(answers).length}/${questions.length})`}
       </button>}

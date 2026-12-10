@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models import Document, LearningArtifact, SourceChunk
+from app.services.text_display import sanitize_extracted_text
 
 
 def source_snapshot(document: Document, evidence, evidence_ids) -> dict:
@@ -49,6 +50,7 @@ def artifact_sources(db: Session, owner_id: str, document_id: str, artifact_id: 
                 or not (chunk.page_from <= first <= last <= chunk.page_to)
                 or not isinstance(ref.get("quote"), str) or chunk.text[start:end] != ref["quote"]):
             continue
-        references.append({key: ref[key] for key in (
-            "evidence_id", "document_id", "source_chunk_id", "quote", "page_from", "page_to")})
+        references.append({**{key: ref[key] for key in (
+            "evidence_id", "document_id", "source_chunk_id", "quote", "page_from", "page_to")},
+            "display_quote": sanitize_extracted_text(ref["quote"])})
     return {"references": references, "status": "ready" if references else "source_metadata_unavailable"}

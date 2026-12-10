@@ -1,5 +1,8 @@
 # EduMind AI — Đại: tự đánh giá, motion UI và tích hợp
 
+> Cập nhật 11/12/2026: [BKT V2, bảo mật và Compact UI](README_COMPACT_FULLSTACK.md)
+> thay thế các giới hạn lịch sử bên dưới về BKT V2, auth limiter và thu hồi phiên.
+
 > Vòng tính năng tiếp theo được bàn giao tại [Product Highlights](README_PRODUCT_HIGHLIGHTS.md),
 > gồm dẫn chứng chéo, mindmap BKT, Command Palette và Focus Studio/hàng đợi ôn tập.
 

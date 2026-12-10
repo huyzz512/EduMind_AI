@@ -2,7 +2,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
+from app.services.text_display import sanitize_extracted_text
 
 
 class DocumentResponse(BaseModel):
@@ -40,6 +41,11 @@ class PageResponse(BaseModel):
     needs_ocr: bool
     diagnostics: dict
 
+    @computed_field
+    @property
+    def display_text(self) -> str:
+        return sanitize_extracted_text(self.cleaned_text or self.raw_text)
+
 
 class ChunkResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -51,3 +57,8 @@ class ChunkResponse(BaseModel):
     page_to: int
     source_block_ids: list
     source_spans: list
+
+    @computed_field
+    @property
+    def display_text(self) -> str:
+        return sanitize_extracted_text(self.text)

@@ -23,13 +23,13 @@ const workflow = [
 ];
 
 function GuestHome() {
-  return <div className="space-y-11 sm:space-y-16">
-    <section className="edm-hero relative isolate overflow-hidden rounded-[26px] px-6 py-10 text-white sm:px-10 sm:py-14 lg:px-14 lg:py-16">
+  return <div className="space-y-7 sm:space-y-8">
+    <section className="edm-hero relative isolate overflow-hidden rounded-[26px] px-5 py-7 text-white sm:px-7 sm:py-9 lg:px-8 lg:py-10">
       <div aria-hidden="true" className="edm-hero-orbit pointer-events-none absolute -right-24 -top-40 h-[420px] w-[420px] rounded-full"/>
       <div className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
         <div className="max-w-2xl space-y-6">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wide"><UiIcon name="sparkles" size={15}/> Học tập dựa trên tài liệu của bạn</span>
-          <h1 className="max-w-[18ch] text-[clamp(2rem,4vw,3rem)] font-bold leading-[1.2] tracking-tight">Từ giáo trình PDF đến học liệu dễ hiểu, có nguồn.</h1>
+          <h1 className="max-w-[18ch] text-[clamp(1.75rem,3vw,2.5rem)] font-bold leading-[1.2] tracking-tight">Từ giáo trình PDF đến học liệu dễ hiểu, có nguồn.</h1>
           <p className="max-w-[62ch] text-[15px] leading-8 text-violet-100 sm:text-base">EduMind AI hỗ trợ trích xuất kiến thức, kiểm tra bằng chứng, tạo tóm tắt và sơ đồ tư duy, rồi cá nhân hóa luyện tập theo kết quả của bạn.</p>
           <div className="flex flex-wrap gap-3"><Link href="/register" className="edm-hero-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#352071] hover:bg-violet-100">Bắt đầu với PDF <UiIcon name="arrow-right" size={17}/></Link><Link href="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/45 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">Đã có tài khoản</Link></div>
           <p className="text-xs leading-6 text-violet-100">Nội dung AI tạo ra được hiển thị kèm trạng thái kiểm định, không thay thế tài liệu gốc.</p>
@@ -71,10 +71,10 @@ function MemberHome({ token, name }: {token: string; name: string}) {
     return () => controller.abort();
   }, [token]);
   const ready = docs.filter(doc=>doc.status === "processed" || doc.status === "completed");
-  return <div className="space-y-7 sm:space-y-9">
-    <section className="relative overflow-hidden rounded-[30px] bg-gradient-to-r from-violet-700 via-violet-600 to-indigo-700 px-6 py-9 text-white shadow-lg sm:px-10 sm:py-12">
+  return <div className="space-y-5 sm:space-y-6">
+    <section className="relative overflow-hidden rounded-[30px] bg-gradient-to-r from-violet-700 via-violet-600 to-indigo-700 px-5 py-6 text-white shadow-lg sm:px-6 sm:py-8">
       <div aria-hidden="true" className="absolute -right-12 -top-28 h-80 w-80 rounded-full border border-white/20 bg-surface/5"/>
-      <div className="relative max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full bg-surface/15 px-3 py-1.5 text-xs font-semibold text-violet-50"><UiIcon name="sparkles" size={16}/> Không gian học tập cá nhân</span><h1 className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">Chào mừng trở lại, {name}!</h1><p className="mt-3 max-w-xl text-sm leading-7 text-violet-50 sm:text-base">Tiếp tục đọc tài liệu, tạo học liệu và luyện tập đúng tiến độ của bạn.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/documents" className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-primary shadow-sm hover:bg-violet-50"><UiIcon name="book" size={17}/> Mở thư viện</Link><Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl border border-white/50 bg-surface/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20"><UiIcon name="chart" size={17}/> Xem tiến độ</Link></div></div>
+      <div className="relative max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full bg-surface/15 px-3 py-1.5 text-xs font-semibold text-violet-50"><UiIcon name="sparkles" size={16}/> Không gian học tập cá nhân</span><h1 className="mt-4 text-2xl font-bold leading-tight sm:text-3xl">Chào mừng trở lại, {name}!</h1><p className="mt-3 max-w-xl text-sm leading-7 text-violet-50 sm:text-base">Tiếp tục đọc tài liệu, tạo học liệu và luyện tập đúng tiến độ của bạn.</p><div className="mt-6 flex flex-wrap gap-3"><Link href="/documents" className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-primary shadow-sm hover:bg-violet-50"><UiIcon name="book" size={17}/> Mở thư viện</Link><Link href="/dashboard" className="inline-flex items-center gap-2 rounded-xl border border-white/50 bg-surface/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20"><UiIcon name="chart" size={17}/> Xem tiến độ</Link></div></div>
     </section>
     <section aria-label="Tổng quan cá nhân" className="grid gap-4 sm:grid-cols-3">
       {[{name:"Tài liệu của bạn",value:busy?"…":stats?.summary.total_documents ?? docs.length,icon:"file" as const}, {name:"Bài Quiz đã nộp",value:busy?"…":stats?.summary.completed_quizzes ?? "—",icon:"graduation" as const}, {name:"Tỷ lệ trả lời đúng",value:busy?"…":stats?.summary.accuracy_percent == null?"Chưa có":`${stats?.summary.accuracy_percent}%`,icon:"chart" as const}].map(card=><article key={card.name} className="panel flex items-center justify-between gap-3"><div><p className="text-sm font-medium text-muted dark:text-slate-300">{card.name}</p><p className="mt-2 text-2xl font-bold text-fg dark:text-white">{card.value}</p></div><span className="icon-tile"><UiIcon name={card.icon} size={22}/></span></article>)}

@@ -1,4 +1,5 @@
 "use client";
+import { sourceDisplayText } from "@/lib/text";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
@@ -310,8 +311,8 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
                 if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { event.preventDefault(); move(dx < 0 ? 1 : -1); }
               }}
               className="edm-flashcard relative w-full touch-pan-y rounded-[22px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary">
-              <span aria-hidden="true" className="edm-flashcard-face min-h-[320px] px-7 pb-14 pt-20 sm:min-h-[420px] sm:px-14"><span className="max-w-[70ch] whitespace-pre-line break-words text-xl font-medium leading-[1.75] text-fg sm:text-3xl sm:leading-[1.65]">{activeCard.payload.front}</span></span>
-              <span aria-hidden="true" className="edm-flashcard-face edm-flashcard-back min-h-[320px] px-7 pb-14 pt-20 sm:min-h-[420px] sm:px-14"><span className="max-w-[70ch] whitespace-pre-line break-words text-xl font-medium leading-[1.75] text-fg sm:text-3xl sm:leading-[1.65]">{activeCard.payload.back}</span></span>
+              <span aria-hidden="true" className="edm-flashcard-face min-h-[280px] px-5 pb-12 pt-16 sm:min-h-[340px] sm:px-8"><span className="edm-book-text whitespace-pre-line break-words font-medium text-fg sm:text-lg">{sourceDisplayText(activeCard.payload.front)}</span></span>
+              <span aria-hidden="true" className="edm-flashcard-face edm-flashcard-back min-h-[280px] px-5 pb-12 pt-16 sm:min-h-[340px] sm:px-8"><span className="edm-book-text whitespace-pre-line break-words font-medium text-fg sm:text-lg">{sourceDisplayText(activeCard.payload.back)}</span></span>
               <span aria-hidden="true" className="edm-flashcard-hint absolute bottom-5 w-full text-xs text-muted">Nhấn vào thẻ để {flipped ? "xem lại câu hỏi" : "lật xem đáp án"}</span>
             </button>
           </div>
