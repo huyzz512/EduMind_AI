@@ -23,11 +23,12 @@ from app.services.quality_review import build_quality_review, REVIEW_PROMPT_VERS
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
 
 from app.core.config import Settings
-from app.db.models import Document, LearningArtifact
+from app.db.models import Document, LearningArtifact, SourceChunk
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.embedding_provider import get_embedding_service
 from app.services.llm_provider import get_llm_provider
-from app.services.retrieval_pg import PGVectorStore
+from app.services.retrieval_pg import PGVectorStore, chunk_from_db
+from edumind_ai_core.contracts.retrieval import VectorRecord
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,37 @@ def canonicalize_candidate_identity(candidate: LearningContentCandidate) -> Lear
     return candidate.model_copy(update={"artifact_id": content_id, "payload": payload})
 
 
+def _ensure_document_indexed(db: Session, document: Document, embedding, metadata, store: PGVectorStore) -> None:
+    """Index a processed PDF on demand before a learning request uses RAG."""
+    rows = list(db.scalars(select(SourceChunk).where(
+        SourceChunk.document_id == document.id,
+    ).order_by(SourceChunk.chunk_index)))
+    if not rows:
+        raise HTTPException(status_code=409, detail="Document has no source chunks")
+
+    chunk_ids = [row.id for row in rows]
+    count = store.count_existing(chunk_ids)
+    if count == len(rows):
+        return
+    if count:
+        raise HTTPException(status_code=409, detail="Partial index exists; manual repair required")
+
+    try:
+        records = [VectorRecord(chunk=chunk_from_db(row)) for row in rows]
+        vectors = embedding.embed_batch([record.chunk.text for record in records])
+        store.add_embeddings(records, vectors, metadata)
+        db.commit()
+    except (ValueError, IntegrityError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Embedding indexing rejected due to data or model mismatch") from exc
+    except (RuntimeError, OSError) as exc:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Embedding model is temporarily unavailable") from exc
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Unable to save vectors") from None
+
+
 def run_generation(db: Session, document: Document, request: GenerateLearningRequest, settings: Settings) -> LearningArtifactResponse:
     # Document ownership alone does not grant consent to transmit PDF text externally.
     if settings.llm_mode == "real_model" and not request.allow_external_processing:
@@ -178,6 +210,7 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
     llm = get_llm_provider(settings)
     metadata = embedding.get_model_metadata()
     store = PGVectorStore(db, metadata, test_mode=settings.environment == "test")
+    _ensure_document_indexed(db, document, embedding, metadata, store)
     rag = SourceAwareRAGService(RetrievalService(embedding, store))
     try:
         # Retrieval adapter also enforces the document restriction at SQL level.

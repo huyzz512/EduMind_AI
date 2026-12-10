@@ -231,23 +231,23 @@ export const api = {
   },
 
   searchChunks(token: string, docId: string, query: string): Promise<RetrievalSearchResponse> {
-    return request<RetrievalSearchResponse>("/retrieval/search", {
+    return api.indexDocument(token, docId).then(() => request<RetrievalSearchResponse>("/retrieval/search", {
       method: "POST", token,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, document_ids: [docId], top_k: 5, token_budget: 1024 }),
-    });
+    }));
   },
 
   /** OpenAI answers only when user explicitly agrees to external processing. */
   answerQuestion(token: string, docId: string, query: string): Promise<CitedAnswer> {
-    return request<CitedAnswer>("/retrieval/answer", {
+    return api.indexDocument(token, docId).then(() => request<CitedAnswer>("/retrieval/answer", {
       method: "POST", token,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         query, document_ids: [docId], top_k: 5, token_budget: 1024,
         allow_external_processing: true,
       }),
-    });
+    }));
   },
 
   // Step 8: only the backend/Quality Gate decides accepted vs needs_review.
@@ -258,6 +258,9 @@ export const api = {
   },
 
   async generateLearning(token: string, docId: string, kind: ArtifactType, query: string, topic: string, consent: boolean, variationIndex = 0): Promise<LearningArtifact> {
+    // Learning generation requires indexed RAG context. Prepare it here so
+    // users can generate from the learning screen without visiting search first.
+    await api.indexDocument(token, docId);
     // Keep the larger PDF retrieval window used by the summary/mindmap screens.
     const topK = kind === "mindmap" ? 8 : kind === "summary" ? 7 : 5;
     const tokenBudget = kind === "mindmap" ? 2600 : kind === "summary" ? 2100 : 1024;

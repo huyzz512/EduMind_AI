@@ -1,6 +1,6 @@
 # Frontend EduMind
 
-Next.js/React, font Be Vietnam Pro, semantic light/dark colors in `app/globals.css`.
+Next.js/React, system sans-serif fonts (with Vietnamese coverage), semantic light/dark colors in `app/globals.css`.
 
 ## Shared controls
 

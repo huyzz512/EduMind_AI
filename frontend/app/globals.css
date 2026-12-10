@@ -5,7 +5,7 @@
 /* All semantic colors are RGB channels to retain Tailwind opacity modifiers. */
 :root {
   color-scheme: light;
-  --font-sans: var(--font-be-vietnam), "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
   --bg: 248 250 252;
   --surface: 255 255 255;
   --surface-2: 241 245 249;

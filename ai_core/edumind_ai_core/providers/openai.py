@@ -96,11 +96,18 @@ def urllib_transport(url: str, headers: Mapping[str, str], body: bytes, timeout:
                 raise fail("provider_response_too_large", "Provider response exceeds the size limit", "provider")
             return HTTPResponse(response.status, data, dict(response.headers))
     except HTTPError as exc:
-        # Provider errors may echo private input. Never retain or expose their bodies.
+        # Keep only a bounded body for safe classification below. Never log or expose it:
+        # provider error messages can echo private input.
         status = exc.code
         headers_out = dict(exc.headers) if exc.headers else {}
+        try:
+            error_body = exc.read(64 * 1024 + 1)
+            if len(error_body) > 64 * 1024:
+                error_body = b""
+        except OSError:
+            error_body = b""
         exc.close()
-        return HTTPResponse(status, b"", headers_out)
+        return HTTPResponse(status, error_body, headers_out)
 
 
 def openai_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
@@ -204,7 +211,7 @@ class OpenAIProvider:
                         raise
                     self._record_call(request, attempt, attempt_started, response)
                     return result
-                error = self._http_error(response.status)
+                error = self._http_error(response.status, response.body)
             self._record_call(request, attempt, attempt_started, response, error.error.code)
             if not error.error.retryable or attempt > self.config.max_retries:
                 raise error from None
@@ -232,13 +239,32 @@ class OpenAIProvider:
         ))
 
     @staticmethod
-    def _http_error(status: int) -> AICoreError:
+    def _http_error(status: int, body: bytes = b"") -> AICoreError:
         codes = {
             400: "provider_bad_request", 401: "provider_authentication",
             402: "provider_billing", 403: "provider_permission_denied",
             404: "provider_model_not_found", 408: "provider_timeout",
             409: "provider_conflict", 429: "provider_rate_limited",
         }
+        if status == 429:
+            try:
+                payload = json.loads(body)
+                details = payload.get("error", {}) if isinstance(payload, dict) else {}
+                upstream_code = details.get("code") if isinstance(details, dict) else None
+                upstream_type = details.get("type") if isinstance(details, dict) else None
+            except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+                upstream_code = upstream_type = None
+            quota_codes = {
+                "insufficient_quota", "credit_balance_exhausted",
+                "organization_usage_limit_exceeded", "organization_spend_limit_exceeded",
+                "project_spend_limit_exceeded",
+            }
+            if upstream_type == "insufficient_quota" or upstream_code in quota_codes:
+                return fail(
+                    "provider_insufficient_quota",
+                    "OpenAI organization or project usage/billing limit was reached",
+                    "provider",
+                )
         return fail(
             codes.get(status, "provider_unavailable" if status >= 500 else "provider_http_error"),
             f"OpenAI returned HTTP {status}", "provider",
