@@ -125,8 +125,8 @@ test('Dashboard uses genuine data and device-local progress without imaginary re
   assert.ok(dashboard.includes('listRecentQuestions'));
   assert.ok(dashboard.includes('api.listLearning'));
   assert.ok(dashboard.includes('report.score_trend'));
-  assert.ok(src('app/layout.tsx').includes('Be_Vietnam_Pro({'));
-  assert.ok(src('app/layout.tsx').includes('display: "swap"'));
+  assert.ok(!src('app/layout.tsx').includes('next/font/google'));
+  assert.ok(src('app/globals.css').includes('"Segoe UI", system-ui, sans-serif'));
   assert.ok(src('app/globals.css').includes('font-family: var(--font-sans)'));
 });
 test('learning review explains missing metrics instead of blaming OpenAI topic', () => {

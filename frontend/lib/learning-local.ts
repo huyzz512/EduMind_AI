@@ -1,4 +1,5 @@
-/** Metadata only; never store document text, JWT or full retrieved passages. */
+/** Reading metadata and explicitly saved personal notes. Never store JWT or retrieval responses. */
+import type { LearningArtifact, ReviewTarget } from "@/lib/types";
 export type ReadingProgress = { documentId: string; page: number; totalPages: number; updatedAt: string };
 export type RecentQuestion = { documentId: string; question: string; at: string };
 
@@ -23,4 +24,60 @@ export function saveRecentQuestion(userId: string, documentId: string, question:
   const rows = listRecentQuestions(userId).filter(item => !(item.documentId === documentId && item.question === trimmed));
   rows.unshift({ documentId, question: trimmed, at: new Date().toISOString() });
   try { localStorage.setItem(questionsKey(userId), JSON.stringify(rows.slice(0, 20))); } catch { /* private browsing */ }
+}
+
+export type RecallMark = "review" | "remembered";
+export const deckMarksKey = (userId: string, documentId: string) => `edumind:flashcard-deck:${userId}:${documentId}:v1`;
+export function listDeckMarks(userId: string, documentId: string): Record<string, RecallMark> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(deckMarksKey(userId, documentId)) ?? "{}");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, RecallMark] => entry[1] === "review" || entry[1] === "remembered"));
+  } catch { return {}; }
+}
+export function saveDeckMarks(userId: string, documentId: string, marks: Record<string, RecallMark>): boolean {
+  try { localStorage.setItem(deckMarksKey(userId, documentId), JSON.stringify(marks)); window.dispatchEvent(new Event("edumind:study-local-changed")); return true; }
+  catch { return false; }
+}
+
+export type QuickNote = { id: string; documentId: string; page: number; kind: "note" | "flashcard"; front: string; back: string; createdAt: string };
+const notesKey = (userId: string) => `edumind:personal-notes:${userId}:v1`;
+export function listQuickNotes(userId: string, documentId?: string): QuickNote[] {
+  return parseList<QuickNote>(notesKey(userId)).filter(note => note && typeof note.id === "string"
+    && typeof note.documentId === "string" && (!documentId || note.documentId === documentId)
+    && Number.isSafeInteger(note.page) && note.page > 0 && ["note", "flashcard"].includes(note.kind)
+    && typeof note.front === "string" && note.front.length <= 500
+    && typeof note.back === "string" && note.back.length <= 2000 && typeof note.createdAt === "string").slice(0, 100);
+}
+export function saveQuickNote(userId: string, input: Omit<QuickNote, "id" | "createdAt">): boolean {
+  if (!userId || !input.documentId || !Number.isSafeInteger(input.page) || input.page < 1 || !input.back.trim()
+    || !["note", "flashcard"].includes(input.kind) || input.back.length > 2000 || input.front.length > 500 || input.kind === "flashcard" && !input.front.trim()) return false;
+  try {
+    const note = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+    localStorage.setItem(notesKey(userId), JSON.stringify([note, ...listQuickNotes(userId)].slice(0, 100)));
+    window.dispatchEvent(new Event("edumind:study-local-changed"));
+    return true;
+  } catch { return false; }
+}
+export function removeQuickNote(userId: string, id: string): boolean {
+  try {
+    localStorage.setItem(notesKey(userId), JSON.stringify(listQuickNotes(userId).filter(note => note.id !== id)));
+    window.dispatchEvent(new Event("edumind:study-local-changed")); return true;
+  } catch { return false; }
+}
+
+export type PriorityReview = { documentId: string; topic: string; conceptId: string; cardId?: string; mastery: number | null; needsRecall: boolean };
+/** Product queue order only: explicit recall marks first, then server mastery ascending. */
+export function buildPriorityReviewQueue(targets: ReviewTarget[], artifacts: LearningArtifact[], marks: Record<string, Record<string, RecallMark>>): PriorityReview[] {
+  const mastery = new Map(targets.map(target => [`${target.document_id}:${target.concept_id}`, target.mastery]));
+  const cards: PriorityReview[] = artifacts.flatMap(artifact => artifact.status === "accepted" && artifact.payload?.kind === "flashcard"
+    && marks[artifact.document_id]?.[artifact.id] === "review" ? [{ documentId: artifact.document_id, topic: artifact.topic,
+      conceptId: artifact.payload.concept_id, cardId: artifact.id, mastery: mastery.get(`${artifact.document_id}:${artifact.payload.concept_id}`) ?? null, needsRecall: true }] : []);
+  const covered = new Set(cards.map(card => `${card.documentId}:${card.conceptId}`));
+  const concepts: PriorityReview[] = targets.filter(target => !covered.has(`${target.document_id}:${target.concept_id}`)).map(target => ({
+    documentId: target.document_id, conceptId: target.concept_id, topic: target.topic, mastery: target.mastery, needsRecall: false,
+  }));
+  return [...cards, ...concepts].sort((a, b) => Number(b.needsRecall) - Number(a.needsRecall)
+    || (a.mastery ?? 2) - (b.mastery ?? 2) || a.documentId.localeCompare(b.documentId) || (a.cardId ?? a.conceptId).localeCompare(b.cardId ?? b.conceptId));
 }

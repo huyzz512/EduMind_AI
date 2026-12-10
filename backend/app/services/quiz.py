@@ -16,7 +16,7 @@ from app.db.models import Document, LearningArtifact
 from app.db.models.quiz import QuizAnswer, QuizItem, QuizSession, LearnerMastery
 from app.schemas.quiz import (CreateQuizRequest, SubmitQuizRequest, QuizSessionResponse,
     PublicQuestion, PublicOption, QuizResultResponse, GradedAnswer, QuizHistoryItem,
-    MasteryResponse, RecommendationResponse)
+    MasteryResponse, RecommendationResponse, ReviewTarget)
 
 BKT_PARAMS = BKTParameters()  # Assumed defaults; NOT fitted from real learners.
 
@@ -80,6 +80,12 @@ def eligible_questions(db: Session, doc_id: str) -> list[tuple[LearningArtifact,
 
 def selection(db: Session, user_id: str, doc_id: str, data: CreateQuizRequest):
     pool = eligible_questions(db, doc_id)
+    # Product filtering narrows the accepted pool; AI Core's selection policy is unchanged.
+    if data.concept_id:
+        pool = [(artifact, question) for artifact, question in pool if data.concept_id == question.concept_ids[0]]
+    elif data.topic:
+        topic = _normalized_mcq_text(data.topic)
+        pool = [(artifact, question) for artifact, question in pool if topic in _normalized_mcq_text(artifact.topic)]
     mastery = dict(db.execute(select(LearnerMastery.concept_id, LearnerMastery.mastery).where(
         LearnerMastery.learner_id == user_id
     )).all())
@@ -145,6 +151,7 @@ def _result(db: Session, session: QuizSession) -> QuizResultResponse:
         score_percent=round(100 * (session.correct_count or 0) / session.total_questions, 2),
         parameter_version=BKT_PARAMS.parameter_version,
         answers=[GradedAnswer(item_id=a.item_id, question_id=items[a.item_id].question_id,
+            source_artifact_id=items[a.item_id].source_artifact_id,
             selected_option_id=a.selected_option_id,
             correct_option_id=items[a.item_id].question_json["correct_option_id"],
             is_correct=a.is_correct, explanation=items[a.item_id].question_json["explanation"],
@@ -210,6 +217,28 @@ def submit_quiz(db: Session, user_id: str, session_id: str, data: SubmitQuizRequ
     # ONE transaction holds answers + mastery + final session state.
     db.commit()
     return _result(db, row)
+
+
+def review_targets(db: Session, user_id: str) -> list[ReviewTarget]:
+    states = {state.concept_id: state for state in db.scalars(select(LearnerMastery).where(
+        LearnerMastery.learner_id == user_id)).all()}
+    rows = db.scalars(select(LearningArtifact).join(Document, Document.id == LearningArtifact.document_id).where(
+        Document.owner_id == user_id, Document.status == "processed",
+        LearningArtifact.artifact_type == "mcq", LearningArtifact.validation_status == "accepted")
+        .order_by(LearningArtifact.created_at, LearningArtifact.id)).all()
+    found = {}
+    for row in rows:
+        try:
+            question = MCQContent.model_validate(row.candidate_json["payload"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        concept = question.concept_ids[0]
+        state = states.get(concept)
+        if state is not None:
+            found.setdefault((row.document_id, concept), ReviewTarget(
+                document_id=row.document_id, concept_id=concept, topic=row.topic,
+                mastery=state.mastery, category=classify_mastery(state.mastery)))
+    return sorted(found.values(), key=lambda item: (item.mastery, item.document_id, item.concept_id))[:24]
 
 
 def list_history(db: Session, user_id: str) -> list[QuizHistoryItem]:

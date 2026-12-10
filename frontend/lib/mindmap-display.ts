@@ -1,4 +1,4 @@
-import type { LearningArtifact, MindmapPayload } from "@/lib/types";
+import type { LearningArtifact, MasteryRecord, MindmapPayload } from "@/lib/types";
 import { readableSentence } from "@/lib/text";
 
 /** Only improve PRESENTATION. Do not invent concepts or unsourced edges. */
@@ -47,4 +47,42 @@ export function conceptLabelsFromArtifacts(items: LearningArtifact[]): Record<st
       });
     });
   return result;
+}
+
+/** Hide only descendants in existing sourced edges; cycles cannot recurse forever. */
+export function collapsedBranchNodes(edges: { source: string; target: string }[], collapsed: ReadonlySet<string>): Set<string> {
+  const children = new Map<string, string[]>();
+  for (const edge of edges) children.set(edge.source, [...(children.get(edge.source) ?? []), edge.target]);
+  const hidden = new Set<string>();
+  for (const root of collapsed) {
+    const visited = new Set([root]);
+    const queue = [...(children.get(root) ?? [])];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      hidden.add(id);
+      queue.push(...(children.get(id) ?? []));
+    }
+  }
+  return hidden;
+}
+
+export type NodeMastery = { value: number; percent: number; category: "weak" | "medium" | "strong" };
+/** Uses the server category verbatim. Missing/invalid observations remain unknown, never 0%. */
+export function mapConceptMastery(nodes: { node_id: string; concept_id: string }[], records: MasteryRecord[]): Map<string, NodeMastery> {
+  const byConcept = new Map(records.filter(record => typeof record.mastery === "number" && Number.isFinite(record.mastery)
+    && record.mastery >= 0 && record.mastery <= 1 && ["weak", "medium", "strong"].includes(record.mastery_category))
+    .map(record => [record.concept_id, record]));
+  const result = new Map<string, NodeMastery>();
+  for (const node of nodes) {
+    const record = byConcept.get(node.concept_id);
+    if (record) result.set(node.node_id, { value: record.mastery, percent: Math.round(record.mastery * 100), category: record.mastery_category });
+  }
+  return result;
+}
+
+export function nodeMatchesSearch(label: string, query: string): boolean {
+  const normalize = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLocaleLowerCase("vi");
+  return normalize(label).includes(normalize(query.trim()));
 }

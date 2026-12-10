@@ -4,6 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
+import { LoadingSkeleton } from "@/components/motion-primitives";
+import { EvidenceButton } from "@/components/evidence-button";
+import { PersonalNotes } from "@/components/personal-notes";
+import { useStudy } from "@/components/study-provider";
+import { isTypingTarget } from "@/lib/study-shortcuts";
+import { studyFilterFromSearch } from "@/lib/reader-navigation";
+import { listDeckMarks, saveDeckMarks } from "@/lib/learning-local";
+import { useRouter, useSearchParams } from "next/navigation";
 import { buildTopicSuggestions, cleanTopic, learningErrorMessage } from "@/lib/topic-suggestions";
 import type { FlashcardPayload, LearningArtifact } from "@/lib/types";
 
@@ -53,6 +61,10 @@ function shuffleIds(ids: string[]): string[] {
 /** Quizlet-inspired layout; all card content still comes from verified PDF generation. */
 export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: string; hasChunks: boolean }) {
   const { token, user, signOut } = useAuth();
+  const { focusMode } = useStudy();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [focusFilter, setFocusFilter] = useState<ReturnType<typeof studyFilterFromSearch>>({ review: false });
   const [artifacts, setArtifacts] = useState<LearningArtifact[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -66,6 +78,9 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   const [shuffleOrder, setShuffleOrder] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [direction, setDirection] = useState<"next" | "previous">("next");
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const flipButton = useRef<HTMLButtonElement | null>(null);
   const stopRef = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -83,18 +98,23 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => () => { stopRef.current = true; }, []); // Stop future paid calls on unmount.
+  useEffect(() => {
+    const focused = studyFilterFromSearch(searchParams.toString());
+    setFocusFilter(focused);
+    if (focused.review) setFilter("review");
+  }, [documentId, searchParams]);
   const storageKey = user?.id ? `edumind:flashcard-deck:${user.id}:${documentId}:v1` : null;
   useEffect(() => {
     setMarks({});
     if (!storageKey) return;
     try {
-      const value: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "null");
+      const value: unknown = user ? listDeckMarks(user.id, documentId) : null;
       if (value && typeof value === "object" && !Array.isArray(value)) {
         const records = Object.entries(value).filter(([, status]) => status === "review" || status === "remembered");
         setMarks(Object.fromEntries(records) as Record<string, RecallStatus>);
       }
     } catch { /* Storage may be unavailable; card study still works. */ }
-  }, [storageKey]);
+  }, [storageKey, user, documentId]);
 
   const cards = useMemo(() => acceptedCards(artifacts), [artifacts]);
   const pending = artifacts.filter(item => item.artifact_type === "flashcard" && item.status !== "accepted").length;
@@ -103,21 +123,30 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
     review: cards.filter(card => marks[card.id] !== "remembered").length,
   };
   const shown = useMemo(() => {
-    const subset = cards.filter(card => filter === "all" || (filter === "remembered" ? marks[card.id] === "remembered" : marks[card.id] !== "remembered"));
+    const subset = cards.filter(card => (!focusFilter.conceptId || card.payload.concept_id === focusFilter.conceptId)
+      && (focusFilter.conceptId || !focusFilter.topic || card.artifact.topic.toLocaleLowerCase("vi").includes(focusFilter.topic.toLocaleLowerCase("vi")))
+      && (filter === "all" || (filter === "remembered" ? marks[card.id] === "remembered" : focusFilter.review ? marks[card.id] === "review" : marks[card.id] !== "remembered")));
     if (!shuffleOrder) return subset;
     const ranks = new Map(shuffleOrder.map((id, i) => [id, i]));
     return [...subset].sort((a, b) => (ranks.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b.id) ?? Number.MAX_SAFE_INTEGER));
-  }, [cards, filter, marks, shuffleOrder]);
+  }, [cards, filter, marks, shuffleOrder, focusFilter]);
   const safeIndex = Math.min(index, Math.max(0, shown.length - 1));
   const activeCard = shown[safeIndex] ?? null;
   const remembered = activeCard ? marks[activeCard.id] === "remembered" : false;
+  useEffect(() => {
+    if (!focusFilter.cardId) return;
+    const next = shown.findIndex(card => card.id === focusFilter.cardId);
+    if (next >= 0) setIndex(next);
+    // Consume the entry target once so later recall/filter changes do not jump backwards.
+    if (shown.length) setFocusFilter(previous => ({ ...previous, cardId: undefined }));
+  }, [focusFilter.cardId, shown]);
 
   function saveMark(id: string, next: RecallStatus) {
     if (filter !== "all") { setIndex(0); setFlipped(false); }
     setMarks(current => {
       const updated = { ...current, [id]: next };
       if (storageKey) {
-        try { window.localStorage.setItem(storageKey, JSON.stringify(updated)); }
+        try { if (user) saveDeckMarks(user.id, documentId, updated); }
         catch { /* Don't interrupt study when storage is blocked. */ }
       }
       return updated;
@@ -125,12 +154,25 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   }
   function move(delta: number) {
     if (!shown.length) return;
+    const keepCardFocus = document.activeElement === flipButton.current;
+    setDirection(delta < 0 ? "previous" : "next");
     setIndex(current => (Math.min(current, shown.length - 1) + delta + shown.length) % shown.length);
     setFlipped(false);
+    if (keepCardFocus) requestAnimationFrame(() => flipButton.current?.focus({ preventScroll: true }));
   }
   function chooseFilter(next: Filter) {
     setFilter(next); setIndex(0); setFlipped(false);
   }
+  useEffect(() => {
+    if (!focusMode || !activeCard) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypingTarget(event.target)) return;
+      if (event.key === " " && (!(event.target instanceof Element) || !event.target.closest("button, a, summary") || event.target === flipButton.current)) { event.preventDefault(); setFlipped(value => !value); }
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); move(event.key === "ArrowLeft" ? -1 : 1); }
+      if (event.key === "1" || event.key === "2") { event.preventDefault(); saveMark(activeCard.id, event.key === "1" ? "review" : "remembered"); }
+    };
+    window.addEventListener("keydown", keydown); return () => window.removeEventListener("keydown", keydown);
+  });
 
   async function generateDeck() {
     if (!token || busy || !hasChunks) return;
@@ -225,7 +267,9 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
       </div>
     </div>
 
-    {loading ? <div className="min-h-[300px] animate-pulse rounded-3xl border border-line bg-surface-2" role="status" aria-label="Đang tải thẻ"/> : <>
+    {(focusFilter.conceptId || focusFilter.topic || focusFilter.review) && <div className="soft-note flex flex-wrap items-center justify-between gap-3"><p>Đang ôn: {focusFilter.topic || "Thẻ đã đánh dấu cần ôn"}. Chỉ hiển thị thẻ khớp bộ lọc.</p><button type="button" className="btn-secondary text-xs" onClick={() => { setFocusFilter({ review: false }); setFilter("all"); setIndex(0); router.replace(`/documents/${encodeURIComponent(documentId)}/flashcards`); }}>Xem toàn bộ thẻ</button></div>}
+
+    {loading ? <LoadingSkeleton label="Đang tải thẻ" className="min-h-[300px]"/> : <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-primary-soft px-3 py-1.5 font-semibold text-primary">{cards.length} thẻ đạt kiểm định</span>
         <span className="rounded-full bg-success-soft px-3 py-1.5 font-semibold text-success">Đã nhớ {counts.remembered}</span>
@@ -248,26 +292,37 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
           if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
           if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
         }}>
-          <div className="relative overflow-hidden rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
+          <div key={activeCard.id} data-direction={direction} className="edm-flashcard-stage relative rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
             <div className="absolute left-4 top-4 z-10">
               <span className="rounded-full bg-surface-2/95 px-3 py-1.5 text-xs font-bold text-muted">{flipped ? "Mặt sau · Đáp án" : "Mặt trước · Câu hỏi"}</span>
             </div>
             <button type="button" aria-label={remembered ? "Bỏ đánh dấu đã nhớ" : "Đánh dấu đã nhớ"} title={remembered ? "Đã nhớ — nhấn để bỏ sao" : "Đánh dấu đã nhớ"} aria-pressed={remembered}
               className={`absolute right-4 top-3 z-10 grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${remembered ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" : "bg-surface-2 text-muted hover:text-amber-600"}`}
               onClick={() => saveMark(activeCard.id, remembered ? "review" : "remembered")}><Star filled={remembered}/></button>
-            <button type="button" onClick={() => setFlipped(value => !value)} aria-label={flipped ? "Lật về câu hỏi" : "Lật xem câu trả lời"}
-              className="flex min-h-[320px] w-full flex-col items-center justify-center px-7 pb-14 pt-20 text-center transition-colors hover:bg-surface-2/40 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary sm:min-h-[420px] sm:px-14">
-              <span className="max-w-[70ch] whitespace-pre-line break-words text-xl font-medium leading-[1.75] text-fg sm:text-3xl sm:leading-[1.65]">{flipped ? activeCard.payload.back : activeCard.payload.front}</span>
-              <span className="absolute bottom-5 text-xs text-muted">Nhấn vào thẻ để {flipped ? "xem lại câu hỏi" : "lật xem đáp án"}</span>
+            <button ref={flipButton} type="button" onClick={() => setFlipped(value => !value)} data-flipped={flipped}
+              aria-label={`${flipped ? activeCard.payload.back : activeCard.payload.front}. ${flipped ? "Lật về câu hỏi" : "Lật xem câu trả lời"}`}
+              onTouchStart={event => { const t = event.touches[0]; touchStart.current = t ? { x: t.clientX, y: t.clientY } : null; }}
+              onTouchEnd={event => {
+                const start = touchStart.current; touchStart.current = null;
+                const end = event.changedTouches[0];
+                if (!start || !end) return;
+                const dx = end.clientX - start.x, dy = end.clientY - start.y;
+                if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { event.preventDefault(); move(dx < 0 ? 1 : -1); }
+              }}
+              className="edm-flashcard relative w-full touch-pan-y rounded-[22px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary">
+              <span aria-hidden="true" className="edm-flashcard-face min-h-[320px] px-7 pb-14 pt-20 sm:min-h-[420px] sm:px-14"><span className="max-w-[70ch] whitespace-pre-line break-words text-xl font-medium leading-[1.75] text-fg sm:text-3xl sm:leading-[1.65]">{activeCard.payload.front}</span></span>
+              <span aria-hidden="true" className="edm-flashcard-face edm-flashcard-back min-h-[320px] px-7 pb-14 pt-20 sm:min-h-[420px] sm:px-14"><span className="max-w-[70ch] whitespace-pre-line break-words text-xl font-medium leading-[1.75] text-fg sm:text-3xl sm:leading-[1.65]">{activeCard.payload.back}</span></span>
+              <span aria-hidden="true" className="edm-flashcard-hint absolute bottom-5 w-full text-xs text-muted">Nhấn vào thẻ để {flipped ? "xem lại câu hỏi" : "lật xem đáp án"}</span>
             </button>
           </div>
+          {flipped && <div className="flex justify-center"><EvidenceButton target={{ documentId, artifactId: activeCard.artifact.id, evidenceIds: activeCard.payload.evidence_ids }}/></div>}
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-fg hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" type="button" onClick={() => move(-1)} aria-label="Thẻ trước"><UiIcon name="arrow-left" size={20}/></button>
             <span className="min-w-[72px] text-center text-sm font-semibold tabular-nums text-fg">{safeIndex + 1} / {shown.length}</span>
             <button className="grid h-11 w-11 place-items-center rounded-full border border-primary bg-primary-soft text-primary hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" type="button" onClick={() => move(1)} aria-label="Thẻ tiếp theo"><UiIcon name="arrow-right" size={20}/></button>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Tiến độ xem thẻ" aria-valuemin={0} aria-valuemax={shown.length} aria-valuenow={safeIndex + 1}>
-            <div className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none" style={{ width: `${(safeIndex + 1) / shown.length * 100}%` }}/>
+            <div className="edm-progress-fill h-full rounded-full bg-primary" style={{ transform: `scaleX(${(safeIndex + 1) / shown.length})` }}/>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button type="button" className="btn-secondary min-h-11" onClick={() => saveMark(activeCard.id, "review")}><UiIcon name="refresh" size={16}/> Chưa nhớ · Ôn lại</button>
@@ -303,5 +358,6 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
     {!hasChunks && !loading && <p className="rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning" role="status">PDF chưa được xử lý thành đoạn nguồn. Hoàn tất xử lý tài liệu trước khi tạo Flashcard.</p>}
     {notice && <p className="rounded-xl border border-line bg-surface-2 p-3 text-sm text-fg" role="status">{notice}</p>}
     {error && <p className="rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm leading-6 text-danger" role="alert">{error}</p>}
+    <PersonalNotes documentId={documentId}/>
   </section>;
 }

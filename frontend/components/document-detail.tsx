@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AuthGuard } from "@/components/auth-guard";
 import { useAuth } from "@/components/auth-provider";
@@ -14,6 +14,10 @@ import { DocumentV2Lab } from "@/components/document-v2-lab";
 import { StatusBadge } from "@/components/status-badge";
 import { UiIcon } from "@/components/ui-icon";
 import { ApiError, api } from "@/lib/api";
+import { aiServiceErrorMessage } from "@/lib/ai-errors";
+import { startVisiblePolling } from "@/lib/polling";
+import { LoadingSkeleton } from "@/components/motion-primitives";
+import { useStudy } from "@/components/study-provider";
 import type { DocumentChunk, DocumentItem, DocumentPage, ProcessingJob, LearningArtifact } from "@/lib/types";
 
 type Tab = "pages" | "chunks";
@@ -36,6 +40,7 @@ function sectionLink(documentId:string, section:WorkspaceSection) {
 
 function DetailContent({ documentId, jobId, section }: { documentId: string; jobId: string | null; section: WorkspaceSection }) {
   const { token, signOut } = useAuth();
+  const { focusMode, setFocusMode } = useStudy();
   const [document, setDocument] = useState<DocumentItem | null>(null);
   const [job, setJob] = useState<ProcessingJob | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
@@ -46,27 +51,34 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   const [activeTab, setActiveTab] = useState<Tab>("pages");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const refreshController = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async () => {
     if (!token) return;
+    refreshController.current?.abort();
+    const controller = new AbortController();
+    refreshController.current = controller;
     try {
-      const info = await api.getDocument(token, documentId);
-      setDocument(info);
+      const info = await api.getDocument(token, documentId, controller.signal);
       const [pageItems, chunkItems] = await Promise.all([
-        api.getPages(token, documentId),
-        api.getChunks(token, documentId),
+        api.getPages(token, documentId, controller.signal),
+        api.getChunks(token, documentId, controller.signal),
       ]);
+      const latestJob = jobId ? await api.getJob(token, documentId, jobId, controller.signal) : null;
+      if (controller.signal.aborted) return;
+      setDocument(info);
       setPages(pageItems);
       setChunks(chunkItems);
-      if (jobId) setJob(await api.getJob(token, documentId, jobId));
+      setJob(latestJob);
       setError(null);
     } catch (err) {
+      if (controller.signal.aborted) return;
       if (err instanceof ApiError && err.status === 401) { signOut(); return; }
       setError(err instanceof Error ? err.message : "Không tải được chi tiết tài liệu.");
-    } finally { setLoading(false); }
+    } finally { if (!controller.signal.aborted) setLoading(false); }
   }, [token, documentId, jobId, signOut]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); return () => refreshController.current?.abort(); }, [refresh]);
 
   const refreshQuality = useCallback(async () => {
     if (!token) return;
@@ -82,19 +94,21 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   useEffect(() => { if (section === "quality") void refreshQuality(); }, [section, refreshQuality]);
 
 
-  const shouldPoll = jobId !== null && (job === null || ["queued", "running"].includes(job.status));
+  const shouldPoll = jobId !== null && (job === null || ["queued", "running"].includes(job.status))
+    || ["uploaded", "queued", "running", "processing"].includes(document?.status ?? "");
   useEffect(() => {
-    if (!shouldPoll || !token || !jobId) return;
+    if (!shouldPoll || !token) return;
     // Poll 3s/lần chỉ khi job chưa xong; dừng sau completed/failed/needs_ocr.
-    const timer = window.setInterval(() => { void refresh(); }, 3000);
-    return () => window.clearInterval(timer);
-  }, [shouldPoll, token, jobId, refresh]);
+    return startVisiblePolling(refresh, 3000);
+  }, [shouldPoll, token, refresh]);
 
   return (
-    <div className="space-y-7">
-      <Link href="/documents" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-violet-900"><UiIcon name="arrow-left" size={17}/> Trở về thư viện</Link>
-      <div className="panel space-y-4">
-        {loading && !document ? <p role="status" className="text-sm text-muted">Đang tải chi tiết tài liệu...</p> : (
+    <div key={section} className="edm-route-enter space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/documents" className="edm-workspace-return inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-violet-900"><UiIcon name="arrow-left" size={17}/> Trở về thư viện</Link>
+        <button type="button" className="btn-secondary text-xs" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung (Focus Mode)</button>
+      </div>
+      <div className="edm-document-overview panel space-y-4">
+        {loading && !document ? <LoadingSkeleton label="Đang tải chi tiết tài liệu..."/> : (
           <>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0"><p className="section-eyebrow mb-2">Đang xem tài liệu</p>
@@ -109,7 +123,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
                 <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">Thông tin yêu cầu</summary><span className="break-all font-mono">{job.id}</span></details>
                 <p className="mt-2"><strong>Giai đoạn:</strong> {job.stage || "Chưa xác định"}</p>
                 {job.error_code && <p className="mt-2 text-danger"><strong>Mã lỗi:</strong> {job.error_code}</p>}
-                {job.error_message && <p className="mt-1 text-danger">{job.error_message}</p>}
+                {job.error_message && <p role="alert" className="mt-1 text-danger">{aiServiceErrorMessage(job.error_code ?? job.error_message) ?? "Không thể xử lý PDF. Hãy kiểm tra tệp nguồn và tải lại tài liệu."}</p>}
                 {["queued", "running"].includes(job.status) && <p className="mt-2 text-info">Hệ thống tự kiểm tra trạng thái mỗi 3 giây...</p>}
               </div>
             )}

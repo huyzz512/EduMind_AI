@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import dynamic from "next/dynamic";
 import { TopicPicker } from "@/components/topic-picker";
 import { UiIcon } from "@/components/ui-icon";
+import { EvidenceButton } from "@/components/evidence-button";
 import { reasonsForUser } from "@/lib/vi-labels";
 import { readableSentence, summaryBlocks, readableParagraphs, displayKeyPoints, displaySummaryTitle } from "@/lib/text";
 import { aiTopicRequest, buildTopicSuggestions, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
@@ -106,7 +107,8 @@ function LearningCard({ item }: { item: LearningArtifact }) {
           <div className="flex flex-wrap justify-center gap-2"><button type="button" className={`rounded-xl border px-4 py-2 text-sm font-semibold ${recall === "review" ? "border-amber-400 bg-warning-soft text-amber-900" : "border-line text-fg dark:text-slate-200"}`} onClick={() => recordRecall("review")}>Chưa nhớ · Ôn lại</button><button type="button" className={`rounded-xl border px-4 py-2 text-sm font-semibold ${recall === "remembered" ? "border-emerald-400 bg-success-soft text-success" : "border-line text-fg dark:text-slate-200"}`} onClick={() => recordRecall("remembered")}>Đã nhớ</button></div>
           {recall && <p className="text-center text-xs text-muted dark:text-slate-400">{recall === "review" ? "Thẻ này cần xem lại." : "Đã đánh dấu ghi nhớ; nên tự ôn lại vào lần học sau."} Đánh dấu chỉ lưu trên thiết bị hiện tại, chưa đồng bộ BKT.</p>}
         </div>}
-        {content?.kind === "mindmap" && <LearningMindmap content={content}/>}
+        {content?.kind === "mindmap" && <LearningMindmap content={content} documentId={item.document_id} artifactId={item.id}/>}
+        {content?.kind === "flashcard" && flipped && <EvidenceButton target={{ documentId: item.document_id, artifactId: item.id, evidenceIds: content.evidence_ids }}/>}
         {item.mode === "fixture_test" && <p className="flex items-start gap-2 rounded-xl bg-surface-2 px-3 py-2.5 text-xs leading-6 text-fg dark:bg-slate-800 dark:text-slate-200"><UiIcon name="info" size={16} className="mt-0.5 shrink-0"/>Nội dung thử nghiệm. Hãy kiểm tra với PDF gốc trước khi sử dụng để học.</p>}
         {item.evidence_ids.length > 0 && <p className="text-xs text-muted dark:text-slate-400">Đã đối chiếu {item.evidence_ids.length} tham chiếu nguồn từ tài liệu.</p>}
       </>}

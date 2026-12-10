@@ -1,17 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
 import { SelectField } from "@/components/select-field";
+import { LoadingSkeleton } from "@/components/motion-primitives";
+import { PipelineStepper } from "@/components/pipeline-stepper";
+import { aiServiceErrorMessage } from "@/lib/ai-errors";
+import { reasonsForUser } from "@/lib/vi-labels";
+import { startVisiblePolling } from "@/lib/polling";
 import type { V2ArtifactResponse, V2GenerationKind, V2Job, V2PipelineStatus,
   V2Preparation, V2PublicArtifact, V2QuizResult, V2McqItem } from "@/lib/types";
 
 const LearningMindmap = dynamic(() => import("@/components/learning-mindmap").then(module => module.LearningMindmap), {
-  ssr: false, loading: () => <p role="status" className="soft-note">Đang tải sơ đồ tư duy...</p>,
+  ssr: false, loading: () => <LoadingSkeleton label="Đang tải sơ đồ tư duy..." className="min-h-48"/>,
 });
 
 const labels: Record<string, string> = {
@@ -28,7 +33,6 @@ const labels: Record<string, string> = {
 };
 const ongoing = (job: V2Job) => job.status === "queued" || job.status === "running";
 function safeError(err: unknown) {
-  if (err instanceof ApiError && err.status === 503) return "Chức năng thử nghiệm v2 chưa được bật trên Backend.";
   if (err instanceof ApiError && err.status === 429) return "Đã đạt giới hạn công việc AI. Vui lòng chờ công việc hiện tại hoàn tất hoặc thử lại sau.";
   return err instanceof Error ? err.message : "Không thể hoàn tất yêu cầu.";
 }
@@ -102,7 +106,7 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
   const artifacts = result.artifacts ?? [];
   if (artifacts.length === 0) return <div className="soft-note" role="status">
     <p>Job đã hoàn tất nhưng chưa có học liệu được chấp nhận.</p>
-    {result.quality?.reasons.length ? <ul className="mt-2 list-disc pl-5">{result.quality.reasons.map(reason => <li key={reason.code}>{reason.message}</li>)}</ul> :
+    {result.quality?.reasons.length ? <ul className="mt-2 list-disc pl-5">{reasonsForUser(result.quality.reasons.map(reason => reason.code)).map(reason => <li key={reason}>{reason}</li>)}</ul> :
       <p className="mt-2">Nội dung cần được kiểm tra thêm trước khi công bố.</p>}
   </div>;
   const allMcq = artifacts.filter((a): a is Extract<V2PublicArtifact, {kind: "mcq"}> => a.kind === "mcq")
@@ -110,7 +114,7 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
   return <div className="space-y-5">
     <h3 className="text-lg font-bold text-fg">{result.abstained ? "Chưa đủ bằng chứng để trả lời" : `Kết quả đạt kiểm định (${result.accepted}${result.requested ? `/${result.requested}` : ""} mục)`}</h3>
     {!result.abstained && result.quality?.reasons.length ? <div className="soft-note text-sm"><p>Một số nội dung cần kiểm tra thêm:</p>
-      <ul className="mt-2 list-disc pl-5">{result.quality.reasons.map(reason => <li key={reason.code}>{reason.message}</li>)}</ul></div> : null}
+      <ul className="mt-2 list-disc pl-5">{reasonsForUser(result.quality.reasons.map(reason => reason.code)).map(reason => <li key={reason}>{reason}</li>)}</ul></div> : null}
     {artifacts.filter(a => a.kind !== "mcq").map((artifact: V2PublicArtifact) => {
       if (artifact.kind === "qa") return <article key={artifact.artifact_id} className="subtle-card" role={artifact.payload.abstained ? "status" : undefined}>
         <p className="max-w-prose whitespace-pre-wrap text-sm leading-7">{artifact.payload.answer}</p>
@@ -135,7 +139,7 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
       if (artifact.kind === "mindmap") {
         return <section key={artifact.artifact_id} className="subtle-card space-y-4">
           <h4 className="font-bold">Khái niệm và quan hệ đã kiểm định</h4>
-          <LearningMindmap content={{kind: "mindmap",
+          <LearningMindmap documentId={documentId} sourcePage={artifact.source_pages?.[0]?.page_from} content={{kind: "mindmap",
             nodes: artifact.payload.nodes.map(node => ({...node, evidence_ids: node.evidence_ids ?? []})),
             edges: artifact.payload.edges.map(edge => ({...edge, evidence_ids: edge.evidence_ids ?? []}))}}/>
           <SourcePages documentId={documentId} artifact={artifact}/>
@@ -155,6 +159,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
   const [preparations, setPreparations] = useState<V2Preparation[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [artifacts, setArtifacts] = useState<V2ArtifactResponse | null>(null);
+  const [artifactAttempt, setArtifactAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -163,41 +168,53 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
+  const refreshController = useRef<AbortController | null>(null);
+  const actionPending = useRef(false);
   const current = jobs.find(j => j.id === selectedId) ?? jobs[0] ?? null;
   const hasActive = jobs.some(ongoing);
   const ready = preparations.some(p => p.status === "ready" && p.document_hash === status?.document_hash);
 
   const refresh = useCallback(async () => {
     if (!token) return;
+    refreshController.current?.abort();
+    const controller = new AbortController();
+    refreshController.current = controller;
     try {
       const [s, j, p] = await Promise.all([
-        api.v2DocumentStatus(token, documentId), api.v2Jobs(token, documentId), api.v2Preparations(token, documentId),
+        api.v2DocumentStatus(token, documentId, controller.signal), api.v2Jobs(token, documentId, controller.signal), api.v2Preparations(token, documentId, controller.signal),
       ]);
-      setStatus(s); setJobs(j); setPreparations(p); setError(null);
+      if (controller.signal.aborted) return;
+      setStatus(s); setJobs(j); setPreparations(p); setReadError(null);
       setSelectedId(prev => j.some(item => item.id === prev) ? prev : j[0]?.id ?? null);
     } catch (err) {
+      if (controller.signal.aborted) return;
       if (err instanceof ApiError && err.status === 401) { signOut(); return; }
-      setError(safeError(err));
-    } finally { setLoading(false); }
+      setReadError(safeError(err));
+    } finally { if (!controller.signal.aborted) setLoading(false); }
   }, [token, documentId, signOut]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); return () => refreshController.current?.abort(); }, [refresh]);
   useEffect(() => {
-    if (!token || (!hasActive && !(kind === "qa" && status?.qa_preview_enabled && !status.qa_worker_online))) return;
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 4000);
-    return () => window.clearInterval(timer);
-  }, [token, hasActive, kind, status?.qa_preview_enabled, status?.qa_worker_online, refresh]);
+    if (!token || (!hasActive && !readError && !(status?.queue_preview_enabled && !status.worker_online) && !(kind === "qa" && status?.qa_preview_enabled && !status.qa_worker_online))) return;
+    return startVisiblePolling(refresh, 4000);
+  }, [token, hasActive, kind, readError, status?.queue_preview_enabled, status?.worker_online, status?.qa_preview_enabled, status?.qa_worker_online, refresh]);
   useEffect(() => {
     let mounted=true;
+    const controller = new AbortController();
     setArtifacts(null);
     if (token && current?.status === "completed" && current.job_type === "learning_generate" && status?.generation_enabled) {
-      void api.v2Artifacts(token,current.id).then(res => { if(mounted)setArtifacts(res); })
-        .catch(err => { if (mounted) setError(safeError(err)); });
+      void api.v2Artifacts(token,current.id,controller.signal).then(res => { if(mounted)setArtifacts(res); })
+        .catch(err => {
+          if (!mounted || controller.signal.aborted) return;
+          if (err instanceof ApiError && err.status === 401) signOut();
+          else setError(safeError(err));
+        });
     }
-    return () => { mounted=false; };
-  }, [token,current?.id,current?.status,current?.job_type,status?.generation_enabled]);
+    return () => { mounted=false; controller.abort(); };
+  }, [token,current?.id,current?.status,current?.job_type,status?.generation_enabled,artifactAttempt,signOut]);
 
   async function addJob(jobType: V2Job["job_type"]) {
-    if (!token || busy || hasActive || !status?.queue_preview_enabled) return;
+    if (!token || actionPending.current || busy || hasActive || !status?.queue_preview_enabled) return;
     if (jobType !== "document_preflight" && !consent) {
       setError("Cần đồng ý gửi nội dung PDF đến OpenAI trước khi thực hiện."); return;
     }
@@ -205,6 +222,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
         (question.trim().length < 2 || question.trim().length > 1000 || !status.qa_worker_online || !status.reranker_configured)) {
       setError("Nhập câu hỏi từ 2 đến 1000 ký tự và chờ mô hình hỏi đáp sẵn sàng."); return;
     }
+    actionPending.current = true;
     setBusy(true); setError(null); setNotice(null);
     try {
       // Keep the key on a network error: a repeated click must not create an
@@ -226,17 +244,18 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
       setNotice("Đã tiếp nhận công việc; có thể rời trang và quay lại để theo dõi.");
       await refresh();
     } catch (err) { setError(safeError(err)); }
-    finally { setBusy(false); }
+    finally { actionPending.current = false; setBusy(false); }
   }
   async function updateJob(action: "cancel" | "retry") {
-    if (!token || !current || busy) return;
+    if (!token || !current || busy || actionPending.current) return;
+    actionPending.current = true;
     setBusy(true); setError(null);
     try {
       if(action === "cancel") await api.v2Cancel(token,current.id);
       else await api.v2Retry(token,current.id);
       await refresh();
-    } catch(err) { setError(safeError(err)); }
-    finally { setBusy(false); }
+    } catch(err) { setError(safeError(err)); await refresh(); }
+    finally { actionPending.current = false; setBusy(false); }
   }
   const maxCount = kind === "flashcard" ? 10 : kind === "mcq" ? 5 : 1;
 
@@ -252,8 +271,8 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Sinh học liệu: {status?.generation_enabled ? "Đã bật" : "Chưa bật"}</span>
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Hỏi đáp: {!status?.qa_preview_enabled ? "Chưa bật" : status.qa_worker_online && status.reranker_configured ? "Sẵn sàng thử nghiệm" : "Đang chờ mô hình"}</span>
       </div>
-      {loading && <p role="status" className="text-muted">Đang kiểm tra hệ thống...</p>}
-      {error && <p role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-3 text-sm text-danger">{error}</p>}
+      {loading && <LoadingSkeleton label="Đang kiểm tra hệ thống..."/>}
+      {(error || readError) && <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-3 text-sm text-danger"><p>{error || readError}</p><button type="button" className="btn-secondary mt-3" disabled={busy || loading} onClick={() => { setError(null); setLoading(true); setArtifactAttempt(v => v + 1); void refresh(); }}>Thử tải lại trạng thái</button></div>}
       {notice && <p role="status" className="soft-note">{notice}</p>}
       <button type="button" className="btn-secondary min-h-11" onClick={() => void refresh()}><UiIcon name="refresh" size={17}/> Cập nhật trạng thái</button>
     </section>
@@ -298,14 +317,15 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
         </div>
         {current && <div className="rounded-2xl border border-line bg-surface-2 p-4 space-y-3">
           <div className="flex flex-wrap justify-between gap-2"><strong>{labels[current.job_type]}</strong><span className="text-sm">{labels[current.status]}</span></div>
+          <PipelineStepper job={current}/>
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface border border-line" role="progressbar" aria-valuenow={current.progress_percent} aria-valuemin={0} aria-valuemax={100} aria-label="Tiến độ xử lý AI">
-            <div className="h-full rounded-full bg-primary transition-all" style={{width:`${Math.max(0,Math.min(100,current.progress_percent))}%`}}/>
+            <div className="edm-progress-fill h-full rounded-full bg-primary" style={{transform:`scaleX(${Math.max(0,Math.min(100,current.progress_percent))/100})`}}/>
           </div>
           <p className="text-xs text-muted">{current.progress_percent}% · Giai đoạn: {labels[current.stage ?? "pending"] ?? "Đang xử lý"} · Số lần thử: {current.attempts}</p>
           {current.result && <p className="text-sm">{current.result.abstained ? "Chưa đủ bằng chứng trong PDF để trả lời câu hỏi này." : `Kết quả: ${current.result.accepted ?? current.result.units_valid ?? 0} mục đạt. ${current.result.missing ? `Còn thiếu ${current.result.missing}.` : ""}`}</p>}
-          {current.error?.code && <p role="alert" className="text-sm text-danger">Mã lỗi: {current.error.code}. {current.error.safe_detail ?? ""}</p>}
+          {current.error?.code && <p role="alert" className="text-sm text-danger">{aiServiceErrorMessage(current.error)} Mã công việc: {current.id.slice(0, 8)}.</p>}
           <div className="flex flex-wrap gap-2">
-            {ongoing(current) && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("cancel")}>Yêu cầu hủy</button>}
+            {ongoing(current) && <button type="button" className="btn-secondary min-h-11" disabled={busy || current.cancel_requested} onClick={() => void updateJob("cancel")}>{current.cancel_requested ? "Đang chờ hủy" : "Yêu cầu hủy"}</button>}
             {current.status === "failed" && current.retry_count < 2 && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("retry")}>Thử lại công việc</button>}
           </div>
         </div>}
@@ -313,5 +333,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
     </section>
     {current?.job_type === "learning_generate" && current.status === "completed" && artifacts &&
       <section className="panel space-y-4"><AcceptedArtifacts key={current.id} token={token ?? ""} jobId={current.id} documentId={documentId} result={artifacts}/></section>}
+    {current?.job_type === "learning_generate" && current.status === "completed" && status?.generation_enabled && !artifacts && !error &&
+      <LoadingSkeleton label="Đang tải học liệu đã kiểm định..." className="min-h-48"/>}
   </div>;
 }

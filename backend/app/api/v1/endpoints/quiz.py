@@ -6,9 +6,9 @@ from app.api.dependencies import get_current_user
 from app.db.models import User
 from app.db.session import get_db
 from app.schemas.quiz import (CreateQuizRequest, SubmitQuizRequest, QuizSessionResponse,
-    QuizResultResponse, QuizHistoryItem, MasteryResponse, RecommendationResponse)
+    QuizResultResponse, QuizHistoryItem, MasteryResponse, RecommendationResponse, ReviewTarget)
 from app.services.quiz import (owned_session, start_quiz, submit_quiz, to_session_response,
-    list_history, list_mastery, recommend_quiz, _result)
+    list_history, list_mastery, recommend_quiz, review_targets, _result)
 
 router = APIRouter(prefix="/quiz", tags=["Quiz / BKT / Recommendations"])
 
@@ -40,6 +40,10 @@ def history(user: Annotated[User, Depends(get_current_user)], db: Annotated[Sess
 @router.get("/me/mastery", response_model=list[MasteryResponse])
 def mastery(user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
     return list_mastery(db, user.id)
+
+@router.get("/me/review-targets", response_model=list[ReviewTarget])
+def priorities(user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]):
+    return review_targets(db, user.id)
 
 @router.post("/documents/{document_id}/recommendations", response_model=RecommendationResponse)
 def recommendations(document_id: str, data: CreateQuizRequest,

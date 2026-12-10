@@ -17,12 +17,10 @@ const luminance = rgb => {
   return c[0]*0.2126 + c[1]*0.7152 + c[2]*0.0722;
 };
 const ratio = (a,b) => (Math.max(luminance(a),luminance(b)) + 0.05) / (Math.min(luminance(a),luminance(b)) + 0.05);
-test('Font has Vietnamese+Latin, four weights, swap and Next self-hosting', () => {
+test('Vietnamese text uses local system fonts without a network font build dependency', () => {
   const layout=src('app/layout.tsx');
-  assert.match(layout, /from "next\/font\/google"/);
-  assert.match(layout, /subsets: \["vietnamese", "latin"\]/);
-  assert.match(layout, /weight: \["400", "500", "600", "700"\]/);
-  assert.match(layout, /display: "swap"/);
+  assert.doesNotMatch(layout, /from "next\/font\/google"|fonts\.googleapis\.com/);
+  assert.match(css, /--font-sans: "Segoe UI", system-ui, sans-serif/);
   assert.match(layout, /suppressHydrationWarning/);
   assert.match(css, /font-family: var\(--font-sans\)/);
 });

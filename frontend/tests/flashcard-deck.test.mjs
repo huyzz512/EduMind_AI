@@ -28,7 +28,9 @@ test('Front and back toggle on click, show progress and navigation', () => {
 test('Star marks memory per user and document without writing to BKT', () => {
   assert.match(code, /aria-label=\{remembered \? "Bỏ đánh dấu đã nhớ" : "Đánh dấu đã nhớ"\}/);
   assert.match(code, /aria-pressed=\{remembered\}/);
-  assert.match(code, /localStorage\.setItem\(storageKey/);
+  assert.match(code, /saveDeckMarks\(user.id, documentId, updated\)/);
+  const storage = readFileSync(new URL('../lib/learning-local.ts', import.meta.url), 'utf8');
+  assert.match(storage, /localStorage.setItem\(deckMarksKey\(userId, documentId\)/);
   assert.match(code, /user\.id/);
   assert.match(code, /documentId/);
   assert.match(code, /chưa đồng bộ với điểm BKT/);

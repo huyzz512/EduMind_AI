@@ -12,5 +12,8 @@ const details: Record<string, { text: string; css: string }> = {
 
 export function StatusBadge({ status }: { status: string }) {
   const item = details[status] ?? { text: quizStatusLabel(status), css: "bg-surface-2 text-fg ring-line" };
-  return <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ${item.css}`}>{item.text}</span>;
+  const active = ["queued", "running", "processing"].includes(status);
+  return <span className={`edm-status inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ${item.css}`}>
+    {active && <span className="edm-status-dot" aria-hidden="true"/>}{item.text}
+  </span>;
 }

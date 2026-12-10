@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, hash_password
 from app.db.base import Base
-from app.db.models import User, Document, SourceChunk, LearningArtifact
+from app.db.models import User, Document, SourceChunk, LearningArtifact, ChunkEmbedding
 from app.db.session import get_db
 from app.main import app
 
@@ -94,12 +94,79 @@ def test_flashcard_and_mindmap(sample):
 
 
 def test_auth_scope_and_missing_document(sample):
-    c, _, _, alice, bob, doc_a, doc_b=sample
+    c, engine, _, alice, bob, doc_a, doc_b=sample
     assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', json=body()).status_code==401
     assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', headers=bob, json=body()).status_code==404
     assert c.get(f'/api/v1/learning/documents/{doc_a}/artifacts', headers=bob).status_code==404
     assert c.get(f'/api/v1/learning/documents/{doc_b}/artifacts', headers=alice).status_code==404
-    assert c.post(f'/api/v1/learning/documents/{doc_a}/generate', headers=alice, json=body()).status_code==409
+    # Generation now indexes the authorized document on demand. Verify both
+    # that behavior and isolation instead of expecting the old manual-index 409.
+    with Session(engine) as db:
+        assert db.query(ChunkEmbedding).count() == 0
+    response = c.post(f'/api/v1/learning/documents/{doc_a}/generate', headers=alice, json=body())
+    assert response.status_code == 200, response.text
+    with Session(engine) as db:
+        assert {row.document_id for row in db.query(SourceChunk).join(
+            ChunkEmbedding, SourceChunk.id == ChunkEmbedding.chunk_id).all()} == {doc_a}
+        assert db.query(ChunkEmbedding).count() == 3
+
+
+def test_generation_without_source_chunks_still_refuses_to_invent(sample):
+    c, engine, _, alice, _, doc_a, _ = sample
+    with Session(engine) as db:
+        original = db.get(Document, doc_a)
+        empty = Document(owner_id=original.owner_id, status="processed", original_filename="empty.pdf",
+                         storage_ref="fixture:empty", sha256="c" * 64)
+        db.add(empty)
+        db.commit()
+        empty_id = empty.id
+    response = c.post(f'/api/v1/learning/documents/{empty_id}/generate', headers=alice, json=body())
+    assert response.status_code == 409
+    with Session(engine) as db:
+        assert db.query(LearningArtifact).filter_by(document_id=empty_id).count() == 0
+
+
+def test_source_navigation_is_owner_scoped_accepted_only_and_revalidates_quote(sample):
+    c, engine, _, alice, bob, document_id, other_document_id = sample
+    with Session(engine) as db:
+        document = db.get(Document, document_id)
+        chunk = db.get(SourceChunk, "router")
+        ref = {"evidence_id": "e-source", "document_id": document_id, "source_chunk_id": chunk.id,
+               "quote": chunk.text, "page_from": 1, "page_to": 1, "chunk_start": 0, "chunk_end": len(chunk.text)}
+        accepted = LearningArtifact(id="source-accepted", document_id=document_id, candidate_id="source-candidate",
+            artifact_type="flashcard", mode="fixture_test", validation_status="accepted", topic="router", query="router",
+            candidate_json={"payload": {"correct_option_id": "NEVER-EXPOSE"}},
+            quality_json={"source_revision_sha256": document.sha256, "evidence_ids": ["e-source", "forged"],
+                          "source_references": [ref, {**ref, "evidence_id": "forged", "quote": "invented quote"},
+                                                {**ref, "document_id": other_document_id}]})
+        pending = LearningArtifact(id="source-review", document_id=document_id, candidate_id="review-source",
+            artifact_type="summary", mode="fixture_test", validation_status="needs_review", topic="router", query="router",
+            candidate_json={}, quality_json={})
+        db.add_all([accepted, pending]); db.commit()
+    path = f"/api/v1/learning/documents/{document_id}/artifacts/source-accepted/sources"
+    assert c.get(path).status_code == 401
+    assert c.get(path, headers=bob).status_code == 404
+    response = c.get(path, headers=alice)
+    assert response.status_code == 200
+    assert len(response.json()["references"]) == 1
+    assert response.json()["references"][0]["source_chunk_id"] == "router"
+    assert "NEVER-EXPOSE" not in response.text
+    assert c.get(path.replace("source-accepted", "source-review"), headers=alice).status_code == 404
+    with Session(engine) as db:
+        db.get(Document, document_id).sha256 = "d" * 64
+        db.commit()
+    assert c.get(path, headers=alice).json() == {"references": [], "status": "source_metadata_unavailable"}
+
+
+def test_generated_source_snapshots_are_metadata_in_backend_not_ai_contract(sample):
+    c, engine, _, alice, _, doc_id, _ = sample
+    response = c.post(f"/api/v1/learning/documents/{doc_id}/generate", headers=alice, json=body())
+    assert response.status_code == 200
+    with Session(engine) as db:
+        row = db.get(LearningArtifact, response.json()["id"])
+        assert row.quality_json["source_revision_sha256"] == "a" * 64
+        assert row.quality_json["source_references"]
+        assert "source_references" not in row.candidate_json
 
 
 def test_invalid_input_and_missing_modes(sample):

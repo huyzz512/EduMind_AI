@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
-import { api } from "@/lib/api";
+import { LoadingSkeleton, useReducedMotion } from "@/components/motion-primitives";
+import { api, ApiError } from "@/lib/api";
 import { saveReadingProgress, saveRecentQuestion } from "@/lib/learning-local";
-import { readerPageFromSearch } from "@/lib/reader-navigation";
+import { quoteRange, readerPageFromSearch, type ReaderTarget } from "@/lib/reader-navigation";
+import { useStudy } from "@/components/study-provider";
+import { QuickNoteDialog } from "@/components/quick-note-dialog";
+import { PersonalNotes } from "@/components/personal-notes";
+import { isTypingTarget } from "@/lib/study-shortcuts";
 import type { DocumentPage, RetrievalSearchResponse } from "@/lib/types";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; passages?: RetrievalSearchResponse["context"]["passages"]; trial?: boolean };
@@ -20,28 +25,76 @@ function highlighted(source: string, query: string) {
   return <>{source.slice(0, start)}<mark className="rounded bg-warning-soft px-0.5 text-fg ring-1 ring-warning/50">{source.slice(start, start + needle.length)}</mark>{source.slice(start + needle.length)}</>;
 }
 
-export function DocumentReader({ documentId, pages, pageCount }: { documentId: string; pages: DocumentPage[]; pageCount: number | null }) {
-  const { token, user } = useAuth();
+export function DocumentReader({ documentId, pages, pageCount, target, compact = false, persistProgress = true }: {
+  documentId: string; pages: DocumentPage[]; pageCount: number | null; target?: ReaderTarget; compact?: boolean; persistProgress?: boolean;
+}) {
+  const { token, user, signOut } = useAuth();
+  const { openEvidence, focusMode } = useStudy();
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   // Native PDF viewers generally honor FitH (fit page width), but this remains browser-dependent.
   const [fitWidth, setFitWidth] = useState(true);
   const [zoom, setZoom] = useState(100);
-  const [showText, setShowText] = useState(false);
+  const [showText, setShowText] = useState(Boolean(target?.quote));
   const [keyword, setKeyword] = useState("");
   const [question, setQuestion] = useState("");
   const [useRealAi, setUseRealAi] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [collapsed, setCollapsed] = useState(false);
+  const [failedQuestion, setFailedQuestion] = useState("");
+  const [pdfAttempt, setPdfAttempt] = useState(0);
+  const reduced = useReducedMotion();
+  const [collapsed, setCollapsed] = useState(compact);
+  const [selection, setSelection] = useState<{ text: string; page: number; top: number; left: number } | null>(null);
+  const [noteDraft, setNoteDraft] = useState<{ text: string; page: number } | null>(null);
+  const [noteNotice, setNoteNotice] = useState("");
+  const textArticle = useRef<HTMLElement>(null);
+  const assistantRequest = useRef<AbortController | null>(null);
   const [split, setSplit] = useState(66);
   const wrapRef = useRef<HTMLDivElement>(null);
   const conversationEnd = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
   const pageTotal = Math.max(1, pageCount ?? pages.length);
   const active = pages.find(p => p.page_number === page);
+  const rawText = active?.raw_text || "";
+  const cleanedText = active?.cleaned_text || rawText;
+  const sourceText = target?.quote && quoteRange(rawText, target.quote) ? rawText : cleanedText;
+  const citation = target?.page === page && target.quote ? quoteRange(sourceText, target.quote) : null;
+
+  useEffect(() => {
+    if (!target) return;
+    setPage(Math.max(1, Math.min(pageTotal, Math.round(target.page))));
+    if (target.quote) { setShowText(true); setKeyword(""); }
+  }, [target?.page, target?.quote, target?.nonce, pageTotal]);
+  useEffect(() => {
+    if (!target || !showText) return;
+    const frame = requestAnimationFrame(() => {
+      const element = textArticle.current?.querySelector("[data-evidence-highlight]") ?? textArticle.current;
+      element?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target?.quote, target?.nonce, target?.page, page, showText, reduced, sourceText]);
+  useEffect(() => {
+    setMessages([]); setBusy(false); setError("");
+    return () => assistantRequest.current?.abort();
+  }, [documentId, token]);
+  useEffect(() => {
+    if (!showText || compact) { setSelection(null); return; }
+    const update = () => {
+      const selected = window.getSelection();
+      if (!selected || selected.isCollapsed || !selected.rangeCount || !textArticle.current?.contains(selected.anchorNode)
+        || !textArticle.current.contains(selected.focusNode) || selected.toString().trim().length <= 15) { setSelection(null); return; }
+      const bounds = selected.getRangeAt(0).getBoundingClientRect();
+      if (bounds.bottom < 0 || bounds.top > innerHeight) { setSelection(null); return; }
+      setSelection({ text: selected.toString().trim().slice(0, 1000), page,
+        top: Math.max(8, Math.min(innerHeight - 112, bounds.bottom + 8)), left: Math.max(8, Math.min(innerWidth - 352, bounds.left)) });
+    };
+    document.addEventListener("selectionchange", update); window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => { document.removeEventListener("selectionchange", update); window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
+  }, [showText, compact, page]);
 
   useEffect(() => {
     if (!token) return;
@@ -55,11 +108,11 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
       setPdfUrl(temporaryUrl);
     }).catch(e => { if (!controller.signal.aborted) setPdfError(e instanceof Error ? e.message : "Không mở được PDF gốc."); });
     return () => { controller.abort(); if (temporaryUrl) URL.revokeObjectURL(temporaryUrl); };
-  }, [token, documentId]);
+  }, [token, documentId, pdfAttempt]);
 
   useEffect(() => {
     // Restore reading progress from this device, not a fabricated backend percentage.
-    if (!user) return;
+    if (!user || target || !persistProgress) return;
     try {
       const requested = readerPageFromSearch(window.location.search, pageTotal);
       if (requested !== null) { setPage(requested); return; }
@@ -67,14 +120,22 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
       const saved = rows.find(row => row.documentId === documentId);
       if (saved?.page && saved.page > 0) setPage(Math.min(pageTotal, saved.page));
     } catch { /* storage may be blocked */ }
-  }, [documentId, user, pageTotal]);
+  }, [documentId, user, pageTotal, target, persistProgress]);
 
   useEffect(() => {
-    if (user?.id && (pageCount || pages.length) && page <= pageTotal) saveReadingProgress(user.id, documentId, page, pageTotal);
-  }, [page, pageTotal, pageCount, pages.length, user?.id, documentId]);
-  useEffect(() => { conversationEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [messages, busy]);
+    if (persistProgress && user?.id && (pageCount || pages.length) && page <= pageTotal) saveReadingProgress(user.id, documentId, page, pageTotal);
+  }, [page, pageTotal, pageCount, pages.length, user?.id, documentId, persistProgress]);
+  useEffect(() => { conversationEnd.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" }); }, [messages, busy, reduced]);
 
   const navigatePage = useCallback((value: number) => { setPage(Math.max(1, Math.min(pageTotal, Math.round(value)))); }, [pageTotal]);
+  useEffect(() => {
+    if (!focusMode || compact) return;
+    const keydown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypingTarget(event.target)) return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); navigatePage(page + (event.key === "ArrowLeft" ? -1 : 1)); }
+    };
+    window.addEventListener("keydown", keydown); return () => window.removeEventListener("keydown", keydown);
+  }, [focusMode, compact, navigatePage, page]);
   function startResize(e: ReactPointerEvent<HTMLDivElement>) {
     if (collapsed || !wrapRef.current || e.pointerType === "touch") return;
     e.preventDefault();
@@ -87,39 +148,44 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop, { once: true });
   }
-  async function ask(event?: FormEvent<HTMLFormElement>, suggestion?: string) {
+  async function ask(event?: FormEvent<HTMLFormElement>, suggestion?: string, sourceOnly = false) {
     event?.preventDefault();
     const q = (suggestion ?? question).trim();
     if (!token || !q || busy || pages.length === 0) return;
+    assistantRequest.current?.abort();
+    const controller = new AbortController(); assistantRequest.current = controller;
     setMessages(old => [...old, { id: ++nextId.current, role: "user", text: q }]);
-    setQuestion(""); setBusy(true); setError("");
+    setQuestion(""); setBusy(true); setError(""); setFailedQuestion("");
     try {
-      // Index on demand; indexDocument handles an existing index without duplicating.
-      await api.indexDocument(token, documentId);
-      if (useRealAi) {
+      if (useRealAi && !sourceOnly) {
         // The backend refuses fixture models and validates all cited chunk IDs.
-        const result = await api.answerQuestion(token, documentId, q);
+        const result = await api.answerQuestion(token, documentId, q, controller.signal);
+        if (controller.signal.aborted) return;
         setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
           text: result.answer, passages: result.context.passages, trial: false }]);
       } else {
-        const result = await api.searchChunks(token, documentId, q);
+        const result = await api.searchChunks(token, documentId, q, controller.signal);
+        if (controller.signal.aborted) return;
         const passages = result.context.passages;
         setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
           text: passages.length ? `Tìm thấy ${passages.length} đoạn tài liệu liên quan. Chọn nguồn để đọc ở khung bên trái.` : "Chưa tìm thấy đoạn tài liệu phù hợp. Thử hỏi cụ thể hơn.",
           passages, trial: result.embedding_mode === "fixture_test" }]);
       }
-      if (user) saveRecentQuestion(user.id, documentId, q);
+      if (user && !sourceOnly) saveRecentQuestion(user.id, documentId, q);
     } catch (err) {
+      if (controller.signal.aborted) return;
+      if (err instanceof ApiError && err.status === 401) { signOut(); return; }
+      setFailedQuestion(q);
       setError(err instanceof Error ? err.message : "Không thể tìm kiếm nội dung PDF.");
-    } finally { setBusy(false); }
+    } finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
-  return <section id="pdf-workspace" className="overflow-hidden rounded-[26px] border border-line/80 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  return <><section id={compact ? undefined : "pdf-workspace"} className={`edm-reader ${compact ? "edm-reader-compact" : ""} overflow-hidden rounded-[26px] border border-line/80 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900`}>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4 dark:border-slate-800">
       <div><p className="section-eyebrow">Không gian học tập</p><h2 className="mt-1 text-lg font-bold tracking-tight text-fg dark:text-white">Đọc tài liệu & hỏi đáp</h2></div>
-      <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>
+      {!compact && <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>
         <UiIcon name="layers" size={16}/>{collapsed ? "Mở trợ lý" : "Thu gọn trợ lý"}
-      </button>
+      </button>}
     </div>
     <div ref={wrapRef} className="reader-workspace flex flex-col lg:flex-row" style={{ "--reader-width": collapsed ? "100%" : `${split}%` } as CSSProperties}>
       <div className="reader-pane min-w-0 bg-surface-2/70 dark:bg-slate-950">
@@ -141,13 +207,15 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
           <input aria-label="Tìm và tô sáng từ khóa trong văn bản trang" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-400" value={keyword} onChange={e=>{setKeyword(e.target.value);if(e.target.value) setShowText(true);}} placeholder="Tìm từ khóa, tô sáng nội dung..."/>
           {keyword && <button className="text-xs text-violet-600 hover:underline" onClick={()=>setKeyword("")}>Xóa</button>}
         </div>
+        {!compact && <p className="border-b border-line px-4 py-2 text-xs text-muted">Chọn “Đọc văn bản”, rồi bôi đen hơn 15 ký tự để tra cứu hoặc tạo ghi chú nhanh.</p>}
         <div className="reader-paper flex min-h-[480px] w-full min-w-0 items-stretch justify-center overflow-auto p-2 sm:p-3 lg:h-[min(82dvh,940px)]">
           {!showText && pdfUrl ? <iframe key={`${page}-${fitWidth ? "fit" : zoom}-${pdfUrl}`} src={`${pdfUrl}#page=${page}&${fitWidth ? "view=FitH" : `zoom=${zoom}`}&toolbar=0`} title="Trình đọc tài liệu PDF" className="edm-pdf-frame block h-[min(78dvh,900px)] min-h-[560px] w-full min-w-0 rounded-xl border border-line bg-white lg:h-full"/> :
-            !showText && !pdfError ? <div className="self-center text-sm text-muted" role="status">Đang tải bản PDF...</div> :
-            !showText && pdfError ? <div className="self-center space-y-3 text-center"><p className="text-sm text-warning">{pdfError}</p><button className="btn-secondary text-xs" onClick={()=>setShowText(true)}>Đọc văn bản đã trích xuất</button></div> :
-            <article className="mx-auto h-fit w-full max-w-[75ch] rounded-xl border border-line bg-surface p-5 text-fg shadow-sm sm:p-8" style={{fontSize:`${zoom}%`}}>
+            !showText && !pdfError ? <LoadingSkeleton label="Đang tải bản PDF..." className="min-h-60 w-full self-center"/> :
+            !showText && pdfError ? <div className="self-center space-y-3 text-center"><p role="alert" className="text-sm text-warning">{pdfError}</p><div className="flex flex-wrap justify-center gap-2"><button type="button" className="btn-secondary text-xs" onClick={()=>setPdfAttempt(v => v + 1)}>Thử tải lại PDF</button><button type="button" className="btn-secondary text-xs" onClick={()=>setShowText(true)}>Đọc văn bản đã trích xuất</button></div></div> :
+            <article ref={textArticle} className="mx-auto h-fit w-full max-w-[75ch] rounded-xl border border-line bg-surface p-5 text-fg shadow-sm sm:p-8" style={{fontSize:`${zoom}%`}}>
               <p className="mb-4 border-b border-line pb-3 text-xs font-semibold uppercase tracking-widest text-violet-600 dark:border-slate-700">Trang {page}</p>
-              <p className="whitespace-pre-wrap break-words leading-[1.75]">{active ? highlighted(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản.",keyword) : "Trang này chưa có văn bản đã trích xuất."}</p>
+              <p className="whitespace-pre-wrap break-words leading-[1.75]">{citation ? <>{sourceText.slice(0, citation.start)}<mark data-evidence-highlight className="edm-evidence-highlight" key={`${target?.nonce ?? 0}:${page}`}>{sourceText.slice(citation.start, citation.end)}</mark>{sourceText.slice(citation.end)}</> : active ? highlighted(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản.",keyword) : "Trang này chưa có văn bản đã trích xuất."}</p>
+              {target?.quote && !citation && target.page === page && <p className="mt-4 text-xs text-muted">Chưa xác định được vị trí duy nhất của trích dẫn trên bản văn bản trang này. Đối chiếu đoạn nguồn phía trên hoặc PDF gốc.</p>}
               {keyword && <p className="mt-5 text-xs text-muted">Tô sáng hoạt động trên bản văn bản trích xuất; trình xem PDF gốc do trình duyệt điều khiển.</p>}
             </article>}
         </div>
@@ -160,18 +228,18 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
           <div className="flex items-center gap-3 border-b border-line px-5 py-4 dark:border-slate-800"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white"><UiIcon name="sparkles" size={21}/></span><div><p className="text-sm font-bold text-fg dark:text-white">EduMind Assistant</p><p className="flex items-center gap-1.5 text-xs text-muted dark:text-slate-400"><span className={`h-1.5 w-1.5 rounded-full ${busy ? "animate-pulse bg-amber-400" : "bg-emerald-500"}`}/>{busy ? "Đang phân tích tài liệu..." : "Tìm kiến thức kèm nguồn"}</p></div></div>
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 lg:max-h-[550px]">
             {messages.length===0 && <div className="rounded-2xl border border-primary/20 bg-primary-soft/70 p-4 text-sm leading-7 text-fg dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-slate-200"><p className="font-bold text-primary dark:text-violet-300">Bạn muốn tìm hiểu điều gì?</p>Hỏi một câu về tài liệu. Mình sẽ tìm những đoạn liên quan và cho biết chúng nằm ở trang nào.</div>}
-            {messages.map(message => <div key={message.id} className={`flex ${message.role==="user"?"justify-end":"justify-start"}`}>
+            {messages.map(message => <div key={message.id} className={`edm-enter flex ${message.role==="user"?"justify-end":"justify-start"}`}>
               <div className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role==="user"?"rounded-tr-sm bg-violet-600 text-white":"rounded-tl-sm bg-surface-2 text-fg dark:bg-slate-800 dark:text-slate-100"}`}>
                 <p className="whitespace-pre-wrap">{message.text}</p>
                 {message.passages?.map(p => <div key={p.chunk.chunk_id} className="mt-3 rounded-xl border border-white/60 bg-surface p-3 text-fg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                  <button type="button" onClick={()=>navigatePage(p.chunk.page_from)} className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300"><UiIcon name="bookmark" size={13}/> Trích từ trang {p.chunk.page_from}{p.chunk.page_to!==p.chunk.page_from?`–${p.chunk.page_to}`:""}</button>
+                  <button type="button" onClick={()=>{navigatePage(p.chunk.page_from); openEvidence({documentId, source:{page:p.chunk.page_from,quote:p.chunk.text,chunkId:p.chunk.chunk_id}});}} className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300"><UiIcon name="bookmark" size={13}/> Trích từ trang {p.chunk.page_from}{p.chunk.page_to!==p.chunk.page_from?`–${p.chunk.page_to}`:""}</button>
                   <p className="line-clamp-6 whitespace-pre-wrap text-xs leading-6">{p.chunk.text}</p>
                 </div>)}
                 {message.trial && <p className="mt-3 text-xs opacity-75">Kết quả tìm kiếm thử nghiệm; hãy đối chiếu tài liệu gốc.</p>}
               </div>
             </div>)}
-            {busy && <div className="flex items-center gap-2 text-xs text-muted" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-violet-500"/> Đang tìm các nguồn phù hợp…</div>}
-            {error && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-xs text-danger dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
+            {busy && <LoadingSkeleton label="Đang tìm các nguồn phù hợp…"/>}
+            {error && <div role="alert" className="rounded-xl bg-danger-soft p-3 text-xs text-danger dark:bg-rose-500/10 dark:text-rose-300"><p>{error}</p>{failedQuestion && <button type="button" className="btn-secondary mt-3 text-xs" disabled={busy} onClick={() => setQuestion(failedQuestion)}>Nhập lại câu hỏi để thử lại</button>}</div>}
             <div ref={conversationEnd}/>
           </div>
           <div className="sticky bottom-0 border-t border-line bg-surface/95 p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
@@ -190,5 +258,13 @@ export function DocumentReader({ documentId, pages, pageCount }: { documentId: s
         </aside>
       </>}
     </div>
-  </section>;
+  </section>
+    {selection && !noteDraft && <div className="edm-floating-actions" style={{ top: selection.top, left: selection.left }} role="toolbar" aria-label="Thao tác với văn bản đã chọn" onPointerDown={event => event.preventDefault()}>
+      <button type="button" disabled={busy} onClick={() => { const text = selection.text; window.getSelection()?.removeAllRanges(); setCollapsed(false); setSelection(null); void ask(undefined, text, true); }}>Tra cứu ngữ cảnh liên quan</button>
+      <button type="button" onClick={() => { setNoteDraft({ text: selection.text, page: selection.page }); window.getSelection()?.removeAllRanges(); setSelection(null); }}>Tạo ghi chú / thẻ ôn nhanh</button>
+    </div>}
+    {noteDraft && <QuickNoteDialog documentId={documentId} page={noteDraft.page} text={noteDraft.text} onClose={() => setNoteDraft(null)} onSaved={() => setNoteNotice("Đã lưu ghi chú / thẻ tự tạo trên thiết bị này.")}/>}
+    {noteNotice && <p role="status" className="soft-note mt-3">{noteNotice}</p>}
+    {!compact && <div className="mt-4"><PersonalNotes documentId={documentId}/></div>}
+  </>;
 }

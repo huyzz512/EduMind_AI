@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
+import { EvidenceButton } from "@/components/evidence-button";
 import type { RetrievalSearchResponse } from "@/lib/types";
 
 export function DocumentRetrieval({ documentId, hasChunks }: { documentId: string; hasChunks: boolean }) {
@@ -14,22 +15,29 @@ export function DocumentRetrieval({ documentId, hasChunks }: { documentId: strin
   const [indexed, setIndexed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setIndexed(false); setBusy(false); setResult(null); setError(null);
+    return () => controller.current?.abort();
+  }, [documentId, token]);
 
   const index = async () => {
     if (!token) return;
+    controller.current?.abort(); const request = new AbortController(); controller.current = request;
     setBusy(true); setError(null);
-    try { await api.indexDocument(token, documentId); setIndexed(true); }
-    catch (e) { setError(e instanceof Error ? e.message : "Không thể chuẩn bị dữ liệu tìm kiếm."); }
-    finally { setBusy(false); }
+    try { await api.indexDocument(token, documentId, request.signal); if (!request.signal.aborted) setIndexed(true); }
+    catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : "Không thể chuẩn bị dữ liệu tìm kiếm."); }
+    finally { if (!request.signal.aborted) setBusy(false); }
   };
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!token || !query.trim()) return;
+    controller.current?.abort(); const request = new AbortController(); controller.current = request;
     setBusy(true); setError(null); setResult(null);
-    try { setResult(await api.searchChunks(token, documentId, query.trim())); }
-    catch (e) { setError(e instanceof Error ? e.message : "Không tìm kiếm được."); }
-    finally { setBusy(false); }
+    try { const response = await api.searchChunks(token, documentId, query.trim(), request.signal); if (!request.signal.aborted) setResult(response); }
+    catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : "Không tìm kiếm được."); }
+    finally { if (!request.signal.aborted) setBusy(false); }
   };
 
   return <section className="panel space-y-6" id="search-document">
@@ -50,6 +58,7 @@ export function DocumentRetrieval({ documentId, hasChunks }: { documentId: strin
       <div className="grid gap-4">{result.context.passages.map(hit=><article key={hit.chunk.chunk_id} className="rounded-[22px] border border-line bg-surface p-5 transition hover:border-violet-200 hover:shadow-sm">
         <div className="mb-3 flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary"><UiIcon name="bookmark" size={15}/> Trang {hit.chunk.page_from}{hit.chunk.page_to!==hit.chunk.page_from ? `–${hit.chunk.page_to}` : ""}</span><span className="text-xs text-muted">Kết quả {hit.retrieval_rank}</span></div>
         <p className="whitespace-pre-wrap break-words text-sm leading-8 text-fg">{hit.chunk.text}</p>
+        <div className="mt-3"><EvidenceButton target={{ documentId, source: { page: hit.chunk.page_from, quote: hit.chunk.text, chunkId: hit.chunk.chunk_id } }}/></div>
       </article>)}</div>
     </div>}
   </section>;

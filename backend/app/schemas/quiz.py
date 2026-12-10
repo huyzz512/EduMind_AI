@@ -7,6 +7,8 @@ class CreateQuizRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     requested_count: int = Field(default=5, ge=1, le=20)
     seed: int = Field(default=42, ge=0)
+    concept_id: str | None = Field(default=None, min_length=1, max_length=128)
+    topic: str | None = Field(default=None, min_length=1, max_length=200)
 
 class PublicOption(BaseModel):
     option_id: str
@@ -42,6 +44,7 @@ class SubmitQuizRequest(BaseModel):
 class GradedAnswer(BaseModel):
     item_id: str
     question_id: str
+    source_artifact_id: str | None = None
     selected_option_id: str
     correct_option_id: str
     is_correct: bool
@@ -83,3 +86,11 @@ class RecommendationResponse(BaseModel):
     actual_counts: dict[str, int]
     fallback_reasons: list[str]
     # Always send actual counts; 60/30/10 cannot be guaranteed in a small question pool.
+
+
+class ReviewTarget(BaseModel):
+    document_id: str
+    concept_id: str
+    topic: str
+    mastery: float = Field(ge=0, le=1)
+    category: Literal["weak", "medium", "strong"]

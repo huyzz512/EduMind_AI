@@ -7,10 +7,20 @@ import { UiIcon } from "@/components/ui-icon";
 import { api } from "@/lib/api";
 import type { DocumentItem, QuizHistory } from "@/lib/types";
 import { useDismissibleLayer } from "@/lib/use-dismissible-layer";
+import dynamic from "next/dynamic";
+import { StudyProvider, useStudy } from "@/components/study-provider";
+
+const EvidenceDrawer = dynamic(() => import("@/components/evidence-drawer").then(module => module.EvidenceDrawer), { ssr: false });
+const CommandPalette = dynamic(() => import("@/components/command-palette").then(module => module.CommandPalette), { ssr: false });
 
 export function SiteShell({children}:{children:React.ReactNode}) {
+  return <StudyProvider><ShellContent>{children}</ShellContent></StudyProvider>;
+}
+
+function ShellContent({children}:{children:React.ReactNode}) {
   const path=usePathname(); const router=useRouter();
   const {token,user,signOut,initializing}=useAuth();
+  const { focusMode, setFocusMode, evidence, paletteOpen, setPaletteOpen } = useStudy();
   const [isDark,setIsDark]=useState(false);
   const [mobile,setMobile]=useState(false);
   const [search,setSearch]=useState("");
@@ -66,9 +76,9 @@ export function SiteShell({children}:{children:React.ReactNode}) {
   },[token]);
   useEffect(()=>{
     if(!token){setDocs([]);setAlerts([]);return;}
-    let active=true;
-    void api.listDocuments(token).then(items=>{if(active)setDocs(items);}).catch(()=>{});
-    return ()=>{active=false;};
+    const controller = new AbortController();
+    void api.listDocuments(token, controller.signal).then(items=>{if(!controller.signal.aborted)setDocs(items);}).catch(()=>{});
+    return ()=>controller.abort();
   },[token,path]);
   const hits=useMemo(()=>docs.filter(d=>d.original_filename.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))).slice(0,5),[search,docs]);
   function searchSubmit(e:FormEvent){e.preventDefault();setSearchOpen(false);if(search.trim()){router.push(`/documents?search=${encodeURIComponent(search.trim())}`);setSearch("");}}
@@ -90,9 +100,9 @@ export function SiteShell({children}:{children:React.ReactNode}) {
     return <Link href={href} onClick={()=>setMobile(false)} aria-current={active ? "page" : undefined}
       className={`${active?"nav-pill-active":"nav-pill"} flex items-center gap-2`}><UiIcon name={icon} size={17}/>{label}</Link>;
   };
-  return <div className="relative min-h-screen overflow-x-clip bg-bg font-sans text-fg">
+  return <div className={`relative min-h-screen overflow-x-clip bg-bg font-sans text-fg ${focusMode ? "edm-focus-mode" : ""}`}>
     <a href="#main-content" className="edm-skip-link">Bỏ qua điều hướng</a>
-    <header className="sticky top-0 z-50 border-b border-line/80 bg-surface/95 backdrop-blur-xl">
+    <header hidden={focusMode} className="sticky top-0 z-50 border-b border-line/80 bg-surface/95 backdrop-blur-xl">
       <div className="mx-auto flex min-h-[76px] w-full max-w-[1510px] items-center gap-3 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="EduMind AI – Trang chủ"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-md shadow-violet-500/20"><UiIcon name="brain" size={22}/></span><span className="whitespace-nowrap text-lg font-bold tracking-tight text-fg dark:text-white">EduMind <span className="text-violet-600 dark:text-violet-400">AI</span></span></Link>
         <nav className="ml-4 hidden items-center gap-1 lg:flex" aria-label="Điều hướng">{token?<>{navItem("/","Trang chủ","home")}{navItem("/dashboard","Tổng quan","chart")}{navItem("/documents","Tài liệu","book")}{user?.role === "admin" && navItem("/admin","Quản trị","chart")}</>:null}</nav>
@@ -101,6 +111,7 @@ export function SiteShell({children}:{children:React.ReactNode}) {
           {searchOpen&&search.trim()&&<div id="edm-search-results" role="region" aria-label="Kết quả tìm tài liệu" className="edm-overlay-panel absolute inset-x-0 top-full z-50 mt-2 p-2">{hits.length?hits.map(d=><button key={d.id} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{setSearch("");setSearchOpen(false);router.push(`/documents/${encodeURIComponent(d.id)}`);}} className="flex w-full items-center gap-2 truncate rounded-xl px-3 py-2.5 text-left text-xs hover:bg-primary-soft"><UiIcon name="file" size={15}/><span className="truncate">{d.original_filename}</span></button>):<p className="px-3 py-3 text-xs text-muted">Chưa tìm thấy tài liệu phù hợp.</p>}</div>}
         </div>}
         <div className={`${token?"":"ml-auto"} flex shrink-0 items-center gap-1.5 sm:gap-2`}>
+          {token && <button type="button" className="header-icon-btn" aria-label="Mở tìm kiếm nhanh (Ctrl hoặc Cmd K)" title="Tìm nhanh · Ctrl / ⌘ K" onClick={() => setPaletteOpen(true)}><UiIcon name="search" size={19}/></button>}
           <button type="button" onClick={toggleTheme}
             className="edm-theme-toggle" aria-label={isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
             title={isDark ? "Chuyển sang sáng" : "Chuyển sang tối"} aria-pressed={isDark}>
@@ -113,7 +124,13 @@ export function SiteShell({children}:{children:React.ReactNode}) {
       </div>
       {mobile&&<div ref={mobilePanel} id="mobile-navigation" className="edm-overlay-panel absolute inset-x-4 top-full mt-2 max-h-[calc(100dvh-100px)] space-y-3 overflow-y-auto p-4 lg:hidden"><nav aria-label="Điều hướng di động" className="flex flex-col gap-1">{token?<>{navItem("/","Trang chủ","home")}{navItem("/dashboard","Tổng quan","chart")}{navItem("/documents","Tài liệu","book")}{user?.role === "admin" && navItem("/admin","Quản trị","chart")}<button className="btn-secondary justify-start" onClick={logout}>Đăng xuất</button></>:<><Link className="nav-pill" href="/login">Đăng nhập</Link><Link className="btn-primary" href="/register">Tạo tài khoản</Link></>}</nav>{token&&<form onSubmit={searchSubmit} className="flex gap-2"><input aria-label="Tìm tài liệu trên di động" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm tài liệu..." className="input-field"/><button className="btn-primary" type="submit" aria-label="Tìm kiếm"><UiIcon name="search" size={18}/></button></form>}</div>}
     </header>
-    <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-9">{children}</main>
-    <footer className="mt-12 border-t border-line/70 py-5 text-center text-xs text-muted dark:border-slate-800">EduMind AI · Không gian học tập cá nhân</footer>
+    {focusMode && <div className="edm-focus-toolbar sticky top-0 z-50 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2">
+      <div><strong className="text-sm text-primary">Focus Studio</strong><p className="text-xs text-muted">Space: lật thẻ · 1–4: đáp án · ←/→: chuyển · Esc: thoát</p></div>
+      <div className="flex gap-2"><button type="button" className="btn-secondary text-xs" onClick={() => setPaletteOpen(true)}>Tìm nhanh · ⌘/Ctrl K</button><button type="button" className="btn-secondary text-xs" onClick={() => setFocusMode(false)}>Thoát tập trung</button></div>
+    </div>}
+    <main id="main-content" className={`min-w-0 mx-auto w-full ${focusMode ? "max-w-none px-3 py-4 sm:px-5" : "max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-9"}`}>{children}</main>
+    <footer hidden={focusMode} className="mt-12 border-t border-line/70 py-5 text-center text-xs text-muted dark:border-slate-800">EduMind AI · Không gian học tập cá nhân</footer>
+    {paletteOpen && <CommandPalette documents={docs}/>}
+    {evidence && <EvidenceDrawer/>}
   </div>;
 }

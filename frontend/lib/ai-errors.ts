@@ -1,7 +1,10 @@
 /** Translate stable backend error codes without revealing upstream responses. */
 export function aiServiceErrorMessage(detail: unknown): string | null {
-  if (typeof detail !== "string") return null;
-  const code = /AI processing failed: ([a-z0-9_]+)/.exec(detail)?.[1];
+  const structuredCode = detail && typeof detail === "object" && "code" in detail && typeof detail.code === "string" ? detail.code : null;
+  if (typeof detail !== "string" && !structuredCode) return null;
+  const text = typeof detail === "string" ? detail : "";
+  const code = structuredCode ?? /^AI processing failed: ([a-z0-9_]+)(?:\s|$)/.exec(text)?.[1]
+    ?? (/^[a-z][a-z0-9_]+$/.test(text) ? text : null);
   const messages: Record<string, string> = {
     provider_authentication: "OpenAI từ chối xác thực. Cần kiểm tra khóa truy cập AI của hệ thống.",
     provider_permission_denied: "Tài khoản AI chưa được cấp quyền truy cập dịch vụ hoặc model này.",
@@ -14,14 +17,52 @@ export function aiServiceErrorMessage(detail: unknown): string | null {
     provider_unavailable: "OpenAI đang tạm thời không khả dụng. Vui lòng thử lại sau.",
     provider_bad_request: "OpenAI không chấp nhận cấu hình yêu cầu hiện tại. Cần kiểm tra model và tham số AI.",
     provider_incomplete: "OpenAI trả kết quả chưa hoàn chỉnh. Vui lòng thử lại.",
+    permission_not_verified: "Chưa xác nhận quyền sử dụng tài liệu. Hãy kiểm tra quyền và xác nhận trước khi xử lý.",
+    external_processing_not_authorized: "Chưa có sự đồng ý gửi đoạn nguồn tới dịch vụ AI. Hãy xác nhận rồi thử lại.",
+    empty_input: "PDF không có dữ liệu. Hãy chọn lại tệp có nội dung.",
+    invalid_pdf: "Tệp PDF không hợp lệ. Hãy kiểm tra và tải lại tệp.",
+    invalid_pdf_signature: "Tệp không có định dạng PDF hợp lệ. Hãy chọn lại tệp.",
+    encrypted_pdf: "PDF đang được bảo vệ bằng mật khẩu. Hãy tải bản đã mở khóa.",
+    too_large: "PDF vượt giới hạn dung lượng cho phép. Hãy chia nhỏ tài liệu.",
+    document_too_large: "PDF vượt giới hạn dung lượng cho phép. Hãy chia nhỏ tài liệu.",
+    page_limit: "PDF vượt giới hạn số trang. Hãy chia nhỏ tài liệu.",
+    ocr_unavailable: "PDF cần nhận dạng chữ từ ảnh; hệ thống hiện chưa có OCR phù hợp.",
+    needs_ocr: "PDF chứa trang ảnh cần nhận dạng chữ. Hãy dùng bản PDF có văn bản để tạo học liệu.",
+    io_error: "Không đọc được tệp nguồn. Hãy kiểm tra tài liệu và thử lại.",
+    dependency_unavailable: "Thành phần xử lý PDF chưa sẵn sàng. Vui lòng thử lại sau.",
+    hash_mismatch: "Tệp nguồn đã thay đổi. Hãy tải lại tài liệu trước khi xử lý.",
+    document_hash_mismatch: "Tệp nguồn không khớp bản đã tải lên. Hãy tải lại tài liệu.",
+    document_revision_changed: "Tài liệu đã thay đổi. Hãy làm mới và chuẩn bị lại tri thức.",
+    document_not_found: "Không tìm thấy tài liệu hoặc bạn không còn quyền truy cập.",
+    document_file_missing: "Không tìm thấy PDF trong kho lưu trữ. Hãy tải lại tài liệu.",
+    document_not_ready: "PDF chưa xử lý xong. Hãy chờ hoàn tất trước khi tiếp tục.",
+    document_not_ready_for_preparation: "PDF chưa sẵn sàng để trích xuất tri thức. Hãy kiểm tra trạng thái tài liệu.",
+    no_source_chunks: "PDF chưa có đoạn văn bản sử dụng được. Hãy kiểm tra nội dung đã trích xuất.",
+    source_chunk_limit_or_missing: "Nguồn văn bản bị thiếu hoặc vượt giới hạn xử lý. Hãy kiểm tra PDF và chuẩn bị lại tri thức.",
+    preview_chunk_limit_exceeded: "PDF vượt giới hạn xử lý thử nghiệm. Hãy dùng tài liệu ngắn hơn.",
+    knowledge_preparation_required: "Cần trích xuất tri thức trước khi tạo học liệu. Hãy chạy bước chuẩn bị tri thức.",
+    openai_not_configured: "Dịch vụ AI chưa được cấu hình. Cần kiểm tra khóa và model trên hệ thống.",
+    preparation_not_enabled: "Tính năng trích xuất tri thức V2 chưa được bật.",
+    generation_not_enabled: "Tính năng tạo học liệu V2 chưa được bật.",
+    qa_not_ready: "Mô hình hỏi đáp chưa sẵn sàng. Hãy chờ worker kết nối rồi thử lại.",
+    real_model_required: "Tính năng này cần model AI thật được cấu hình trên hệ thống.",
+    model_revision_missing: "Hệ thống chưa cấu hình phiên bản model để xử lý tài liệu.",
+    job_cancelled_or_lease_lost: "Công việc đã hủy hoặc worker mất quyền xử lý. Hãy làm mới trạng thái.",
+    storage_temporarily_unavailable: "Kho dữ liệu tạm thời không phản hồi. Hãy chờ rồi thử lại.",
+    worker_internal_error: "Worker gặp lỗi khi xử lý tài liệu. Hãy thử lại hoặc liên hệ quản trị viên.",
+    attempts_exhausted: "Công việc đã hết lượt xử lý tự động. Hãy kiểm tra lỗi trước khi thử lại.",
+    unauthorized_job_scope: "Bạn không có quyền xử lý nguồn tài liệu này.",
+    invalid_option: "Lựa chọn không thuộc bài trắc nghiệm này. Hãy tải lại bài và chọn đáp án.",
+    invalid_accepted_quality_report: "Kết quả chưa có báo cáo kiểm định hợp lệ nên chưa thể hiển thị. Hãy chuẩn bị lại tri thức.",
   };
   if (code && messages[code]) return messages[code];
-  if (/BGE-M3 model is not available|Local BGE model path and pinned revision required/.test(detail)) {
+  if (code) return "Không thể hoàn tất bước xử lý AI. Hãy làm mới trạng thái, kiểm tra nguồn PDF và thử lại nếu công việc cho phép.";
+  if (/BGE-M3 model is not available|Local BGE model path and pinned revision required/.test(text)) {
     return "Mô hình embedding BGE-M3 chưa sẵn sàng. Cần kiểm tra mô hình trên hệ thống.";
   }
-  if (detail.includes("OpenAI API key is not configured")) return "Hệ thống chưa được cấu hình khóa truy cập OpenAI.";
-  if (detail.includes("LLM disabled: configure LLM_MODE")) return "Chức năng AI chưa được bật trên hệ thống.";
-  if (detail.includes("Embedding disabled: configure EMBEDDING_MODE")) return "Chức năng lập chỉ mục AI chưa được bật trên hệ thống.";
-  if (detail.includes("Unable to persist learning artifact")) return "Không lưu được học liệu vào cơ sở dữ liệu. Vui lòng thử lại sau.";
+  if (text.includes("OpenAI API key is not configured")) return "Hệ thống chưa được cấu hình khóa truy cập OpenAI.";
+  if (text.includes("LLM disabled: configure LLM_MODE")) return "Chức năng AI chưa được bật trên hệ thống.";
+  if (text.includes("Embedding disabled: configure EMBEDDING_MODE")) return "Chức năng lập chỉ mục AI chưa được bật trên hệ thống.";
+  if (text.includes("Unable to persist learning artifact")) return "Không lưu được học liệu vào cơ sở dữ liệu. Vui lòng thử lại sau.";
   return null;
 }

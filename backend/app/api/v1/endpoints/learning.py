@@ -11,8 +11,15 @@ from app.db.session import get_db
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.learning import owned_processed_document, run_generation, to_public_response
 from app.services.provider_usage import request_usage_scope
+from app.services.learning_sources import artifact_sources
 
 router = APIRouter(prefix="/learning", tags=["Learning Content / Quality Gate"])
+
+
+@router.get("/documents/{document_id}/artifacts/{artifact_id}/sources")
+def sources(document_id: str, artifact_id: str,
+    user: Annotated[User, Depends(get_current_user)], db: Annotated[Session, Depends(get_db)]) -> dict:
+    return artifact_sources(db, user.id, document_id, artifact_id)
 
 @router.post("/documents/{document_id}/generate", response_model=LearningArtifactResponse)
 def generate(

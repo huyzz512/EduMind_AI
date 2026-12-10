@@ -48,6 +48,21 @@ const REASON_LABELS: Record<string, string> = {
   candidate_knowledge_lineage_mismatch: "Nguồn gốc kiến thức và học liệu không khớp",
   invalid_candidate_schema: "Dữ liệu học liệu AI tạo chưa đúng cấu trúc bắt buộc",
   confirmed_duplicate_mcq: "Câu trắc nghiệm trùng với câu đã được chấp nhận",
+  insufficient_evidence_abstention: "Chưa có đủ bằng chứng trong PDF để trả lời câu hỏi này",
+  semantic_review_failed: "Dịch vụ đối chiếu chất lượng chưa hoàn tất kiểm tra",
+  semantic_review_unavailable: "Chưa có kết quả đối chiếu chất lượng độc lập",
+  quality_gate_not_configured: "Bộ kiểm định chất lượng chưa được cấu hình đầy đủ",
+  claim_unsupported: "Có thông tin chưa được bằng chứng trong PDF hỗ trợ",
+  claim_uncertain: "Bằng chứng chưa đủ rõ để xác nhận nội dung",
+  grounding_below_threshold: "Mức độ bám sát nguồn chưa đạt yêu cầu",
+  correctness_below_threshold: "Độ đúng của nội dung chưa đạt yêu cầu",
+  dqs_below_threshold: "Điểm chất lượng tổng hợp chưa đạt yêu cầu",
+  duplicate_mcq: "Có câu hỏi trùng lặp",
+  duplicate_flashcard: "Có thẻ ghi nhớ trùng lặp",
+  mcq_answer_leakage: "Cấu trúc câu hỏi làm lộ đáp án",
+  mcq_pedagogical_structure: "Cấu trúc câu hỏi chưa đạt yêu cầu học tập",
+  flashcard_pedagogical_structure: "Cấu trúc thẻ ghi nhớ chưa phù hợp",
+  quality_review_required: "Có nội dung cần được kiểm tra thêm trước khi công bố",
 };
 
 export function quizStatusLabel(value: string | undefined | null): string {

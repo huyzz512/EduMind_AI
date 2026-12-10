@@ -20,6 +20,7 @@ from edumind_ai_core.knowledge.extraction import KnowledgeExtractionService
 from edumind_ai_core.generation import SummaryGenerator, FlashcardGenerator, MindmapDataGenerator, MCQGenerator
 from edumind_ai_core.quality import QualityGateService
 from app.services.quality_review import build_quality_review, REVIEW_PROMPT_VERSION
+from app.services.learning_sources import source_snapshot
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
 
 from app.core.config import Settings
@@ -332,6 +333,7 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             # Short, redacted audit trail; no source text or model output.
             previous.quality_json = {
                 **decision.model_dump(mode="json"),
+                **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": REVIEW_PROMPT_VERSION,
                 "quality_review_history": (prior_history[-3:] + [{
                     "old_status": old_status,
@@ -361,6 +363,7 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             query=request.query, candidate_json=candidate.model_dump(mode="json"),
             quality_json={
                 **decision.model_dump(mode="json"),
+                **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": (
                     REVIEW_PROMPT_VERSION if reviewers else "not_evaluated"
                 ),

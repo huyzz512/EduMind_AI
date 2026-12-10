@@ -34,8 +34,20 @@ test('translated ApiError survives the learning helper without becoming a generi
   const translated = messages.aiServiceErrorMessage('AI processing failed: provider_rate_limited');
   const message = learningErrorMessage({status: 503,
     message: `${translated} (Mã yêu cầu: trace-456)`, requestId: 'trace-456'});
-  assert.match(message, /quota/);
+  assert.match(message, /giới hạn tốc độ/);
+  assert.doesNotMatch(message, /hết credit/);
   assert.equal(message.split('trace-456').length - 1, 1);
+});
+
+test('quota is distinct from rate limiting and worker errors never display upstream bodies', () => {
+  assert.match(messages.aiServiceErrorMessage('provider_insufficient_quota'), /hết credit/);
+  assert.match(messages.aiServiceErrorMessage({code:'provider_timeout', message:'secret upstream body'}), /phản hồi quá chậm/);
+  const unknown = messages.aiServiceErrorMessage({code:'new_worker_code', safe_detail:'private-provider-output'});
+  assert.match(unknown, /Không thể hoàn tất/);
+  assert.doesNotMatch(unknown, /new_worker_code|private-provider-output/);
+  assert.match(messages.aiServiceErrorMessage('encrypted_pdf'), /mật khẩu/);
+  assert.match(messages.aiServiceErrorMessage('knowledge_preparation_required'), /trích xuất tri thức/);
+  assert.match(messages.aiServiceErrorMessage('storage_temporarily_unavailable'), /Kho dữ liệu/);
 });
 
 test('model access, embedding and database failures have distinct messages', () => {

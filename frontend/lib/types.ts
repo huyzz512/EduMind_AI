@@ -122,6 +122,7 @@ export type QuizQuestion = { item_id: string; question_id: string; question_text
 export type QuizSession = { id: string; document_id: string; status: "in_progress" | "submitted"; total_questions: number;
   created_at: string; selection_status: string; selection_fallback_reasons: string[]; questions: QuizQuestion[] };
 export type GradedQuizAnswer = { item_id: string; question_id: string; selected_option_id: string;
+  source_artifact_id?: string | null;
   correct_option_id: string; is_correct: boolean; explanation: string; evidence_ids: string[];
   concept_id: string; mastery_next: number; mastery_category: string };
 export type QuizResult = { id: string; document_id: string; total_questions: number; correct_count: number;
@@ -130,6 +131,9 @@ export type QuizHistory = { id: string; document_id: string; status: string; tot
   correct_count: number | null; created_at: string; submitted_at: string | null };
 export type MasteryRecord = { concept_id: string; mastery: number; mastery_category: "weak" | "medium" | "strong";
   parameter_version: string; updated_at: string };
+export type ReviewTarget = { document_id: string; concept_id: string; topic: string; mastery: number; category: "weak" | "medium" | "strong" };
+export type SourceReference = { evidence_id: string; document_id: string; source_chunk_id: string; quote: string; page_from: number; page_to: number };
+export type ArtifactSources = { references: SourceReference[]; status: "ready" | "source_metadata_unavailable" };
 export type QuizRecommendation = { selected_question_ids: string[]; status: string;
   requested_counts: Record<string, number>; actual_counts: Record<string, number>; fallback_reasons: string[] };
 

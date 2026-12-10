@@ -80,6 +80,43 @@ def test_auth_and_ownership(ctx):
     assert c.post(f"/api/v1/quiz/sessions/{own}/submit",headers=bob,json={'answers':[{'item_id':'x','selected_option_id':'A'}]}).status_code==404
     assert c.get(f"/api/v1/quiz/sessions/{own}/result",headers=alice).status_code==409
 
+
+def test_product_concept_filter_narrows_pool_before_unchanged_recommendation(ctx):
+    c, engine, doc, alice, _ = ctx
+    with Session(engine) as db:
+        first = db.scalar(select(LearningArtifact).where(LearningArtifact.candidate_id == "candidate-question-1"))
+        first.candidate_json = {**first.candidate_json, "payload": {**first.candidate_json["payload"], "concept_ids": ["routing", "switch"]}}
+        db.commit()
+    path = f"/api/v1/quiz/documents/{doc}"
+    payload = {"requested_count": 5, "seed": 42, "concept_id": "switch", "topic": "Selected node label"}
+    recommendation = c.post(path + "/recommendations", headers=alice, json=payload)
+    assert recommendation.status_code == 200
+    assert recommendation.json()["selected_question_ids"] == ["question-2"]
+    session = c.post(path + "/sessions", headers=alice, json=payload)
+    assert session.status_code == 201
+    assert [q["question_id"] for q in session.json()["questions"]] == ["question-2"]
+    assert "source_artifact_id" not in session.text
+    no_pool = c.post(path + "/recommendations", headers=alice, json={**payload, "concept_id": "not-in-pdf"})
+    assert no_pool.json()["selected_question_ids"] == []
+
+
+def test_priority_targets_are_owner_scoped_actionable_and_sorted_by_existing_bkt(ctx):
+    c, _, doc, alice, bob = ctx
+    session = start(c, doc, alice, count=2).json()
+    answers = [{"item_id": question["item_id"], "selected_option_id": "B" if question["question_id"] == "question-1" else "A"} for question in session["questions"]]
+    graded = c.post(f"/api/v1/quiz/sessions/{session['id']}/submit", headers=alice, json={"answers": answers})
+    assert graded.status_code == 200
+    assert all(answer["source_artifact_id"] for answer in graded.json()["answers"])
+    targets = c.get("/api/v1/quiz/me/review-targets", headers=alice)
+    assert targets.status_code == 200
+    rows = targets.json()
+    assert len(rows) == 2
+    assert rows[0]["mastery"] <= rows[1]["mastery"]
+    assert {row["document_id"] for row in rows} == {doc}
+    assert "correct_option_id" not in targets.text
+    assert c.get("/api/v1/quiz/me/review-targets", headers=bob).json() == []
+    assert c.get("/api/v1/quiz/me/review-targets").status_code == 401
+
 def test_grading_updates_bkt_once_and_retry_idempotent(ctx):
     c,engine,doc,alice,_=ctx
     data=start(c,doc,alice,count=2).json()

@@ -9,6 +9,7 @@ import time
 from uuid import uuid4
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.models import WorkerHeartbeat
 from app.services.v2_jobs import now
@@ -50,10 +51,18 @@ class WorkerPulse:
                 logger.warning("worker_heartbeat_unavailable")
 
     def __enter__(self):
-        with self.factory() as db:
-            db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.last_seen_at < now() - timedelta(days=1)))
-            db.commit()
-        self._beat()
+        try:
+            # A previous process's probe must not advertise a failed startup as healthy.
+            self.path.unlink(missing_ok=True)
+            with self.factory() as db:
+                db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.last_seen_at < now() - timedelta(days=1)))
+                db.commit()
+            self._beat()
+        except (SQLAlchemyError, OSError):
+            logger.error("worker_startup_unavailable")
+            # SQLAlchemy/driver exceptions may contain connection credentials.
+            # Let Docker restart an unhealthy worker without printing the exception.
+            raise SystemExit(1) from None
         self.thread.start()
         return self
 
@@ -64,8 +73,13 @@ class WorkerPulse:
             with self.factory() as db:
                 db.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.id == self.id))
                 db.commit()
+        except SQLAlchemyError:
+            logger.warning("worker_shutdown_heartbeat_unavailable")
         finally:
-            self.path.unlink(missing_ok=True)
+            try:
+                self.path.unlink(missing_ok=True)
+            except OSError:
+                logger.warning("worker_shutdown_probe_unavailable")
 
 
 def main():

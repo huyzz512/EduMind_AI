@@ -4,6 +4,10 @@
 
 /* All semantic colors are RGB channels to retain Tailwind opacity modifiers. */
 :root {
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 150ms;
+  --motion-normal: 250ms;
+  --motion-enter: 300ms;
   color-scheme: light;
   --font-sans: "Segoe UI", system-ui, sans-serif;
   --bg: 248 250 252;
@@ -194,3 +198,89 @@ button, input, textarea, select { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .edm-theme-toggle, .edm-search-shell, .edm-select-trigger { transition: none !important; }
 }
+
+/* Motion uses transforms/opacity; no permanent compositor layers on lists. */
+.edm-route-enter { animation: edm-fade var(--motion-normal) var(--motion-ease); }
+.edm-enter, .edm-stagger > * { animation: edm-enter var(--motion-enter) var(--motion-ease) backwards; }
+.edm-stagger > :nth-child(2) { animation-delay: 35ms; }
+.edm-stagger > :nth-child(3) { animation-delay: 70ms; }
+.edm-stagger > :nth-child(n+4) { animation-delay: 105ms; }
+:is(.btn-primary, .btn-secondary, .btn-quiet, .header-icon-btn, .nav-pill, .nav-pill-active, .edm-doc-tab, .edm-learning-tab, .edm-select-trigger, .edm-status) {
+  transition-property: transform, color, background-color, border-color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease);
+}
+@media (hover: hover) {
+  :is(.btn-primary, .btn-secondary, .header-icon-btn):hover:not(:disabled) { transform: translateY(-1px); }
+}
+:is(.btn-primary, .btn-secondary, .btn-quiet):active:not(:disabled) { transform: scale(.98); }
+.edm-status { gap: 6px; }
+.edm-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: edm-pulse 1.6s ease-in-out infinite; }
+.edm-skeleton { position: relative; overflow: hidden; isolation: isolate; }
+.edm-skeleton::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 25%, rgb(var(--surface) / .7) 50%, transparent 75%); animation: edm-shimmer 1.6s linear infinite; }
+.edm-flashcard-stage { perspective: 1400px; animation: edm-card-next var(--motion-enter) var(--motion-ease); }
+.edm-flashcard-stage[data-direction="previous"] { animation-name: edm-card-previous; }
+.edm-flashcard { display: grid; transform-style: preserve-3d; transition: transform var(--motion-enter) var(--motion-ease); }
+.edm-flashcard[data-flipped="true"] { transform: rotateY(180deg); }
+.edm-flashcard-face { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(0deg); }
+.edm-flashcard-back { transform: rotateY(180deg); }
+.edm-flashcard-hint { backface-visibility: hidden; }
+.edm-flashcard[data-flipped="true"] .edm-flashcard-hint { transform: rotateY(180deg); }
+.edm-mastery-track { margin-top: 8px; height: 6px; overflow: hidden; border-radius: 999px; background: rgb(var(--surface-3)); }
+.edm-mastery-fill { height: 100%; border-radius: inherit; background: rgb(var(--primary)); transform-origin: left; transition: transform var(--motion-enter) var(--motion-ease); }
+.edm-progress-fill { transform-origin: left; transition: transform var(--motion-enter) var(--motion-ease); }
+.edm-answer-correct { animation: edm-enter var(--motion-normal) var(--motion-ease); }
+.edm-answer-wrong { animation: edm-shake var(--motion-normal) var(--motion-ease); }
+.edm-quiz-success { position: relative; }
+.edm-quiz-success::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 2px solid rgb(var(--success)); border-radius: inherit; animation: edm-celebrate var(--motion-enter) var(--motion-ease) both; }
+.edm-chart-line { stroke-dasharray: 1; animation: edm-chart var(--motion-enter) var(--motion-ease); }
+.edm-distribution { transition: width var(--motion-enter) var(--motion-ease); }
+.edm-quiz-option[data-feedback="correct"] { border-color: rgb(var(--success)); background: rgb(var(--success-soft)); color: rgb(var(--text)); }
+.edm-quiz-option[data-feedback="wrong"] { border-color: rgb(var(--danger)); background: rgb(var(--danger-soft)); color: rgb(var(--text)); animation: edm-shake var(--motion-normal) var(--motion-ease); }
+.edm-pipeline-steps { display: flex; flex-wrap: wrap; gap: 12px; }
+.edm-pipeline-steps li { display: flex; align-items: center; gap: 8px; flex: 1 1 130px; font-size: 12px; color: rgb(var(--text-muted)); }
+.edm-step-dot { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border: 1px solid rgb(var(--border)); border-radius: 50%; }
+.edm-pipeline-steps [data-state="done"] { color: rgb(var(--success)); }
+.edm-pipeline-steps [data-state="running"] .edm-step-dot { color: rgb(var(--primary)); background: rgb(var(--primary-soft)); animation: edm-pulse 1.6s ease-in-out infinite; }
+.edm-mindmap .react-flow__node { transition: opacity var(--motion-normal) var(--motion-ease); }
+.edm-mindmap .react-flow__edge-path { transition: stroke var(--motion-fast), stroke-width var(--motion-fast), opacity var(--motion-normal); }
+@keyframes edm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes edm-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes edm-card-next { from { opacity: .4; transform: translateX(20px) rotateZ(.5deg); } to { opacity: 1; transform: translateX(0) rotateZ(0); } }
+@keyframes edm-card-previous { from { opacity: .4; transform: translateX(-20px) rotateZ(-.5deg); } to { opacity: 1; transform: translateX(0) rotateZ(0); } }
+@keyframes edm-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes edm-pulse { 50% { opacity: .45; } }
+@keyframes edm-shake { 25% { transform: translateX(-3px); } 60% { transform: translateX(3px); } }
+@keyframes edm-celebrate { from { opacity: .75; transform: scale(.985); } to { opacity: 0; transform: scale(1.02); } }
+@keyframes edm-chart { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Product Highlights: native modal drawers, source attention and focused study. */
+.edm-study-dialog { width: min(760px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid rgb(var(--border)); border-radius: 20px; background: rgb(var(--surface)); color: rgb(var(--text)); box-shadow: var(--shadow-popover); animation: edm-enter 250ms var(--motion-ease); }
+.edm-study-dialog::backdrop { background: rgb(7 13 25 / .35); animation: edm-fade 250ms var(--motion-ease); }
+.edm-evidence-drawer { position: fixed; inset: 8px; margin: 0 0 0 auto; width: min(880px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); height: calc(100dvh - 16px); animation: edm-drawer-in 250ms var(--motion-ease); }
+.edm-study-dialog[data-closing="true"] { animation: edm-dialog-out 250ms var(--motion-ease) both; pointer-events: none; }
+.edm-evidence-drawer[data-closing="true"] { animation-name: edm-drawer-out; }
+body:has(dialog[open]) { overflow: hidden; }
+.edm-reader-compact .reader-pane { width: 100%; flex-basis: 100%; }
+.edm-reader-compact .reader-workspace { min-height: 0; }
+.edm-reader-compact .reader-paper { min-height: 280px; height: min(60dvh, 620px); }
+.edm-reader-compact .edm-pdf-frame { min-height: 280px; height: 100%; }
+.edm-evidence-highlight { background: rgb(var(--warning-soft)); color: rgb(var(--text)); outline: 2px solid rgb(var(--warning)); border-radius: 3px; scroll-margin-block: 100px; animation: edm-reference-pulse 300ms var(--motion-ease) 2; }
+.edm-source-quote { overflow-wrap: anywhere; }
+.edm-floating-actions { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 4px; width: 336px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid rgb(var(--primary) / .35); border-radius: 14px; background: rgb(var(--surface)); box-shadow: var(--shadow-popover); animation: edm-enter 150ms var(--motion-ease); }
+.edm-floating-actions button { min-height: 44px; padding: 8px 12px; border-radius: 10px; text-align: left; font-size: 13px; color: rgb(var(--text)); transition: background-color 150ms var(--motion-ease); }
+.edm-floating-actions button:hover { background: rgb(var(--primary-soft)); }
+.edm-floating-actions button:disabled { opacity: .5; }
+.edm-focus-mode .edm-document-overview, .edm-focus-mode .edm-workspace-return { display: none; }
+.edm-mini-map { border: 1px solid rgb(var(--border)); border-radius: 10px; background: rgb(var(--surface)) !important; }
+.edm-bkt-weakest::after { content: ""; position: absolute; inset: -4px; border: 2px solid rgb(var(--danger)); border-radius: 20px; pointer-events: none; animation: edm-pulse 1.8s ease-in-out infinite; }
+@media (min-width: 1200px) { .edm-evidence-drawer { width: min(880px, 62vw); } }
+@media (max-width: 639px) { .edm-mini-map { bottom: 58px !important; } }
+@keyframes edm-drawer-in { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes edm-drawer-out { to { opacity: 0; transform: translateX(32px); } }
+@keyframes edm-dialog-out { to { opacity: 0; transform: translateY(8px); } }
+@keyframes edm-reference-pulse { 50% { outline-offset: 3px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
