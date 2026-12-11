@@ -1,0 +1,69 @@
+{
+  "fixture_version": "handover-07-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "cases": [
+    {
+      "id": "valid_alias",
+      "response": {
+        "claims": [
+          {
+            "claim_id": "c",
+            "text": "v = s / t",
+            "chunk_id": "c1"
+          }
+        ]
+      },
+      "expected": {
+        "restored": true
+      }
+    },
+    {
+      "id": "missing_alias",
+      "response": {
+        "claims": [
+          {
+            "claim_id": "c",
+            "text": "v = s / t"
+          }
+        ]
+      },
+      "expected": {
+        "error": "invalid_compact_reference"
+      }
+    },
+    {
+      "id": "unknown_alias",
+      "response": {
+        "claims": [
+          {
+            "claim_id": "c",
+            "text": "v = s / t",
+            "chunk_id": "c99"
+          }
+        ]
+      },
+      "expected": {
+        "error": "invalid_compact_reference"
+      }
+    },
+    {
+      "id": "duplicate_alias_value",
+      "response": {
+        "claims": [
+          {
+            "claim_id": "c",
+            "text": "v = s / t",
+            "chunk_id": [
+              "c1",
+              "c1"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "error": "invalid_compact_reference"
+      }
+    }
+  ]
+}

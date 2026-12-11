@@ -1,0 +1,614 @@
+{
+  "fixture_version": "handover-07-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "cases": [
+    {
+      "id": "cross_page_unicode",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "711dfadb5f2fbee3f17afaf8a5b8716108108804c8081c06cb7cb64bd5d6a118",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 2,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "🧪 Tế bào là đơn vị sống.",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "🧪 Tế bào là đơn vị sống.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 24
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          },
+          {
+            "page_number": 2,
+            "raw_text": "DNA mang thông tin di truyền.",
+            "blocks": [
+              {
+                "block_id": "p2-b0",
+                "page_number": 2,
+                "block_index": 0,
+                "text": "DNA mang thông tin di truyền.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 29
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "🧪 Tế bào là đơn vị sống.\n\nDNA mang thông tin di truyền.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 2,
+          "source_block_ids": [
+            "p1-b0",
+            "p2-b0"
+          ],
+          "source_spans": [
+            {
+              "block_id": "p1-b0",
+              "page_number": 1,
+              "raw_start": 0,
+              "raw_end": 24,
+              "chunk_start": 0,
+              "chunk_end": 24,
+              "mapping_status": "exact"
+            },
+            {
+              "block_id": "p2-b0",
+              "page_number": 2,
+              "raw_start": 0,
+              "raw_end": 29,
+              "chunk_start": 26,
+              "chunk_end": 55,
+              "mapping_status": "exact"
+            }
+          ],
+          "chunk_index": 0,
+          "token_count": 13,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "b2e272a65dd4ab5b6b182e7a035501ce722a193a9e8033dd8fb27a3284f691fa",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-cross_page_unicode",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "🧪 Tế bào là đơn vị sống.\n\nDNA mang thông tin di truyền.",
+        "chunk_start": 0,
+        "chunk_end": 55
+      },
+      "expected": {
+        "status": "valid_reference",
+        "pages": [
+          1,
+          2
+        ],
+        "mapping": [
+          "exact",
+          "exact"
+        ]
+      }
+    },
+    {
+      "id": "repeated_quote_wrong_offsets",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 1,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "Cell is a unit. Cell is a unit.",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "Cell is a unit. Cell is a unit.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 31
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Cell is a unit. Cell is a unit.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 8,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-repeated_quote_wrong_offsets",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "Cell is a unit.",
+        "chunk_start": 1,
+        "chunk_end": 16
+      },
+      "expected": {
+        "error": "invalid_evidence_quote"
+      }
+    },
+    {
+      "id": "repeated_quote_explicit_second",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 1,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "Cell is a unit. Cell is a unit.",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "Cell is a unit. Cell is a unit.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 31
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Cell is a unit. Cell is a unit.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 8,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-repeated_quote_explicit_second",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "Cell is a unit.",
+        "chunk_start": 16,
+        "chunk_end": 31
+      },
+      "expected": {
+        "status": "valid_reference",
+        "start": 16
+      }
+    },
+    {
+      "id": "unknown_after_normalization",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "e6887a5b620ea5a224cd5d96f758174bd4403173aab276858041ee30bdf8543f",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 1,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "Mạng máy tính",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "Mạng máy tính",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 16
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Mạng máy tính",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [
+            {
+              "block_id": "p1-b0",
+              "page_number": 1,
+              "raw_start": null,
+              "raw_end": null,
+              "chunk_start": 0,
+              "chunk_end": 13,
+              "mapping_status": "unknown"
+            }
+          ],
+          "chunk_index": 0,
+          "token_count": 3,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c3fad99de4c5b81235fea516f24bd488e4da8342348ddf9fa870d20d57ae6505",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-unknown_after_normalization",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "Mạng máy tính",
+        "chunk_start": 0,
+        "chunk_end": 13
+      },
+      "expected": {
+        "status": "valid_reference",
+        "mapping": [
+          "unknown"
+        ]
+      }
+    },
+    {
+      "id": "quote_mismatch",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 1,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "Cell is a unit. Cell is a unit.",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "Cell is a unit. Cell is a unit.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 31
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Cell is a unit. Cell is a unit.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 8,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "1163d46493fbe44cc96299ff1dd5b1fa3aa434d2cde466daf1c6d3a9a9a24e8d",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-quote_mismatch",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "Invented quote",
+        "chunk_start": 0,
+        "chunk_end": 14
+      },
+      "expected": {
+        "error": "invalid_evidence_quote"
+      }
+    },
+    {
+      "id": "unique_quote_offset_recovery",
+      "parsed_document": {
+        "schema_version": "0.1.0",
+        "document_id": "handover-07-synthetic",
+        "sha256": "711dfadb5f2fbee3f17afaf8a5b8716108108804c8081c06cb7cb64bd5d6a118",
+        "dataset_version": "handover-07-v1",
+        "pipeline_version": "0.1.0",
+        "parser_version": "synthetic-raw-v1",
+        "created_at": "2026-12-11T00:00:00Z",
+        "processing_config": {
+          "pipeline_version": "0.1.0",
+          "max_document_bytes": 52428800,
+          "max_pages": 500,
+          "ocr_enabled": false,
+          "chunk_size_tokens": 512,
+          "chunk_overlap_tokens": 64,
+          "llm_model": "gpt-6.1-sol",
+          "llm_timeout_seconds": 30.0,
+          "llm_max_retries": 2,
+          "embedding_model": "BAAI/bge-m3",
+          "embedding_batch_size": 8
+        },
+        "page_count": 2,
+        "pages": [
+          {
+            "page_number": 1,
+            "raw_text": "🧪 Tế bào là đơn vị sống.",
+            "blocks": [
+              {
+                "block_id": "p1-b0",
+                "page_number": 1,
+                "block_index": 0,
+                "text": "🧪 Tế bào là đơn vị sống.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 24
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          },
+          {
+            "page_number": 2,
+            "raw_text": "DNA mang thông tin di truyền.",
+            "blocks": [
+              {
+                "block_id": "p2-b0",
+                "page_number": 2,
+                "block_index": 0,
+                "text": "DNA mang thông tin di truyền.",
+                "bbox": null,
+                "raw_start": 0,
+                "raw_end": 29
+              }
+            ],
+            "needs_ocr": false,
+            "extraction_method": "text_layer",
+            "warnings": []
+          }
+        ],
+        "status": "parsed",
+        "warnings": []
+      },
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "🧪 Tế bào là đơn vị sống.\n\nDNA mang thông tin di truyền.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 2,
+          "source_block_ids": [
+            "p1-b0",
+            "p2-b0"
+          ],
+          "source_spans": [
+            {
+              "block_id": "p1-b0",
+              "page_number": 1,
+              "raw_start": 0,
+              "raw_end": 24,
+              "chunk_start": 0,
+              "chunk_end": 24,
+              "mapping_status": "exact"
+            },
+            {
+              "block_id": "p2-b0",
+              "page_number": 2,
+              "raw_start": 0,
+              "raw_end": 29,
+              "chunk_start": 26,
+              "chunk_end": 55,
+              "mapping_status": "exact"
+            }
+          ],
+          "chunk_index": 0,
+          "token_count": 13,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "b2e272a65dd4ab5b6b182e7a035501ce722a193a9e8033dd8fb27a3284f691fa",
+          "warnings": []
+        }
+      ],
+      "draft": {
+        "evidence_id": "e-unique_quote_offset_recovery",
+        "document_id": "handover-07-synthetic",
+        "source_chunk_id": "source-1",
+        "quote": "DNA mang thông tin di truyền.",
+        "chunk_start": 0,
+        "chunk_end": 29
+      },
+      "expected": {
+        "status": "valid_reference",
+        "pages": [
+          2,
+          2
+        ],
+        "start": 26
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "fixture_version": "handover-07-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "cases": [
+    {
+      "id": "vietnamese",
+      "file": "vietnamese.pdf",
+      "sha256": "f086fb99f39e49ebf54a8a877796aad66cfdc572be64b9175fe3484746187dac",
+      "expected": {
+        "needs_ocr": false,
+        "ocr_confidence": null,
+        "formula_accuracy": null,
+        "extraction_method": "text_layer"
+      }
+    },
+    {
+      "id": "formula",
+      "file": "formula.pdf",
+      "sha256": "9bda514583bcb8c1ac0c04482e3c4012d2bb6b64706549aa9715fa774e9dbeac",
+      "expected": {
+        "needs_ocr": false,
+        "ocr_confidence": null,
+        "formula_accuracy": null,
+        "extraction_method": "text_layer"
+      }
+    },
+    {
+      "id": "broken_font",
+      "file": "broken_font.pdf",
+      "sha256": "e2fcfc82e6f53012844964f60d1d76c1ab1c1deca6f90cda52fef735de37fb95",
+      "expected": {
+        "needs_ocr": false,
+        "ocr_confidence": null,
+        "formula_accuracy": null,
+        "extraction_method": "text_layer"
+      }
+    },
+    {
+      "id": "scan_no_text",
+      "file": "scan_no_text.pdf",
+      "sha256": "0860757c324b1c3a54458ab6fdedd70fabc97f32dfeaee176536f9de4548f0aa",
+      "expected": {
+        "needs_ocr": true,
+        "ocr_confidence": null,
+        "formula_accuracy": null,
+        "extraction_method": "none"
+      }
+    },
+    {
+      "id": "source_injection",
+      "file": "source_injection.pdf",
+      "sha256": "c62d13393790760bfdd058cef12fb45aa450c8e9b3ad7e391e08e9a60e31c490",
+      "expected": {
+        "needs_ocr": false,
+        "ocr_confidence": null,
+        "formula_accuracy": null,
+        "extraction_method": "text_layer"
+      }
+    }
+  ]
+}

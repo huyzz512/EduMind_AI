@@ -1,0 +1,932 @@
+{
+  "fixture_version": "handover-07-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "cases": [
+    {
+      "id": "formula_public_view",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "formula_public_view",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0?",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+            "evidence_ids": [
+              "e-formula"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+      },
+      "expected": {
+        "status": "accepted",
+        "reviewer": "injected_fixture"
+      }
+    },
+    {
+      "id": "answer_in_question",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "answer_in_question",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0? Gợi ý: v = s / t.",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+            "evidence_ids": [
+              "e-formula"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+      },
+      "expected": {
+        "status": "rejected",
+        "reason": "mcq_answer_leakage"
+      }
+    },
+    {
+      "id": "missing_evidence",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "missing_evidence",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0?",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+            "evidence_ids": [
+              "missing"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+      },
+      "expected": {
+        "status": "rejected",
+        "reason": "unknown_evidence_id"
+      }
+    },
+    {
+      "id": "stale_revision",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "stale_revision",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0?",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+            "evidence_ids": [
+              "e-formula"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expected": {
+        "status": "rejected",
+        "reason": "source_identity_mismatch"
+      }
+    },
+    {
+      "id": "unmeasured_semantics",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "unmeasured_semantics",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0?",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+            "evidence_ids": [
+              "e-formula"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+      },
+      "expected": {
+        "status": "needs_review",
+        "reason": "semantic_review_unavailable"
+      }
+    },
+    {
+      "id": "unsupported_distractor_rationale",
+      "chunks": [
+        {
+          "schema_version": "0.1.0",
+          "chunk_id": "source-1",
+          "document_id": "handover-07-synthetic",
+          "text": "Vận tốc được tính bằng v = s / t khi t > 0.",
+          "heading": null,
+          "section": null,
+          "page_from": 1,
+          "page_to": 1,
+          "source_block_ids": [
+            "p1-b0"
+          ],
+          "source_spans": [],
+          "chunk_index": 0,
+          "token_count": 14,
+          "dataset_version": "handover-07-v1",
+          "pipeline_version": "0.1.0",
+          "parser_version": "manual-v1",
+          "chunker_version": "structure-v1",
+          "tokenizer_version": "whitespace-v1",
+          "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "warnings": []
+        }
+      ],
+      "preparation": {
+        "identity": {
+          "contract_version": "2.0.0",
+          "pipeline_version": "2.0.0",
+          "document_id": "handover-07-synthetic",
+          "document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+          "chunking_version": "structure-v1",
+          "embedding_revision": "fixture-no-embedding",
+          "extraction_model": "handover-fixture",
+          "extraction_prompt_version": "knowledge-extraction-v5-openai"
+        },
+        "units": [
+          {
+            "contract_version": "2.0.0",
+            "unit": {
+              "schema_version": "0.1.0",
+              "knowledge_unit_id": "k-formula",
+              "concept_id": "motion-speed",
+              "concept_name": "Vận tốc",
+              "unit_type": "fact",
+              "content": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "topic": "motion",
+              "difficulty": "easy",
+              "evidence_ids": [
+                "e-formula"
+              ],
+              "source_chunk_ids": [
+                "source-1"
+              ],
+              "document_id": "handover-07-synthetic",
+              "extraction_model": "handover-fixture",
+              "prompt_version": "knowledge-extraction-v5-openai",
+              "validation_status": "valid",
+              "mode": "fixture_test",
+              "dataset_version": "handover-07-v1",
+              "pipeline_version": "2.0.0",
+              "relation": null,
+              "steps": [],
+              "warnings": []
+            },
+            "content_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "evidence": [
+          {
+            "contract_version": "2.0.0",
+            "reference": {
+              "schema_version": "0.1.0",
+              "evidence_id": "e-formula",
+              "document_id": "handover-07-synthetic",
+              "source_chunk_id": "source-1",
+              "quote": "Vận tốc được tính bằng v = s / t khi t > 0.",
+              "page_from": 1,
+              "page_to": 1,
+              "chunk_start": 0,
+              "chunk_end": 43,
+              "source_spans": [],
+              "reference_status": "valid_reference",
+              "relevance": "relevant_evidence",
+              "claim_status": "supported_claim",
+              "support_method": "exact_extractive"
+            },
+            "quote_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+          }
+        ],
+        "provider_runs": [],
+        "status": "ready"
+      },
+      "artifact": {
+        "contract_version": "2.0.0",
+        "artifact_id": "unsupported_distractor_rationale",
+        "document_id": "handover-07-synthetic",
+        "pipeline_version": "2.0.0",
+        "kind": "mcq",
+        "payload": {
+          "kind": "mcq",
+          "items": [
+            {
+              "item_id": "q-formula",
+              "blueprint_id": "b-formula",
+              "question": "Công thức nào tính vận tốc từ quãng đường s và thời gian t > 0?",
+              "options": [
+                {
+                  "option_id": "A",
+                  "text": "v = s / t"
+                },
+                {
+                  "option_id": "B",
+                  "text": "v = s * t"
+                },
+                {
+                  "option_id": "C",
+                  "text": "v = t / s"
+                },
+                {
+                  "option_id": "D",
+                  "text": "v = s + t"
+                }
+              ],
+              "correct_option_id": "A",
+              "explanation": "Phương án B sai vì thời gian luôn bằng không.",
+              "difficulty": "easy",
+              "cognitive_level": "apply",
+              "claim_ids": [
+                "claim-formula"
+              ]
+            }
+          ]
+        },
+        "claims": [
+          {
+            "claim_id": "claim-formula",
+            "text": "Phương án B sai vì thời gian luôn bằng không.",
+            "evidence_ids": [
+              "e-formula"
+            ]
+          }
+        ],
+        "model": "handover-fixture",
+        "prompt_version": "handover-fixture-v1",
+        "source_document_hash": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6"
+      },
+      "expected": {
+        "status": "rejected",
+        "reason": "claim_unsupported:claim-formula",
+        "reviewer": "injected_unsupported"
+      }
+    }
+  ]
+}

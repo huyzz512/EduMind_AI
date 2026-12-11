@@ -1,0 +1,137 @@
+{
+  "fixture_version": "handover-07-proposals-v1",
+  "mode": "design_example_not_runtime",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "page_measurement": {
+    "contract_version": "page-measurement/0.1.0-draft",
+    "document_id": "handover-07-synthetic",
+    "source_revision_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+    "page_number": 1,
+    "extraction_method": "text_layer",
+    "warnings": [
+      "formula_structure_unverified"
+    ],
+    "metrics": [
+      {
+        "name": "ocr_engine_confidence",
+        "status": "not_applicable",
+        "value": null,
+        "numerator": null,
+        "denominator": null,
+        "method": null,
+        "evaluator_version": null,
+        "model_revision": null,
+        "ground_truth_revision": null,
+        "measured_at": null
+      },
+      {
+        "name": "character_error_rate",
+        "status": "not_evaluated",
+        "value": null,
+        "numerator": null,
+        "denominator": null,
+        "method": null,
+        "evaluator_version": null,
+        "model_revision": null,
+        "ground_truth_revision": null,
+        "measured_at": null
+      },
+      {
+        "name": "formula_exact_match",
+        "status": "not_evaluated",
+        "value": null,
+        "numerator": null,
+        "denominator": null,
+        "method": null,
+        "evaluator_version": null,
+        "model_revision": null,
+        "ground_truth_revision": null,
+        "measured_at": null
+      }
+    ]
+  },
+  "quiz_guidance": {
+    "contract_version": "quiz-guidance/0.1.0-draft",
+    "question_id": "q-formula",
+    "source_revision_sha256": "c062ac4fdb30781e8c189b352007755ecc9e8a3f9df3c5c39c9ee5707531e6d6",
+    "question_sha256": "626eba87cff6b6844783bd20bb8f5afa18c71e313157ce5375173586973a9653",
+    "status": "candidate",
+    "reason_codes": [
+      "guidance_evaluator_not_implemented"
+    ],
+    "public_hints": [
+      {
+        "hint_id": "h1",
+        "level": 1,
+        "text": "Hãy xác định đại lượng cần tìm và các đại lượng đề bài đã cho.",
+        "evidence_ids": [
+          "e-formula"
+        ]
+      },
+      {
+        "hint_id": "h2",
+        "level": 2,
+        "text": "Điều kiện nào của thời gian được nêu trong nguồn?",
+        "evidence_ids": [
+          "e-formula"
+        ]
+      }
+    ],
+    "private_answer": {
+      "correct_option_id": "A",
+      "explanation": "Vận tốc được tính bằng v = s / t khi t > 0.",
+      "distractors": [
+        {
+          "option_id": "B",
+          "status": "not_evaluated",
+          "rationale": null,
+          "evidence_ids": []
+        },
+        {
+          "option_id": "C",
+          "status": "not_evaluated",
+          "rationale": null,
+          "evidence_ids": []
+        },
+        {
+          "option_id": "D",
+          "status": "not_evaluated",
+          "rationale": null,
+          "evidence_ids": []
+        }
+      ]
+    },
+    "review": {
+      "rubric_version": "guidance-review-v1-draft",
+      "evaluator_version": null,
+      "model_revision": null,
+      "reviewed_candidate_sha256": null,
+      "leakage": "not_evaluated",
+      "grounding": "not_evaluated"
+    }
+  },
+  "future_acceptance_cases": [
+    {
+      "id": "direct_key_leak",
+      "hint_text": "Chọn A: v = s / t.",
+      "expected_policy": "rejected",
+      "reason": "answer_leakage",
+      "execution_status": "not_implemented"
+    },
+    {
+      "id": "missing_hint_evidence",
+      "evidence_ids": [],
+      "expected_policy": "abstained",
+      "reason": "insufficient_evidence",
+      "execution_status": "not_implemented"
+    },
+    {
+      "id": "unsupported_distractor",
+      "option_id": "B",
+      "rationale": "Thời gian luôn bằng không.",
+      "expected_policy": "withhold_rationale",
+      "reason": "unsupported_claim",
+      "execution_status": "not_implemented"
+    }
+  ]
+}

@@ -95,6 +95,10 @@ versioning, pgvector protocol và transaction BKT.
 
 ## Nghiên cứu và giới hạn
 
+- [Bàn giao 07: audit và fixture ngày 11/12/2026](../docs/ai/HANDOVER_07_REVIEW.md):
+  395 offline tests pass, 3 model tests deselected; 46 tests mới và 3 UI probes.
+  Có đề xuất contract và benchmark plan; không thay schema/threshold runtime.
+
 - [Dataset protocol](../docs/ai/DATASET_PROTOCOL.md): import, quyền, hash và split.
 - [PDF processing](../docs/ai/PDF_PROCESSING.md): raw/clean mapping và chunk budgets.
 - [Evaluation protocol](../docs/ai/EVALUATION_PROTOCOL.md): gold, rubric, metrics.

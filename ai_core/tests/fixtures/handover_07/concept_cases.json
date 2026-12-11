@@ -1,0 +1,66 @@
+{
+  "fixture_version": "handover-07-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic content, permitted for repository tests; no private PDF.",
+  "cases": [
+    {
+      "id": "ambiguous_alias",
+      "registry": [
+        {
+          "concept_id": "java-language",
+          "concept_name": "Java language",
+          "normalized_name": "java language",
+          "aliases": [
+            "Java"
+          ],
+          "relationships": [],
+          "validation_status": "valid"
+        },
+        {
+          "concept_id": "java-island",
+          "concept_name": "Java island",
+          "normalized_name": "java island",
+          "aliases": [
+            "Java"
+          ],
+          "relationships": [],
+          "validation_status": "valid"
+        }
+      ],
+      "queries": [
+        "Java"
+      ],
+      "expected": {
+        "status": "needs_review",
+        "warning": "ambiguous_alias"
+      }
+    },
+    {
+      "id": "unicode_alias",
+      "registry": [],
+      "queries": [
+        "Tế bào",
+        "TẾ BÀO"
+      ],
+      "expected": {
+        "same_id": true
+      }
+    },
+    {
+      "id": "same_label_different_meaning",
+      "registry": [],
+      "queries": [
+        "Java",
+        "Java"
+      ],
+      "contexts": [
+        "Java is a programming language.",
+        "Java is an island."
+      ],
+      "expected": {
+        "same_id": true,
+        "limitation": "name_only_normalizer_has_no_sense_disambiguation"
+      }
+    }
+  ]
+}

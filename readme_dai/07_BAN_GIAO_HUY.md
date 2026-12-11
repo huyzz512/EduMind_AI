@@ -2,6 +2,10 @@
 
 [Mục lục](README.md). Bạn có thể sao chép phần sau dấu phân cách để gửi Huy. Phạm vi là Data & AI / Research Lead; phần web, DB, API, auth và triển khai vẫn do Đại phụ trách.
 
+Kết quả thực hiện ngày 11/12/2026: [báo cáo AI và fixture](../docs/ai/HANDOVER_07_REVIEW.md),
+[đề xuất contract](../docs/ai/HANDOVER_07_CONTRACT_PROPOSAL.md),
+[kế hoạch benchmark](../docs/ai/HANDOVER_07_BENCHMARK_PLAN.md).
+
 ---
 
 Bạn là **Phan Nhật Huy — Data & AI / Research Lead của EduMind AI**. Hãy rà soát phần AI do bạn phụ trách để phối hợp với Đại sau vòng Data-Centric UI và các module học tập nâng cao.
