@@ -1,4 +1,5 @@
 "use client";
+import { MotionNav } from "@/components/motion-nav";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -130,12 +131,12 @@ function ShellContent({children}:{children:React.ReactNode}) {
   };
   return <div className={`relative min-h-screen overflow-x-clip bg-bg font-sans text-fg ${focusMode ? "edm-focus-mode" : ""}`}>
     <a href="#main-content" className="edm-skip-link">Bỏ qua điều hướng</a>
-    <header hidden={focusMode} className="sticky top-0 z-50 border-b border-line/80 bg-surface/95 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-[64px] w-full max-w-6xl items-center gap-2 px-4 sm:px-5">
+    <header hidden={focusMode} className="edm-site-header sticky top-0 z-50 border-b border-line/80 bg-surface/95 backdrop-blur-xl">
+      <div className="mx-auto flex min-h-[56px] w-full max-w-6xl items-center gap-2 px-4 sm:px-5">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="EduMind AI – Trang chủ"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-md shadow-violet-500/20"><UiIcon name="brain" size={22}/></span><span className="whitespace-nowrap text-lg font-bold tracking-tight text-fg dark:text-white">EduMind <span className="text-violet-600 dark:text-violet-400">AI</span></span></Link>
-        <nav className="ml-1 hidden items-center gap-1 lg:flex" aria-label="Điều hướng">{token?<>{navItem("/","Trang chủ","home")}{navItem("/dashboard","Tổng quan","chart")}{navItem("/documents","Tài liệu","book")}{user?.role === "admin" && navItem("/admin","Quản trị","chart")}</>:null}</nav>
+        <MotionNav className="ml-1 hidden items-center gap-1 lg:flex" aria-label="Điều hướng">{token?<>{navItem("/","Trang chủ","home")}{navItem("/dashboard","Tổng quan","chart")}{navItem("/documents","Tài liệu","book")}{user?.role === "admin" && navItem("/admin","Quản trị","chart")}</>:null}</MotionNav>
         {token&&<div ref={searchBox} className="relative ml-auto hidden min-w-0 max-w-sm flex-1 items-center lg:flex">
-          <form className="edm-search-shell group flex w-full items-center gap-2" role="search" onSubmit={searchSubmit} onKeyDown={e=>{if(e.key==="Escape")setSearchOpen(false);}}><UiIcon name="search" size={17} className="shrink-0 text-muted"/><input autoComplete="off" aria-label="Tìm trong thư viện PDF" aria-expanded={searchOpen && !!search.trim()} aria-controls="edm-search-results" placeholder="Tìm tài liệu nhanh..." value={search} onFocus={()=>setSearchOpen(true)} onClick={() => { setPaletteInitialMode("documents"); setPaletteOpen(true); }} onChange={e=>{setSearch(e.target.value);setSearchOpen(true);}} className="edm-search-field w-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-muted"/><button type="submit" className="edm-search-submit" aria-label="Tìm tài liệu">Tìm</button></form>
+          <form className="edm-search-shell group flex w-full items-center gap-2" role="search" onSubmit={searchSubmit} onKeyDown={e=>{if(e.key==="Escape")setSearchOpen(false);}}><UiIcon name="search" size={17} className="shrink-0 text-muted"/><input autoComplete="off" aria-label="Tìm trong thư viện PDF" aria-expanded={searchOpen && !!search.trim()} aria-controls="edm-search-results" placeholder="Tìm tài liệu nhanh..." value={search} onFocus={()=>setSearchOpen(true)} onClick={() => { setPaletteInitialMode("documents"); setPaletteOpen(true); }} onChange={e=>{setSearch(e.target.value);setSearchOpen(true);}} className="edm-search-field w-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-muted"/><button type="submit" className="edm-search-submit" aria-label="Tìm tài liệu"><UiIcon name="search" size={15}/><span className="sr-only">Tìm</span></button></form>
           {searchOpen&&search.trim()&&<div id="edm-search-results" role="region" aria-label="Kết quả tìm tài liệu" className="edm-overlay-panel absolute inset-x-0 top-full z-50 mt-2 p-2">{hits.length?hits.map(d=><button key={d.id} type="button" onMouseDown={e=>e.preventDefault()} onClick={()=>{setSearch("");setSearchOpen(false);router.push(`/documents/${encodeURIComponent(d.id)}`);}} className="flex w-full items-center gap-2 truncate rounded-xl px-3 py-2.5 text-left text-xs hover:bg-primary-soft"><UiIcon name="file" size={15}/><span className="truncate">{d.original_filename}</span></button>):<p className="px-3 py-3 text-xs text-muted">Chưa tìm thấy tài liệu phù hợp.</p>}</div>}
         </div>}
         <div className={`${token?"ml-auto lg:ml-0":"ml-auto"} flex shrink-0 items-center gap-1.5 sm:gap-2`}>
@@ -166,7 +167,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
       <div><strong className="text-sm text-primary">Focus Studio</strong><p className="text-xs text-muted">Space: lật thẻ · 1–4: đáp án · ←/→: đánh giá thẻ / chuyển trang · Esc: thoát</p></div>
       <div className="flex gap-2"><button type="button" className="btn-secondary text-xs" onClick={() => setPaletteOpen(true)}>Tìm nhanh · ⌘/Ctrl K</button><button type="button" className="btn-secondary text-xs" onClick={() => setFocusMode(false)}>Thoát tập trung</button></div>
     </div>}
-    <main id="main-content" className={`min-w-0 mx-auto w-full ${focusMode ? "max-w-none px-3 py-4 sm:px-5" : "max-w-6xl px-4 py-5 sm:px-5 sm:py-6"}`}>{children}</main>
+    <main id="main-content" className={`min-w-0 mx-auto w-full ${focusMode ? "max-w-none px-3 py-4 sm:px-5" : "max-w-6xl px-4 py-3 sm:px-4"}`}>{children}</main>
     <footer hidden={focusMode} className="mt-12 border-t border-line/70 py-5 text-center text-xs text-muted dark:border-slate-800">EduMind AI · Không gian học tập cá nhân</footer>
     {paletteOpen && <CommandPalette documents={docs} initialMode={paletteInitialMode}/>}
     {evidence && <EvidenceDrawer/>}

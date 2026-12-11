@@ -1,4 +1,5 @@
 "use client";
+import { motionAllowed } from "@/lib/surface-motion";
 import { sourceDisplayText } from "@/lib/text";
 
 import { ContentReview } from "@/components/content-review";
@@ -308,8 +309,8 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
           if (isTypingTarget(event.target) || event.defaultPrevented) return;
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); rateAndAdvance(event.key === "ArrowRight"); }
         }}>
-          <div key={`stage:${activeCard.id}`} data-direction={direction} className="edm-flashcard-stage relative rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
-            {Math.abs(swipe) > 20 && <span className={`edm-swipe-label ${swipe > 0 ? "text-success" : "text-warning"}`} aria-hidden="true">{swipe > 0 ? "Đã nhớ →" : "← Chưa nhớ"}</span>}
+          <div key={`stage:${activeCard.id}`} data-direction={direction} data-dragging={swipe !== 0} className="edm-flashcard-stage relative rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
+            {Math.abs(swipe) > 8 && <span style={{ opacity: Math.min(1, Math.abs(swipe) / 90) }} className={`edm-swipe-label ${swipe > 0 ? "text-success" : "text-warning"}`} aria-hidden="true">{swipe > 0 ? "ĐÃ NHỚ" : "CẦN ÔN"}</span>}
             <div className="absolute left-4 top-4 z-10">
               <span className="rounded-full bg-surface-2/95 px-3 py-1.5 text-xs font-bold text-muted">{flipped ? "Mặt sau · Đáp án" : "Mặt trước · Câu hỏi"}</span>
             </div>
@@ -324,7 +325,8 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
             }} data-flipped={flipped}
               aria-label={`${flipped ? activeCard.payload.back : activeCard.payload.front}. ${flipped ? "Lật về câu hỏi" : "Lật xem câu trả lời"}`}
               onPointerDown={event => { if (!event.isPrimary || event.button !== 0) return; suppressClick.current = false; touchStart.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
-              onPointerMove={event => { if (!touchStart.current) return; const dx = event.clientX - touchStart.current.x, dy = event.clientY - touchStart.current.y; setSwipe(Math.abs(dx) > Math.abs(dy) * 1.5 ? dx : 0); }}
+              onPointerLeave={event => { event.currentTarget.style.setProperty("--tilt-x", "0deg"); event.currentTarget.style.setProperty("--tilt-y", "0deg"); }}
+              onPointerMove={event => { if (!touchStart.current) { if (event.pointerType === "mouse" && motionAllowed()) { const box = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty("--tilt-x", `${-((event.clientY-box.top)/box.height-.5)*5}deg`); event.currentTarget.style.setProperty("--tilt-y", `${((event.clientX-box.left)/box.width-.5)*5}deg`); } return; } const dx = event.clientX - touchStart.current.x, dy = event.clientY - touchStart.current.y; setSwipe(Math.abs(dx) > Math.abs(dy) * 1.5 ? dx : 0); }}
               onPointerCancel={() => { touchStart.current = null; setSwipe(0); }}
               onPointerUp={event => { const start = touchStart.current; touchStart.current = null; setSwipe(0); if (!start) return;
                 const dx = event.clientX - start.x, dy = event.clientY - start.y;

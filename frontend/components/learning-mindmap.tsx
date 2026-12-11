@@ -169,8 +169,9 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
       id: `${edge.source}-${edge.target}-${i}`,
       source: edge.source, target: edge.target,
       label: edge.label?.trim() || undefined,
-      type: "smoothstep",
+      type: "default",
       animated: false,
+      className: hovered === edge.source || hovered === edge.target || selectedId === edge.source || selectedId === edge.target ? "edm-energy-edge" : undefined,
       hidden: (hiddenIds.has(edge.source) || hiddenIds.has(edge.target)) && (settledHidden.has(edge.source) || settledHidden.has(edge.target)),
       style: { stroke: "rgb(var(--mindmap-edge))", strokeWidth: hovered === edge.source || hovered === edge.target ? 3.5 : 1.8,
         opacity: hiddenIds.has(edge.source) || hiddenIds.has(edge.target) ? 0 : hovered && hovered !== edge.source && hovered !== edge.target ? 0.3 : 1 },
@@ -178,7 +179,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
       markerEnd: { type: MarkerType.ArrowClosed, color: "rgb(var(--mindmap-edge))" },
     }));
     return { nodes: modelNodes, edges: modelEdges };
-  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements, positions]);
+  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements, positions, selectedId]);
 
   if (!meaningful.length) {
     return <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-5 py-8 text-center text-sm leading-7 text-muted dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">

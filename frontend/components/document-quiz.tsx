@@ -1,4 +1,5 @@
 "use client";
+import { spotlightPointer } from "@/lib/surface-motion";
 import { SocraticHints } from "@/components/socratic-hints";
 import { Celebration } from "@/components/celebration";
 
@@ -407,7 +408,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   });
 
   return (
-    <section className="panel space-y-4">
+    <section className="panel edm-compact-quiz space-y-4">
       <Celebration eventId={celebration}/>
       {(focusConcept || focusTopic) && <p className="soft-note">Luyện riêng chủ đề: {focusTopic || "Khái niệm đã chọn"}. Ngân hàng và phiên mới chỉ chọn câu khớp bộ lọc. <a className="font-semibold underline" href={`/documents/${encodeURIComponent(documentId)}/quiz`}>Bỏ lọc</a></p>}
       <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="graduation" size={24}/></span><div><p className="section-eyebrow">Thử sức với kiến thức</p><h2 className="section-title mt-1">Luyện tập trắc nghiệm</h2><p className="mt-1 text-sm text-muted dark:text-slate-300">Làm bài, xem đáp án và khám phá những chủ đề cần ôn thêm.</p></div></div>
@@ -485,7 +486,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
             <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {questionIndex + 1}: {readableSentence(q.question_text)}</legend>
             {session.status === "in_progress" && <SocraticHints key={q.item_id} question={readableSentence(q.question_text)}/>}
             {q.options.map((o, optionIndex) => (
-              <label key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
+              <label onPointerMove={spotlightPointer} data-spotlight key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
                 <input type="radio" name={q.item_id} value={o.option_id} className="sr-only" checked={answers[q.item_id]===o.option_id}
                   onChange={() => selectAnswer(q.item_id, o.option_id)} />
                 <span className="edm-option-keycap" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span><span>{cleanQuizOption(o.text)}</span>

@@ -189,15 +189,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   }
 
   return <><section id={compact ? undefined : "pdf-workspace"} className={`edm-reader ${compact ? "edm-reader-compact" : ""} overflow-hidden rounded-[26px] border border-line/80 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900`}>
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4 dark:border-slate-800">
-      <div><p className="section-eyebrow">Không gian học tập</p><h2 className="mt-1 text-lg font-bold tracking-tight text-fg dark:text-white">Đọc tài liệu & hỏi đáp</h2></div>
-      {!compact && <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary text-xs" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung</button><button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>
-        <UiIcon name="layers" size={16}/>{collapsed ? "Mở trợ lý" : "Thu gọn trợ lý"}
-      </button></div>}
-    </div>
-    <div ref={wrapRef} className="reader-workspace flex flex-col lg:flex-row" style={{ "--reader-width": collapsed ? "100%" : `${split}%` } as CSSProperties}>
-      <div className="reader-pane min-w-0 bg-surface-2/70 dark:bg-slate-950">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line/70 bg-surface px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="edm-reader-toolbar">
           <button title="Trang trước" className="reader-control" disabled={page<=1} onClick={()=>navigatePage(page-1)}><UiIcon name="arrow-left" size={16}/></button>
           <label className="flex items-center gap-2 text-xs text-muted dark:text-slate-300">Trang
             <input aria-label="Số trang" type="number" min={1} max={pageTotal} value={page} onChange={e=>navigatePage(Number(e.target.value))} className="w-14 rounded-lg border border-line bg-surface px-2 py-1.5 text-center text-sm font-semibold dark:border-slate-700 dark:bg-slate-800"/> / {pageTotal}
@@ -209,13 +201,15 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
           <button type="button" className="reader-control" title="Phóng to" aria-label="Phóng to PDF" onClick={()=>{setFitWidth(false);setZoom(v=>Math.min(maxZoom,v+10));}} disabled={!fitWidth && zoom===maxZoom}>+</button>
           <button type="button" className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition-colors ${fitWidth ? "border-primary/40 bg-primary-soft text-primary" : "border-line bg-surface text-fg hover:border-primary"}`} aria-pressed={fitWidth} title="Tự động căn PDF vừa chiều ngang" onClick={()=>setFitWidth(true)}>Vừa khung</button>
           <button type="button" className="ml-auto rounded-xl border border-primary/30 bg-primary-soft px-3 py-2 text-xs font-semibold text-primary dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300" onClick={()=>setShowText(v=>!v)}>{showText ? "PDF gốc" : "Đọc văn bản"}</button>
-        </div>
-        <div className="flex items-center gap-2 border-b border-line/70 bg-surface px-4 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="edm-reader-search">
           <UiIcon name="search" size={16} className="shrink-0 text-muted"/>
           <input aria-label="Tìm và tô sáng từ khóa trong văn bản trang" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-400" value={keyword} onChange={e=>{setKeyword(e.target.value);if(e.target.value) setShowText(true);}} placeholder="Tìm từ khóa, tô sáng nội dung..."/>
           {keyword && <button className="text-xs text-violet-600 hover:underline" onClick={()=>setKeyword("")}>Xóa</button>}
         </div>
-        {!compact && <p className="border-b border-line px-4 py-2 text-xs text-muted">Chọn “Đọc văn bản”, rồi bôi đen hơn 15 ký tự để tra cứu hoặc tạo ghi chú nhanh.</p>}
+          {!compact && <><button type="button" className="btn-quiet edm-compact-button" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)} title="Chế độ tập trung">Focus</button><button type="button" className="btn-secondary edm-compact-button" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}><UiIcon name="layers" size={14}/>{collapsed ? "Mở trợ lý" : "Thu gọn trợ lý"}</button></>}
+        </div>
+    <div ref={wrapRef} className="reader-workspace flex flex-col lg:flex-row" style={{ "--reader-width": collapsed ? "100%" : `${split}%` } as CSSProperties}>
+      <div className="reader-pane min-w-0 bg-surface-2/70 dark:bg-slate-950">
         <div className="reader-paper flex min-h-[480px] w-full min-w-0 items-stretch justify-center overflow-auto p-2 sm:p-3 lg:h-[min(82dvh,940px)]">
           {!showText && pdfUrl ? <iframe key={`${page}-${fitWidth ? "fit" : zoom}-${pdfUrl}`} src={`${pdfUrl}#page=${page}&${fitWidth ? "view=FitH" : `zoom=${zoom}`}&toolbar=0`} title="Trình đọc tài liệu PDF" className="edm-pdf-frame block h-[min(78dvh,900px)] min-h-[560px] w-full min-w-0 rounded-xl border border-line bg-white lg:h-full"/> :
             !showText && !pdfError ? <LoadingSkeleton label="Đang tải bản PDF..." className="min-h-60 w-full self-center"/> :

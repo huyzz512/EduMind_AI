@@ -27,6 +27,8 @@ Sửa đường dẫn theo máy. Không có biến này thì các test PostgreSQ
 
 **Mốc hồi quy đã ghi nhận trước đợt gom tài liệu (11/12/2026):** frontend 103 pass, backend 232 pass không skip, TypeScript/build pass; production UI với API fixture có 12 nhóm kiểm tra ở 390px/1440px, không runtime exception. Đây là kết quả của vòng triển khai trước, không phải tuyên bố chạy lại full suite cho lần sửa tài liệu này. Ảnh/JSON ở `tmp/advanced-ui-review/` là artifact cục bộ, không bảo đảm tồn tại trong checkout khác.
 
+**Vòng Compact Workspace / Motion:** frontend **105/105 pass**, TypeScript và build pass. Thêm kiểm tra tỷ lệ cache khi số liệu thiếu/rỗng, không biến provider cached tokens thành token tiết kiệm và giữ các control Reader/gesture. Production browser với API fixture/PDF hợp lệ qua 6 nhóm kiểm tra ở 390px/1440px, không runtime exception; header danh nghĩa 56px, toolbar Reader 42px (đo 43px gồm border), vùng đọc desktop 768px tại viewport cao 1000px. Artifact cục bộ: `tmp/compact-motion-review/`. Không sửa backend/AI Core, không gọi model thật và chưa benchmark FPS trên thiết bị thực.
+
 ## 2. Tiêu chí nghiệm thu thủ công
 
 | Luồng | Kết quả cần thấy |

@@ -51,3 +51,14 @@ Palette có phạm vi lệnh/tài liệu/hỏi tài liệu hiện tại; mở lu
 Motion dùng CSS/transitions, chủ yếu 150–300ms, curve `cubic-bezier(0.22, 1, 0.36, 1)`; pulse nguồn tổng 1,2 giây. Theme hỗ trợ View Transitions lan từ nút và fallback; confetti canvas ngắn khi Quiz ≥80% hoặc đạt mốc streak mới. Tôn trọng reduced motion.
 
 Menu trợ năng lưu tùy chọn dyslexia-friendly (font rõ, giãn chữ, dòng 1,85), tương phản cao, tiết kiệm dữ liệu. Data saver tắt motion, ưu tiên text và giảm batch/retrieval/cộng đồng theo cấu hình UI. Ghi chú, marks, SM-2 chưa đồng bộ nhiều máy; storage bị chặn phải báo/cho tiếp tục phiên phù hợp.
+
+## 5. Compact Workspace và motion nâng cao
+
+- Header chính 56px; thanh tài liệu gộp tên/metadata/trạng thái/làm mới, nối trực tiếp dải tab. Desktop có sticky header; mobile bố trí gọn theo chiều rộng và giữ tab cuộn ngang.
+- Reader bỏ tiêu đề lặp, gộp trang/zoom/tìm kiếm/trợ lý vào toolbar khoảng 42px trên desktop. Mobile giữ vùng chạm lớn và cuộn ngang toolbar; vùng PDF/text không bị thu nhỏ theo toàn bộ số nút.
+- Hero có aurora/dot grid; Live Preview cho thử 3 chế độ với **dữ liệu minh họa**, không gọi generation hay tạo điểm BKT giả cho người dùng.
+- Upload hỗ trợ kéo thả một PDF, dùng chung validation với chọn tệp. Glow khi drag, laser scan chỉ ở trạng thái upload/xử lý thực; stepper giữ 5 mốc, bổ sung beam SVG và particles theo hướng responsive.
+- Deck thêm 2 lớp thẻ trang trí, tilt bằng CSS variables khi hover chuột, stamp theo khoảng kéo và chuyển động trả thẻ khi thả. Tilt không cập nhật React state mỗi lần rê chuột.
+- Mindmap chỉ chạy stroke-dashoffset trên cạnh của nhánh hover/chọn; vẫn giữ evidence và smooth pan/zoom. Pill điều hướng dùng anchor/ARIA hiện hữu; spotlight trên Bento và đáp án không chặn click/focus.
+- Confetti có mảnh tròn/chữ nhật/ribbon, gravity/drag/bounce và thời gian chạy hữu hạn. Hiệu ứng tắt khi reduced motion hoặc data saver.
+- Admin hiển thị tỷ lệ **sự kiện cache / (cache + generation calls gồm retry)**; đây không phải tỷ lệ logical request. Provider cached input token là chỉ số riêng. API hiện chưa có token tiết kiệm đối chứng hoặc cache metrics theo job/tài liệu: badge V2 ghi chưa có số liệu/chưa đo, không suy ra từ budget hay cache hits.

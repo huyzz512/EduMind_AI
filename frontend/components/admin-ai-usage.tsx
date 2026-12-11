@@ -1,4 +1,5 @@
 "use client";
+import { TokenSavings } from "@/components/token-savings";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
@@ -42,6 +43,7 @@ export function AdminAIUsage() {
     </div>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {!totals ? <p role="status" className="text-sm text-muted">{busy ? "Đang đọc số liệu…" : "Chưa có báo cáo."}</p> : <>
+      <TokenSavings totals={totals}/>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[["Lượt gọi tạo nội dung", number(totals.generation_calls)],
           ["Lượt gọi thất bại", number(totals.failed_calls)],

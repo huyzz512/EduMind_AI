@@ -12,7 +12,7 @@ export function PipelineStepper({ job, report }: { job?: V2Job | null; report?: 
       <span className="edm-step-dot" aria-hidden="true">{states[step.id] === "done" ? "✓" : index + 1}</span>
       <span><strong className="block text-xs font-semibold">{step.label}</strong><span className="text-[11px] text-muted">{labels[states[step.id]]}</span></span>
       {index < DATA_STEPS.length - 1 && <span aria-hidden="true" className="edm-data-connector"
-        data-active={states[step.id] === "running" || states[DATA_STEPS[index + 1].id] === "running"}><i/><i/><i/></span>}
+        data-active={states[step.id] === "running" || states[DATA_STEPS[index + 1].id] === "running"}><svg className="edm-flow-beam edm-beam-horizontal" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false"><path d="M0 4H100"/><path className="edm-flow-beam-light" d="M0 4H100"/></svg><svg className="edm-flow-beam edm-beam-vertical" viewBox="0 0 8 100" preserveAspectRatio="none" focusable="false"><path d="M4 0V100"/><path className="edm-flow-beam-light" d="M4 0V100"/></svg><i/><i/><i/></span>}
     </li>)}
   </ol>;
 }

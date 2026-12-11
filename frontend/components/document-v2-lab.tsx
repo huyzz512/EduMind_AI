@@ -1,4 +1,5 @@
 "use client";
+import { TokenSavings } from "@/components/token-savings";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -275,6 +276,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
       <p className="section-eyebrow">Giai đoạn 4 · Thử nghiệm có kiểm soát</p>
       <h2 className="text-2xl font-bold text-fg">AI Pipeline v2</h2>
       <PipelineStepper job={current} report={qualityReport}/>
+      <TokenSavings/>
       {qualityReport && <><DataPreparationMetrics report={qualityReport}/>
         <ul className="space-y-1 text-xs text-muted">{Object.entries(qualityReport.warning_counts).map(([code,count])=><li key={code}>{qualityWarningLabel(code)} · {count} trang</li>)}</ul></>}
       {qualityError && <p role="alert" className="soft-note">{qualityError}</p>}

@@ -1,4 +1,5 @@
 "use client";
+import { LivePreview } from "@/components/live-preview";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -24,7 +25,7 @@ const workflow = [
 
 function GuestHome() {
   return <div className="space-y-7 sm:space-y-8">
-    <section className="edm-hero relative isolate overflow-hidden rounded-[26px] px-5 py-7 text-white sm:px-7 sm:py-9 lg:px-8 lg:py-10">
+    <section className="edm-hero edm-aurora-hero relative isolate overflow-hidden rounded-[26px] px-5 py-7 text-white sm:px-7 sm:py-9 lg:px-8 lg:py-10">
       <div aria-hidden="true" className="edm-hero-orbit pointer-events-none absolute -right-24 -top-40 h-[420px] w-[420px] rounded-full"/>
       <div className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
         <div className="max-w-2xl space-y-6">
@@ -34,14 +35,7 @@ function GuestHome() {
           <div className="flex flex-wrap gap-3"><Link href="/register" className="edm-hero-cta inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#352071] hover:bg-violet-100">Bắt đầu với PDF <UiIcon name="arrow-right" size={17}/></Link><Link href="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/45 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10">Đã có tài khoản</Link></div>
           <p className="text-xs leading-6 text-violet-100">Nội dung AI tạo ra được hiển thị kèm trạng thái kiểm định, không thay thế tài liệu gốc.</p>
         </div>
-        <div aria-hidden="true" className="hidden lg:block">
-          <div className="rotate-[2deg] rounded-[22px] border border-white/20 bg-white/10 p-4 backdrop-blur-sm">
-            <div className="rounded-2xl bg-white p-5 text-slate-900 shadow-lg">
-              <div className="flex items-center gap-3 border-b border-slate-200 pb-4"><span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-100 text-violet-700"><UiIcon name="file" size={20}/></span><div><p className="text-sm font-bold">Một tài liệu, nhiều cách học</p><p className="text-xs text-slate-600">Quy trình minh họa</p></div></div>
-              <div className="mt-4 space-y-2">{["Đọc PDF và xem đoạn nguồn", "Tóm tắt / Sơ đồ tư duy", "Quiz và theo dõi kiến thức"].map((step,i)=><div key={step} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3 text-sm"><span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-100 font-bold text-violet-700">{i+1}</span><span className="font-medium">{step}</span></div>)}</div>
-            </div>
-          </div>
-        </div>
+        <LivePreview/>
       </div>
     </section>
     <section aria-labelledby="how-it-works" className="space-y-6">
