@@ -6,11 +6,13 @@ import { useAuth } from "@/components/auth-provider";
 import { api, ApiError } from "@/lib/api";
 import { documentIdFromPath, type EvidenceTarget } from "@/lib/reader-navigation";
 import type { MasteryRecord } from "@/lib/types";
+import { DEFAULT_PREFERENCES, parsePreferences, PREFERENCES_KEY, type StudyPreferences } from "@/lib/study-preferences";
 
 type StudyContext = {
   documentId: string | null; focusMode: boolean; setFocusMode: (value: boolean) => void;
   evidence: EvidenceTarget | null; openEvidence: (target: EvidenceTarget) => void; closeEvidence: () => void;
   paletteOpen: boolean; setPaletteOpen: (value: boolean) => void;
+  preferences: StudyPreferences; setPreference: (key: keyof StudyPreferences, value: boolean) => void;
   mastery: MasteryRecord[]; masteryError: boolean; masteryLoading: boolean; refreshMastery: () => Promise<void>;
 };
 const StudyContext = createContext<StudyContext | null>(null);
@@ -22,6 +24,24 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   const [focusMode, setFocusMode] = useState(false);
   const [evidence, setEvidence] = useState<EvidenceTarget | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [preferences, setPreferences] = useState<StudyPreferences>(DEFAULT_PREFERENCES);
+  useEffect(() => {
+    const sync = () => { try { setPreferences(parsePreferences(localStorage.getItem(PREFERENCES_KEY))); } catch { /* Storage blocked. */ } };
+    sync(); window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.dyslexia = String(preferences.dyslexia);
+    root.dataset.contrast = String(preferences.contrast);
+    root.dataset.lowBandwidth = String(preferences.lowBandwidth);
+    window.dispatchEvent(new Event("edumind:display-changed"));
+  }, [preferences]);
+  const setPreference = useCallback((key: keyof StudyPreferences, enabled: boolean) => setPreferences(previous => {
+    const next = { ...previous, [key]: enabled };
+    try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next)); } catch { /* Session preferences still work. */ }
+    return next;
+  }), []);
   const [mastery, setMastery] = useState<MasteryRecord[]>([]);
   const [masteryError, setMasteryError] = useState(false);
   const [masteryLoading, setMasteryLoading] = useState(false);
@@ -67,8 +87,8 @@ export function StudyProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const closeEvidence = useCallback(() => setEvidence(null), []);
   const value = useMemo(() => ({ documentId, focusMode, setFocusMode, evidence, openEvidence, closeEvidence,
-    paletteOpen, setPaletteOpen, mastery, masteryLoading, masteryError, refreshMastery }),
-  [documentId, focusMode, evidence, openEvidence, closeEvidence, paletteOpen, mastery, masteryLoading, masteryError, refreshMastery]);
+    paletteOpen, setPaletteOpen, preferences, setPreference, mastery, masteryLoading, masteryError, refreshMastery }),
+  [documentId, focusMode, evidence, openEvidence, closeEvidence, paletteOpen, preferences, setPreference, mastery, masteryLoading, masteryError, refreshMastery]);
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;
 }
 

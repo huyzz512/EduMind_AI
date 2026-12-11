@@ -40,7 +40,7 @@ export function EvidenceDrawer() {
   }, [token, evidence, attempt, signOut]);
   if (!evidence) return null;
   const ref = references[selected];
-  const target = ref ? { page: ref.page_from, quote: ref.quote, chunkId: ref.source_chunk_id, nonce: selected + attempt } : evidence.source;
+  const target = ref ? { ...(ref.reader_target ?? { page: ref.page_from, quote: ref.quote, chunkId: ref.source_chunk_id }), nonce: selected + attempt } : evidence.source;
   return <StudyDialog title={evidence.title ?? "Dẫn chứng gốc · Split-View"} onClose={closeEvidence} drawer>
     {loading ? <LoadingSkeleton label="Đang tải dẫn chứng gốc..." className="min-h-48"/> : error ?
       <div role="alert" className="soft-note"><p>{error}</p><button type="button" className="btn-secondary mt-3" onClick={() => setAttempt(value => value + 1)}>Thử tải lại dẫn chứng</button></div> : doc && <>
@@ -50,7 +50,7 @@ export function EvidenceDrawer() {
       </div>}
       {!target && <p role="status" className="soft-note">Học liệu cũ chưa lưu tọa độ dẫn chứng. Bạn có thể đối chiếu PDF bên dưới; hệ thống không suy đoán trang hoặc trích dẫn.</p>}
       {target?.quote && <blockquote className="edm-source-quote rounded-xl border border-primary/30 bg-primary-soft p-4 text-sm leading-7" key={`${target.page}:${target.nonce ?? 0}`}>
-        <p className="mb-2 text-xs font-semibold text-primary">Đoạn nguồn · Trang {target.page}</p>{target.quote}
+        <p className="mb-2 text-xs font-semibold text-primary">Đoạn nguồn · Trang {ref?.page_from ?? target.page}{ref && ref.page_to !== ref.page_from ? `–${ref.page_to}` : ""}</p>{ref?.quote ?? target.quote}
       </blockquote>}
       <DocumentReader documentId={evidence.documentId} pages={pages} pageCount={doc.page_count} target={target} compact persistProgress={false}/>
     </>}

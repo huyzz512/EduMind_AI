@@ -16,7 +16,7 @@ test('Search uses accessible outer focus ring and leaves input with no duplicate
 test('Compact theme switch and illustrated moon icon preserve system preference until the user toggles', () => {
   const shell = src('components/site-shell.tsx'), ico=src('components/ui-icon.tsx');
   assert.match(shell, /window.localStorage.getItem\("edumind-theme"\)/);
-  assert.match(shell, /function toggleTheme\(\)/);
+  assert.match(shell, /function toggleTheme\(origin\?/);
   assert.match(shell, /aria-pressed=\{isDark\}/);
   assert.match(shell, /"moon-star"/);
   assert.match(ico, /"moon-star":/);

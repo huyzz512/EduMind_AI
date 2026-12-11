@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Background, MarkerType, MiniMap, Panel, ReactFlow } from "@xyflow/react";
 import type { Edge, Node, NodeChange, ReactFlowInstance } from "@xyflow/react";
-import { collapsedBranchNodes, mapConceptMastery, nodeMatchesSearch, prepareMindmap } from "@/lib/mindmap-display";
+import { collapsedBranchNodes, mapConceptMastery, masteryDisplayBand, nodeMatchesSearch, prepareMindmap } from "@/lib/mindmap-display";
 import { MasteryBar, useReducedMotion } from "@/components/motion-primitives";
 import { useStudy } from "@/components/study-provider";
 import { EvidenceButton } from "@/components/evidence-button";
@@ -25,7 +25,14 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   const [flow, setFlow] = useState<ReactFlowInstance | null>(null);
   const graphElement = useRef<HTMLDivElement>(null);
   const [measurements, setMeasurements] = useState<Record<string, { width: number; height: number }>>({});
+  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({});
   const onNodesChange = useCallback((changes: NodeChange[]) => {
+    const moved = changes.filter(change => change.type === "position" && change.position);
+    if (moved.length) setPositions(previous => {
+      const next = { ...previous };
+      for (const change of moved) if (change.type === "position" && change.position) next[change.id] = change.position;
+      return next;
+    });
     const dimensions = changes.filter(change => change.type === "dimensions" && change.dimensions);
     if (!dimensions.length) return;
     setMeasurements(previous => {
@@ -42,7 +49,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   }, []);
   const graphId = useId();
   const sourceKey = content.nodes.map(node => node.node_id).join("\0");
-  useEffect(() => { setCollapsed(new Set()); setHovered(null); setSelectedId(null); setQuery(""); }, [sourceKey]);
+  useEffect(() => { setPositions({}); setCollapsed(new Set()); setHovered(null); setSelectedId(null); setQuery(""); }, [sourceKey]);
   useEffect(() => {
     const update = () => setColorMode(document.documentElement.classList.contains("dark") ? "dark" : "light");
     update();
@@ -53,7 +60,8 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   const { nodes: meaningful, edges: supported, omitted } = useMemo(() => prepareMindmap(content), [content]);
   const linked = useMemo(() => new Set(supported.flatMap(e => [e.source, e.target])), [supported]);
   const hasConnections = supported.length > 0;
-  const heatmap = useMemo(() => mapConceptMastery(meaningful, study.mastery), [meaningful, study.mastery]);
+  const heatmap = useMemo(() => new Map([...mapConceptMastery(meaningful, study.mastery)].map(([id, record]) =>
+    [id, { ...record, category: masteryDisplayBand(record.value) }])), [meaningful, study.mastery]);
   const weakValues = [...heatmap.values()].filter(record => record.category === "weak").map(record => record.value);
   const lowest = weakValues.length ? Math.min(...weakValues) : null;
   const selected = meaningful.find(node => node.node_id === selectedId);
@@ -128,14 +136,14 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
         type: "default",
         initialWidth: 235, initialHeight: 150,
         measured: measurements[node.node_id],
-        position: { x: tier * 310, y: idx * 190 },
+        position: positions[node.node_id] ?? { x: tier * 310, y: idx * 190 },
         data: { label: <div className="space-y-2 text-left">
           <div className="flex items-center gap-3"><svg viewBox="0 0 40 40" width="38" height="38" className="shrink-0" aria-hidden="true">
             <circle cx="20" cy="20" r="16" fill="none" stroke="rgb(var(--border))" strokeWidth="3"/>
             {heatmap.has(node.node_id) && <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" strokeWidth="3" pathLength="100" strokeDasharray={`${heatmap.get(node.node_id)!.percent} 100`} transform="rotate(-90 20 20)"/>}
             <text x="20" y="24" textAnchor="middle" fontSize="10" fill="currentColor">{heatmap.get(node.node_id)?.percent ?? "?"}</text>
           </svg><span>{node.label}</span></div>
-          <span className="block text-[11px]">{heatmap.has(node.node_id) ? `${heatmap.get(node.node_id)!.percent}% · ${{ weak: "Chưa vững", medium: "Đang tiến bộ", strong: "Thành thạo" }[heatmap.get(node.node_id)!.category]}` : study.masteryLoading ? "Đang tải BKT..." : "Chưa có BKT"}</span>
+          <span className="block text-[11px]">{heatmap.has(node.node_id) ? `${heatmap.get(node.node_id)!.percent}% · ${{ weak: "Cần ôn gấp", medium: "Đang tiến bộ", strong: "Thành thạo" }[heatmap.get(node.node_id)!.category]}` : study.masteryLoading ? "Đang tải BKT..." : "Chưa có BKT"}</span>
           {docId && <Link className="nodrag nopan block rounded-lg border border-current/30 px-2 py-1.5 text-center text-[11px]" href={studyLink(docId, "quiz", { conceptId: node.concept_id, topic: node.label })} onClick={event => event.stopPropagation()}>Luyện ngay chủ đề này</Link>}
         </div> },
         className: `edm-bkt-node ${heatmap.get(node.node_id)?.category === "weak" && heatmap.get(node.node_id)?.value === lowest ? "edm-bkt-weakest" : ""}`,
@@ -170,7 +178,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
       markerEnd: { type: MarkerType.ArrowClosed, color: "rgb(var(--mindmap-edge))" },
     }));
     return { nodes: modelNodes, edges: modelEdges };
-  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements]);
+  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements, positions]);
 
   if (!meaningful.length) {
     return <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-5 py-8 text-center text-sm leading-7 text-muted dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
@@ -182,7 +190,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
     <label className="input-label" htmlFor={`${graphId}-search`}>Tìm nhanh node kiến thức</label>
     <input id={`${graphId}-search`} className="input-field" value={query} onChange={event => { setQuery(event.target.value); setCollapsed(new Set()); }} placeholder="Tìm theo tên khái niệm..." maxLength={150}/>
     {query && <p role="status" className="text-xs text-muted">{meaningful.filter(node => nodeMatchesSearch(node.label, query)).length} khái niệm khớp. Các node khác được làm mờ để giữ cấu trúc nguồn.</p>}
-    <p className="text-xs text-muted">BKT: Chưa vững · Đang tiến bộ · Thành thạo. Dấu ? là chưa có kết quả; phần trăm là mức ước lượng từ Quiz.</p>
+      <p className="text-xs text-muted">Màu hiển thị: Đỏ &lt;50% · Vàng 50–79% · Xanh ngọc ≥80%. Dấu ? là chưa có BKT. Kéo node để sắp xếp; kéo nền để di chuyển. Chỉ phân nhóm màu trên giao diện, không đổi chính sách BKT.</p>
     {study.masteryError && <p role="alert" className="soft-note">Chưa tải được BKT. <button type="button" className="font-semibold underline" onClick={() => void study.refreshMastery()}>Thử tải lại BKT</button></p>}
     {hasConnections && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Điều khiển sơ đồ">
       {collapsed.size > 0 && <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(new Set())}>Mở tất cả nhánh</button>}
@@ -190,7 +198,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
     {hasConnections ? <div ref={graphElement} id={graphId} className="edm-mindmap h-[440px] overflow-hidden rounded-2xl border border-primary/30 bg-surface dark:border-slate-700 dark:bg-slate-950">
       <ReactFlow onInit={setFlow} onNodesChange={onNodesChange} onNodeMouseEnter={(_, node) => setHovered(node.id)} onNodeMouseLeave={() => setHovered(null)}
         onNodeClick={(_, node) => { setSelectedId(node.id); void flow?.setCenter(node.position.x + 117, node.position.y + 70, { zoom: flow.getZoom(), duration: reduced ? 0 : 250 }); }}
-        colorMode={colorMode} nodes={graph.nodes} edges={graph.edges} nodesDraggable={false} nodesConnectable={false} fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.25} maxZoom={1.6}>
+        colorMode={colorMode} nodes={graph.nodes} edges={graph.edges} nodesDraggable nodesConnectable={false} fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.25} maxZoom={1.6}>
         <Background gap={22} color="rgb(var(--mindmap-grid))" />
         <MiniMap className="edm-mini-map" style={{ width: 96, height: 68 }} pannable zoomable ariaLabel="Bản đồ thu nhỏ" nodeColor="rgb(var(--primary))" maskColor="rgb(var(--surface-2) / .75)"/>
         <Panel position="bottom-left"><div className="flex gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Zoom sơ đồ">

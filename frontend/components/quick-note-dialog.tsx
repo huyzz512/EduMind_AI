@@ -5,11 +5,11 @@ import { useAuth } from "@/components/auth-provider";
 import { StudyDialog } from "@/components/study-dialog";
 import { saveQuickNote } from "@/lib/learning-local";
 
-export function QuickNoteDialog({ documentId, page, text, onClose, onSaved }: {
-  documentId: string; page: number; text: string; onClose: () => void; onSaved: () => void;
+export function QuickNoteDialog({ documentId, page, text, onClose, onSaved, initialKind = "note" }: {
+  documentId: string; page: number; text: string; onClose: () => void; onSaved: () => void; initialKind?: "note" | "flashcard";
 }) {
   const { user } = useAuth();
-  const [kind, setKind] = useState<"note" | "flashcard">("note");
+  const [kind, setKind] = useState<"note" | "flashcard">(initialKind);
   const [front, setFront] = useState("");
   const [back, setBack] = useState(text.slice(0, 2000));
   const [error, setError] = useState("");

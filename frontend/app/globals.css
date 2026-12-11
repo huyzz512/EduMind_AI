@@ -268,7 +268,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .edm-reader-compact .reader-workspace { min-height: 0; }
 .edm-reader-compact .reader-paper { min-height: 280px; height: min(60dvh, 620px); }
 .edm-reader-compact .edm-pdf-frame { min-height: 280px; height: 100%; }
-.edm-evidence-highlight { background: rgb(var(--warning-soft)); color: rgb(var(--text)); outline: 2px solid rgb(var(--warning)); border-radius: 3px; scroll-margin-block: 100px; animation: edm-reference-pulse 300ms var(--motion-ease) 2; }
+.edm-evidence-highlight { background: rgb(var(--primary-soft)); color: rgb(var(--text)); outline: 2px solid #8b5cf6; border-radius: 3px; scroll-margin-block: 100px; animation: edm-purple-ring 300ms var(--motion-ease) 4; }
 .edm-source-quote { overflow-wrap: anywhere; }
 .edm-floating-actions { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 4px; width: 336px; max-width: calc(100vw - 16px); padding: 6px; border: 1px solid rgb(var(--primary) / .35); border-radius: 14px; background: rgb(var(--surface)); box-shadow: var(--shadow-popover); animation: edm-enter 150ms var(--motion-ease); }
 .edm-floating-actions button { min-height: 44px; padding: 8px 12px; border-radius: 10px; text-align: left; font-size: 13px; color: rgb(var(--text)); transition: background-color 150ms var(--motion-ease); }
@@ -320,3 +320,30 @@ body:has(dialog[open]) { overflow: hidden; }
 @keyframes edm-data-flow-x { 0% { transform: translateX(-5px); opacity:0; } 20%,75% {opacity:1;} 100% { transform:translateX(18px); opacity:0; } }
 @keyframes edm-milestone { from { transform:scale(.85); opacity:.8; } to { transform:scale(1.3); opacity:0; } }
 @media(prefers-reduced-motion:reduce) { .edm-data-connector i { display:none !important; animation:none !important; } .edm-data-pipeline .edm-step-dot::after { animation:none !important; display:none; } .edm-page-quality { transition:none; transform:none !important; } }
+.edm-pomodoro { position: fixed; right: 16px; bottom: 16px; z-index: 45; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 14px; border: 1px solid rgb(var(--primary) / .4); border-radius: 18px; background: rgb(var(--surface)); box-shadow: var(--shadow-panel); }
+.edm-focus-mode main { padding-bottom: 110px; }
+.edm-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+.edm-bento-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.edm-activity-heatmap { display: grid; grid-template-rows: repeat(7, 24px); grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: column; gap: 3px; }
+.edm-activity-heatmap button { border: 1px solid rgb(var(--border)); border-radius: 4px; background: rgb(var(--surface-2)); }
+.edm-activity-heatmap button[data-level="1"] { background: #b6e9da; }
+.edm-activity-heatmap button[data-level="2"] { background: #63c7ab; }
+.edm-activity-heatmap button[data-level="3"] { background: #249a7e; }
+.edm-activity-heatmap button[data-level="4"] { background: #086d58; }
+.edm-activity-heatmap button:focus-visible, .edm-activity-heatmap button[aria-pressed="true"] { outline: 2px solid rgb(var(--primary)); outline-offset: 1px; }
+.edm-swipe-label { position: absolute; top: 65px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none; border: 2px solid currentColor; border-radius: 12px; padding: 8px 18px; font-weight: 700; background: rgb(var(--surface)); }
+.edm-evidence-highlight { background: rgb(var(--primary-soft)); color: rgb(var(--text)); outline: 2px solid #8b5cf6; animation: edm-purple-ring 300ms var(--motion-ease) 4; }
+@keyframes edm-purple-ring { 0%, 100% { box-shadow: 0 0 0 2px #8b5cf633; } 50% { box-shadow: 0 0 0 6px #8b5cf666, 0 0 18px #8b5cf666; } }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 1; }
+html[data-dyslexia="true"] :is(body, .font-sans) { font-family: Arial, Verdana, sans-serif; letter-spacing: .035em; word-spacing: .08em; }
+html[data-dyslexia="true"] :is(p, li, label, .edm-book-text, .edm-quiz-option, input, textarea) { line-height: 1.85 !important; }
+html[data-contrast="true"] { --text: 8 12 22; --text-muted: 40 45 58; --border: 73 79 96; --primary: 78 22 167; }
+html.dark[data-contrast="true"] { --text: 255 255 255; --text-muted: 226 232 240; --border: 185 194 210; --primary: 216 180 254; }
+html[data-contrast="true"] :is(.text-muted, .text-fg, p, label, legend, summary) { color: rgb(var(--text)); }
+html[data-contrast="true"] :is(button, input, textarea, .saas-card, .subtle-card) { border-color: rgb(var(--border)); }
+html[data-low-bandwidth="true"] *, html[data-low-bandwidth="true"] *::before, html[data-low-bandwidth="true"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+html[data-low-bandwidth="true"] .edm-confetti { display: none; }
+@media (min-width: 1024px) { .edm-bento-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); } }
+@media (max-width: 440px) { header a[aria-label="EduMind AI – Trang chủ"] > span:last-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { .edm-evidence-highlight { animation: none !important; } .edm-confetti { display: none; } }

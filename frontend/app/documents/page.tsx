@@ -10,6 +10,8 @@ import { ErrorMessage } from "@/components/error-message";
 import { StatusBadge } from "@/components/status-badge";
 import { UiIcon } from "@/components/ui-icon";
 import { SelectField } from "@/components/select-field";
+import { CommunityLibrary } from "@/components/community-library";
+import { useStudy } from "@/components/study-provider";
 import { documentMatchesStatus } from "@/lib/document-filters";
 import type { DocumentItem } from "@/lib/types";
 
@@ -18,6 +20,8 @@ const MAX_CLIENT_FILE_BYTES = 15 * 1024 * 1024;
 function DocumentsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const community = searchParams.get("library") === "community";
+  const { preferences } = useStudy();
   const { token, user, signOut } = useAuth();
   const fileInput = useRef<HTMLInputElement | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
@@ -25,7 +29,7 @@ function DocumentsContent() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState<"az" | "za">("az");
   const [page, setPage] = useState(1);
-  const pageSize = 8;
+  const pageSize = preferences.lowBandwidth ? 4 : 8;
   useEffect(() => { setSearch(searchParams.get("search") ?? ""); }, [searchParams]);
   function commitSearch(value: string) {
     setSearch(value); setPage(1);
@@ -103,7 +107,8 @@ function DocumentsContent() {
           <div><input aria-label="Chọn PDF để tải lên" ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={upload} disabled={uploading}/><button type="button" className="btn-primary" onClick={()=>fileInput.current?.click()} disabled={uploading}><UiIcon name="upload" size={19}/>{uploading ? "Đang tải tài liệu..." : "Tải tài liệu PDF"}</button></div>
         </div>
       </section>
-      <section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Thống kê tài liệu">
+      <nav className="flex flex-wrap gap-2" aria-label="Chọn thư viện"><button type="button" className="btn-secondary" aria-pressed={!community} onClick={() => router.replace("/documents", { scroll: false })}>Tài liệu của tôi</button><button type="button" className="btn-secondary" aria-pressed={community} onClick={() => router.replace("/documents?library=community", { scroll: false })}>Thư viện cộng đồng</button></nav>
+      {community ? <CommunityLibrary/> : <><section className="grid grid-cols-3 gap-2 sm:gap-4" aria-label="Thống kê tài liệu">
         {[
           {icon:"book" as const, label:"Tổng tài liệu", value:documents.length, tone:"bg-info-soft text-info"},
           {icon:"check" as const, label:"Sẵn sàng học", value:completed, tone:"bg-primary-soft text-primary"},
@@ -134,6 +139,7 @@ function DocumentsContent() {
           <div key={`${page}:${search}:${statusFilter}:${sortOrder}`} className="edm-stagger grid gap-3 sm:grid-cols-2">{visible.map(document=><Link key={document.id} href={`/documents/${encodeURIComponent(document.id)}`} className="edm-document-card group flex items-start gap-4"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><UiIcon name="file" size={27}/></span><div className="min-w-0 flex-1"><h3 className="break-words text-sm font-bold leading-6 text-fg">{document.original_filename}</h3><div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-muted">{document.page_count ?? "—"} trang</span><StatusBadge status={document.status}/></div></div><UiIcon name="chevron-right" size={19} className="mt-3 shrink-0 text-muted transition-transform group-hover:translate-x-1 group-hover:text-primary"/></Link>)}</div>}
         {totalPages > 1 && <nav aria-label="Phân trang tài liệu" className="flex items-center justify-center gap-3"><button type="button" className="btn-secondary text-xs" disabled={page <= 1} onClick={()=>setPage(p=>Math.max(1,p-1))}>Trang trước</button><span className="text-sm text-muted dark:text-slate-300">Trang {Math.min(page,totalPages)}/{totalPages}</span><button type="button" className="btn-secondary text-xs" disabled={page >= totalPages} onClick={()=>setPage(p=>Math.min(totalPages,p+1))}>Trang sau</button></nav>}
       </section>
+      </>}
     </div>
   );
 }

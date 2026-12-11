@@ -46,7 +46,7 @@ test('Caps each paid batch, permits controlled additions, and never accepts need
   assert.match(code, /MAX_ATTEMPTS_PER_BATCH = 12/);
   assert.match(code, /ADDITIONAL_CARDS_PER_BATCH = 5/);
   assert.match(code, /requestedCards = remainingForInitialDeck \|\| ADDITIONAL_CARDS_PER_BATCH/);
-  assert.match(code, /attempts < limit && newCards < requestedCards && !stopRef\.current/);
+  assert.match(code, /attempts < limit && newCards < requestedCards && newCards < batchCards && !stopRef\.current/);
   assert.match(code, /result\.status === "accepted"/);
   assert.match(code, /caught\.status === 409 \|\| caught\.status === 422/);
   assert.match(code, /noGrowth >= 3/);

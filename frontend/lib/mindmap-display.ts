@@ -69,6 +69,10 @@ export function collapsedBranchNodes(edges: { source: string; target: string }[]
 }
 
 export type NodeMastery = { value: number; percent: number; category: "weak" | "medium" | "strong" };
+/** Presentation bands requested by the product; server categories and BKT parameters are untouched. */
+export function masteryDisplayBand(value: number): "weak" | "medium" | "strong" {
+  return value < .5 ? "weak" : value < .8 ? "medium" : "strong";
+}
 /** Uses the server category verbatim. Missing/invalid observations remain unknown, never 0%. */
 export function mapConceptMastery(nodes: { node_id: string; concept_id: string }[], records: MasteryRecord[]): Map<string, NodeMastery> {
   const byConcept = new Map(records.filter(record => typeof record.mastery === "number" && Number.isFinite(record.mastery)

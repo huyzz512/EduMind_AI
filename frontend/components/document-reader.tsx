@@ -7,10 +7,13 @@ import { UiIcon } from "@/components/ui-icon";
 import { LoadingSkeleton, useReducedMotion } from "@/components/motion-primitives";
 import { api, ApiError } from "@/lib/api";
 import { saveReadingProgress, saveRecentQuestion } from "@/lib/learning-local";
-import { quoteRange, readerPageFromSearch, type ReaderTarget } from "@/lib/reader-navigation";
+import { readerQuoteRange, readerPageFromSearch, type ReaderTarget } from "@/lib/reader-navigation";
 import { useStudy } from "@/components/study-provider";
 import { QuickNoteDialog } from "@/components/quick-note-dialog";
 import { PersonalNotes } from "@/components/personal-notes";
+import { createPortal } from "react-dom";
+import { TypingText } from "@/components/typing-text";
+import { learningErrorMessage } from "@/lib/topic-suggestions";
 import { isTypingTarget } from "@/lib/study-shortcuts";
 import type { DocumentPage, RetrievalSearchResponse } from "@/lib/types";
 
@@ -30,7 +33,8 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   documentId: string; pages: DocumentPage[]; pageCount: number | null; target?: ReaderTarget; compact?: boolean; persistProgress?: boolean;
 }) {
   const { token, user, signOut } = useAuth();
-  const { openEvidence, focusMode } = useStudy();
+  const { openEvidence, focusMode, setFocusMode, preferences } = useStudy();
+  const [responseStyle, setResponseStyle] = useState<"answer" | "explain" | "example" | "socratic">("answer");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -48,7 +52,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   const [pdfAttempt, setPdfAttempt] = useState(0);
   const reduced = useReducedMotion();
   const [collapsed, setCollapsed] = useState(compact);
-  const [selection, setSelection] = useState<{ text: string; page: number; top: number; left: number } | null>(null);
+  const [selection, setSelection] = useState<{ text: string; page: number; top: number; left: number; above: boolean } | null>(null);
   const [noteDraft, setNoteDraft] = useState<{ text: string; page: number } | null>(null);
   const [noteNotice, setNoteNotice] = useState("");
   const textArticle = useRef<HTMLElement>(null);
@@ -61,8 +65,10 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   const active = pages.find(p => p.page_number === page);
   const rawText = active?.raw_text || "";
   const cleanedText = active?.cleaned_text || rawText;
-  const sourceText = target?.quote && quoteRange(rawText, target.quote) ? rawText : cleanedText;
-  const citation = target?.page === page && target.quote ? quoteRange(sourceText, target.quote) : null;
+  const sourceText = target?.quote && (target.rawStart !== undefined || target.rawEnd !== undefined || readerQuoteRange(rawText, target)) ? rawText : cleanedText;
+  const needsPdf = !preferences.lowBandwidth || !showText;
+  useEffect(() => { if (preferences.lowBandwidth) setShowText(true); }, [preferences.lowBandwidth]);
+  const citation = target?.page === page && target.quote ? readerQuoteRange(sourceText, target) : null;
 
   useEffect(() => {
     if (!target) return;
@@ -89,8 +95,9 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
         || !textArticle.current.contains(selected.focusNode) || selected.toString().trim().length <= 15) { setSelection(null); return; }
       const bounds = selected.getRangeAt(0).getBoundingClientRect();
       if (bounds.bottom < 0 || bounds.top > innerHeight) { setSelection(null); return; }
-      setSelection({ text: selected.toString().trim().slice(0, 1000), page,
-        top: Math.max(8, Math.min(innerHeight - 112, bounds.bottom + 8)), left: Math.max(8, Math.min(innerWidth - 352, bounds.left)) });
+      const above = bounds.top >= 216;
+      setSelection({ text: selected.toString().trim().slice(0, 1000), page, above,
+        top: above ? bounds.top - 8 : Math.max(8, Math.min(innerHeight - 208, bounds.bottom + 8)), left: Math.max(8, Math.min(innerWidth - 352, bounds.left)) });
     };
     document.addEventListener("selectionchange", update); window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
@@ -98,7 +105,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   }, [showText, compact, page]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !needsPdf) return;
     const controller = new AbortController();
     let temporaryUrl: string | null = null;
     setPdfError(null);
@@ -109,7 +116,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
       setPdfUrl(temporaryUrl);
     }).catch(e => { if (!controller.signal.aborted) setPdfError(e instanceof Error ? e.message : "Không mở được PDF gốc."); });
     return () => { controller.abort(); if (temporaryUrl) URL.revokeObjectURL(temporaryUrl); };
-  }, [token, documentId, pdfAttempt]);
+  }, [token, documentId, pdfAttempt, needsPdf]);
 
   useEffect(() => {
     // Restore reading progress from this device, not a fabricated backend percentage.
@@ -149,7 +156,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", stop, { once: true });
   }
-  async function ask(event?: FormEvent<HTMLFormElement>, suggestion?: string, sourceOnly = false) {
+  async function ask(event?: FormEvent<HTMLFormElement>, suggestion?: string, sourceOnly = false, style = responseStyle) {
     event?.preventDefault();
     const q = (suggestion ?? question).trim();
     if (!token || !q || busy || pages.length === 0) return;
@@ -160,7 +167,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
     try {
       if (useRealAi && !sourceOnly) {
         // The backend refuses fixture models and validates all cited chunk IDs.
-        const result = await api.answerQuestion(token, documentId, q, controller.signal);
+        const result = await api.answerQuestion(token, documentId, q, controller.signal, style);
         if (controller.signal.aborted) return;
         setMessages(old => [...old, { id: ++nextId.current, role: "assistant",
           text: result.answer, passages: result.context.passages, trial: false }]);
@@ -177,16 +184,16 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
       if (controller.signal.aborted) return;
       if (err instanceof ApiError && err.status === 401) { signOut(); return; }
       setFailedQuestion(q);
-      setError(err instanceof Error ? err.message : "Không thể tìm kiếm nội dung PDF.");
+      setError(learningErrorMessage(err, "Không thể tìm kiếm nội dung PDF."));
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
 
   return <><section id={compact ? undefined : "pdf-workspace"} className={`edm-reader ${compact ? "edm-reader-compact" : ""} overflow-hidden rounded-[26px] border border-line/80 bg-surface shadow-sm dark:border-slate-800 dark:bg-slate-900`}>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-5 py-4 dark:border-slate-800">
       <div><p className="section-eyebrow">Không gian học tập</p><h2 className="mt-1 text-lg font-bold tracking-tight text-fg dark:text-white">Đọc tài liệu & hỏi đáp</h2></div>
-      {!compact && <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>
+      {!compact && <div className="flex flex-wrap gap-2"><button type="button" className="btn-secondary text-xs" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung</button><button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>
         <UiIcon name="layers" size={16}/>{collapsed ? "Mở trợ lý" : "Thu gọn trợ lý"}
-      </button>}
+      </button></div>}
     </div>
     <div ref={wrapRef} className="reader-workspace flex flex-col lg:flex-row" style={{ "--reader-width": collapsed ? "100%" : `${split}%` } as CSSProperties}>
       <div className="reader-pane min-w-0 bg-surface-2/70 dark:bg-slate-950">
@@ -231,7 +238,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
             {messages.length===0 && <div className="rounded-2xl border border-primary/20 bg-primary-soft/70 p-4 text-sm leading-7 text-fg dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-slate-200"><p className="font-bold text-primary dark:text-violet-300">Bạn muốn tìm hiểu điều gì?</p>Hỏi một câu về tài liệu. Mình sẽ tìm những đoạn liên quan và cho biết chúng nằm ở trang nào.</div>}
             {messages.map(message => <div key={message.id} className={`edm-enter flex ${message.role==="user"?"justify-end":"justify-start"}`}>
               <div className={`max-w-[95%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role==="user"?"rounded-tr-sm bg-violet-600 text-white":"rounded-tl-sm bg-surface-2 text-fg dark:bg-slate-800 dark:text-slate-100"}`}>
-                <p className="whitespace-pre-wrap">{message.text}</p>
+                <p className="whitespace-pre-wrap">{message.role === "assistant" ? <TypingText text={message.text}/> : message.text}</p>
                 {message.passages?.map(p => <div key={p.chunk.chunk_id} className="mt-3 rounded-xl border border-white/60 bg-surface p-3 text-fg dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                   <button type="button" onClick={()=>{navigatePage(p.chunk.page_from); openEvidence({documentId, source:{page:p.chunk.page_from,quote:p.chunk.text,chunkId:p.chunk.chunk_id}});}} className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary hover:bg-violet-100 dark:bg-violet-500/15 dark:text-violet-300"><UiIcon name="bookmark" size={13}/> Trích từ trang {p.chunk.page_from}{p.chunk.page_to!==p.chunk.page_from?`–${p.chunk.page_to}`:""}</button>
                   <p className="line-clamp-6 whitespace-pre-wrap text-xs leading-6">{p.chunk.text}</p>
@@ -244,6 +251,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
             <div ref={conversationEnd}/>
           </div>
           <div className="sticky bottom-0 border-t border-line bg-surface/95 p-4 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+            {responseStyle !== "answer" && <p className="mb-2 text-xs text-primary">Cách trả lời: {{ explain: "Giải thích dễ hiểu", example: "Ví dụ trong tài liệu", socratic: "Hỏi gợi mở" }[responseStyle]}. <button type="button" className="underline" onClick={() => setResponseStyle("answer")}>Trở lại hỏi đáp</button></p>}
             <label className="mb-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-muted dark:text-slate-300">
               <input type="checkbox" checked={useRealAi} onChange={e=>setUseRealAi(e.target.checked)} className="mt-1 accent-violet-600"/>
               <span>Hỏi OpenAI bằng nguồn từ PDF (gửi đoạn trích tới dịch vụ AI bên ngoài; có thể phát sinh chi phí). Chỉ hoạt động khi đã cấu hình model thật.</span>
@@ -260,11 +268,15 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
       </>}
     </div>
   </section>
-    {selection && !noteDraft && <div className="edm-floating-actions" style={{ top: selection.top, left: selection.left }} role="toolbar" aria-label="Thao tác với văn bản đã chọn" onPointerDown={event => event.preventDefault()}>
-      <button type="button" disabled={busy} onClick={() => { const text = selection.text; window.getSelection()?.removeAllRanges(); setCollapsed(false); setSelection(null); void ask(undefined, text, true); }}>Tra cứu ngữ cảnh liên quan</button>
-      <button type="button" onClick={() => { setNoteDraft({ text: selection.text, page: selection.page }); window.getSelection()?.removeAllRanges(); setSelection(null); }}>Tạo ghi chú / thẻ ôn nhanh</button>
-    </div>}
-    {noteDraft && <QuickNoteDialog documentId={documentId} page={noteDraft.page} text={noteDraft.text} onClose={() => setNoteDraft(null)} onSaved={() => setNoteNotice("Đã lưu ghi chú / thẻ tự tạo trên thiết bị này.")}/>}
+    {selection && !noteDraft && createPortal(<div className="edm-floating-actions" style={{ top: selection.top, left: selection.left, translate: selection.above ? "0 -100%" : undefined }} role="toolbar" aria-label="Thao tác với văn bản đã chọn" onPointerDown={event => event.preventDefault()}>
+      {([{ style: "explain", label: "Giải thích dễ hiểu" }, { style: "example", label: "Cho ví dụ thực tế" }, { style: "socratic", label: "Hỏi gợi mở (Socratic)" }] as const).map(action => <button key={action.style} type="button" disabled={busy} onClick={() => {
+        const text = selection.text; window.getSelection()?.removeAllRanges(); setCollapsed(false); setSelection(null); setResponseStyle(action.style);
+        if (useRealAi) void ask(undefined, text, false, action.style);
+        else { setQuestion(text); setNoteNotice("Đã đưa đoạn chọn sang trợ lý. Bật đồng ý gửi nguồn tới OpenAI rồi nhấn Gửi để nhận phản hồi AI."); }
+      }}>{action.label}</button>)}
+      <button type="button" onClick={() => { setNoteDraft({ text: selection.text, page: selection.page }); window.getSelection()?.removeAllRanges(); setSelection(null); }}>Tạo thẻ ghi nhớ</button>
+    </div>, document.body)}
+    {noteDraft && <QuickNoteDialog documentId={documentId} page={noteDraft.page} text={noteDraft.text} initialKind="flashcard" onClose={() => setNoteDraft(null)} onSaved={() => setNoteNotice("Đã lưu ghi chú / thẻ tự tạo trên thiết bị này.")}/>}
     {noteNotice && <p role="status" className="soft-note mt-3">{noteNotice}</p>}
     {!compact && <div className="mt-4"><PersonalNotes documentId={documentId}/></div>}
   </>;

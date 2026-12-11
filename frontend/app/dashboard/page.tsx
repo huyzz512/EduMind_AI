@@ -5,6 +5,8 @@ import { AuthGuard } from "@/components/auth-guard";
 import { useAuth } from "@/components/auth-provider";
 import { CountUp, MasteryBar } from "@/components/motion-primitives";
 import { PriorityReview } from "@/components/priority-review";
+import { ActivityBento } from "@/components/activity-bento";
+import { useStudy } from "@/components/study-provider";
 import { UiIcon } from "@/components/ui-icon";
 import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
 import { readableConceptLabel } from "@/lib/vi-labels";
@@ -39,6 +41,7 @@ function TrendChart({ scores }: { scores: DashboardQuizPoint[] }) {
 
 type RecommendedCard = { artifact: LearningArtifact; data: FlashcardPayload; name: string };
 function DashboardContent() {
+  const { preferences } = useStudy();
   const { token, user, signOut } = useAuth();
   const [report, setReport] = useState<StudentDashboard|null>(null);
   const [documents,setDocuments] = useState<DocumentItem[]>([]);
@@ -57,8 +60,8 @@ function DashboardContent() {
       if(signal?.aborted) return;
       setReport(overview); setDocuments(docList);
       if(user){setProgress(listReadingProgress(user.id));setQuestions(listRecentQuestions(user.id));}
-      const completed = docList.filter(d=>["completed","processed","ready"].includes(d.status)).slice(0,8);
-      const artifacts=await Promise.allSettled(completed.map(d=>api.listLearning(token,d.id)));
+      const completed = docList.filter(d=>["completed","processed","ready"].includes(d.status)).slice(0,preferences.lowBandwidth ? 3 : 8);
+      const artifacts=await Promise.allSettled(completed.map(d=>api.listLearning(token,d.id,signal)));
       if(signal?.aborted) return;
       const options: RecommendedCard[]=[];
       artifacts.forEach((result,i)=>{
@@ -77,7 +80,7 @@ function DashboardContent() {
       if(err instanceof ApiError&&err.status===401){signOut();return;}
       if(!signal?.aborted)setError(err instanceof Error?err.message:"Không tải được thống kê học tập.");
     } finally {if(!signal?.aborted)setLoading(false);}
-  },[token,user,signOut]);
+  },[token,user,signOut,preferences.lowBandwidth]);
   useEffect(()=>{const ctrl=new AbortController();void refresh(ctrl.signal);return ()=>ctrl.abort();},[refresh]);
   const activeReads = useMemo(()=>progress.filter(p=>p.page>0&&p.page<p.totalPages&&documents.some(d=>d.id===p.documentId)).slice(0,3),[progress,documents]);
   const docName=(id:string)=>documents.find(d=>d.id===id)?.original_filename??"Tài liệu";
@@ -94,6 +97,7 @@ function DashboardContent() {
           {label:"Điểm trung bình",value:s.average_quiz_score_percent,percent:true,detail:"Từ Quiz đã nộp",icon:"chart" as const},
         ].map(item=><article key={item.label} className="saas-card p-5"><div className="flex items-center justify-between"><span className="text-xs font-medium text-muted dark:text-slate-400">{item.label}</span><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary-soft text-violet-600 dark:bg-violet-500/10 dark:text-violet-300"><UiIcon name={item.icon} size={18}/></span></div><p className="mt-4 text-3xl font-bold tracking-tight text-fg dark:text-white"><CountUp value={item.value} decimals={item.percent ? 1 : 0} suffix={item.percent ? "%" : ""}/></p><p className="mt-2 text-xs text-muted dark:text-slate-400">{item.detail}</p></article>)}
       </section>
+      <ActivityBento activity={report.activity} userId={user?.id}/>
       <PriorityReview documents={documents}/>
       <div className="edm-stagger grid gap-5 lg:grid-cols-3">
         <section className="saas-card min-w-0 p-5 sm:p-6 lg:col-span-2"><div className="flex items-start justify-between gap-3"><div><p className="section-eyebrow">Tuần này</p><h2 className="mt-1 text-lg font-bold tracking-tight text-fg dark:text-white">Tiến độ học tập</h2><p className="mt-1 text-xs text-muted dark:text-slate-400">Điểm Quiz đã hoàn thành trong 7 ngày qua</p></div><span className="rounded-full bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary dark:bg-violet-500/10 dark:text-violet-300">7 ngày</span></div><TrendChart scores={report.score_trend}/></section>

@@ -67,7 +67,7 @@ export function removeQuickNote(userId: string, id: string): boolean {
   } catch { return false; }
 }
 
-export type PriorityReview = { documentId: string; topic: string; conceptId: string; cardId?: string; mastery: number | null; needsRecall: boolean };
+export type PriorityReview = { documentId: string; topic: string; conceptId: string; cardId?: string; mastery: number | null; needsRecall: boolean; dueReview?: boolean };
 /** Product queue order only: explicit recall marks first, then server mastery ascending. */
 export function buildPriorityReviewQueue(targets: ReviewTarget[], artifacts: LearningArtifact[], marks: Record<string, Record<string, RecallMark>>): PriorityReview[] {
   const mastery = new Map(targets.map(target => [`${target.document_id}:${target.concept_id}`, target.mastery]));
@@ -80,4 +80,40 @@ export function buildPriorityReviewQueue(targets: ReviewTarget[], artifacts: Lea
   }));
   return [...cards, ...concepts].sort((a, b) => Number(b.needsRecall) - Number(a.needsRecall)
     || (a.mastery ?? 2) - (b.mastery ?? 2) || a.documentId.localeCompare(b.documentId) || (a.cardId ?? a.conceptId).localeCompare(b.cardId ?? b.conceptId));
+}
+/** Device-local SM-2 scheduling. Recall marks never submit a BKT observation. */
+export type ReviewSchedule = { nextReviewAt: string; easeFactor: number; interval: number; repetitions: number; reviewedAt: string };
+export function sm2Review(previous: ReviewSchedule | undefined, remembered: boolean, now = new Date()): ReviewSchedule {
+  // Binary controls map to standard SM-2 grades: 4 (correct) and 2 (incorrect).
+  const grade = remembered ? 4 : 2;
+  const ease = previous?.easeFactor ?? 2.5;
+  const repetitions = remembered ? (previous?.repetitions ?? 0) + 1 : 0;
+  const interval = !remembered || repetitions === 1 ? 1 : repetitions === 2 ? 6 : Math.max(1, Math.round((previous?.interval ?? 6) * ease));
+  const easeFactor = Math.max(1.3, ease + .1 - (5 - grade) * (.08 + (5 - grade) * .02));
+  const due = new Date(now); due.setDate(due.getDate() + interval);
+  return { nextReviewAt: due.toISOString(), easeFactor, interval, repetitions, reviewedAt: now.toISOString() };
+}
+export function isReviewDue(schedule: ReviewSchedule | undefined, now = new Date()): boolean {
+  if (!schedule) return true;
+  const end = new Date(now); end.setHours(23, 59, 59, 999);
+  return Date.parse(schedule.nextReviewAt) <= end.getTime();
+}
+export function reviewScheduleKey(userId: string, documentId: string) { return `edumind:sm2:${userId}:${documentId}:v1`; }
+export function listReviewSchedule(userId: string, documentId: string): Record<string, ReviewSchedule> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(reviewScheduleKey(userId, documentId)) || "{}");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).slice(0, 5000).filter(([, item]) => {
+      const row = item as ReviewSchedule;
+      return row && typeof row === "object" && typeof row.nextReviewAt === "string" && Number.isFinite(Date.parse(row.nextReviewAt))
+        && typeof row.reviewedAt === "string" && Number.isFinite(Date.parse(row.reviewedAt))
+        && Number.isFinite(row.easeFactor) && row.easeFactor >= 1.3 && row.easeFactor <= 10
+        && Number.isInteger(row.interval) && row.interval >= 1 && row.interval <= 36500
+        && Number.isInteger(row.repetitions) && row.repetitions >= 0;
+    }));
+  } catch { return {}; }
+}
+export function saveReviewSchedule(userId: string, documentId: string, cards: Record<string, ReviewSchedule>): boolean {
+  try { localStorage.setItem(reviewScheduleKey(userId, documentId), JSON.stringify(cards)); window.dispatchEvent(new Event("edumind:study-local-changed")); return true; }
+  catch { return false; }
 }

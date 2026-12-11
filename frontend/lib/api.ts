@@ -7,6 +7,7 @@ import { withRequestDeadline } from "@/lib/api-transport";
 import type { AIUsageReport } from "@/lib/types";
 import type { ArtifactSources, ReviewTarget } from "@/lib/types";
 import type { DocumentQualityReport, ContentReviewTarget, ContentReviewHistory, ContentReviewReason } from "@/lib/types";
+import type { CommunitySummary, CommunityDetail, CommunityOptions, CommunityGrade } from "@/lib/types";
 
 export type QuizFilter = { conceptId?: string; topic?: string };
 
@@ -136,12 +137,17 @@ function describeError(
 
 
 type RequestOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   token?: string;
   body?: BodyInit;
   headers?: Record<string, string>;
   signal?: AbortSignal;
 };
+
+function retrievalLimits() {
+  const saving = typeof document !== "undefined" && document.documentElement.dataset.lowBandwidth === "true";
+  return saving ? { top_k: 3, token_budget: 768 } : { top_k: 5, token_budget: 1024 };
+}
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers);
@@ -291,18 +297,18 @@ export const api = {
     return api.indexDocument(token, docId, signal).then(() => request<RetrievalSearchResponse>("/retrieval/search", {
       method: "POST", token, signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, document_ids: [docId], top_k: 5, token_budget: 1024 }),
+      body: JSON.stringify({ query, document_ids: [docId], ...retrievalLimits() }),
     }));
   },
 
   /** OpenAI answers only when user explicitly agrees to external processing. */
-  answerQuestion(token: string, docId: string, query: string, signal?: AbortSignal): Promise<CitedAnswer> {
+  answerQuestion(token: string, docId: string, query: string, signal?: AbortSignal, responseStyle: "answer" | "explain" | "example" | "socratic" = "answer"): Promise<CitedAnswer> {
     return api.indexDocument(token, docId, signal).then(() => request<CitedAnswer>("/retrieval/answer", {
       method: "POST", token, signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        query, document_ids: [docId], top_k: 5, token_budget: 1024,
-        allow_external_processing: true,
+        query, document_ids: [docId], ...retrievalLimits(),
+        allow_external_processing: true, response_style: responseStyle,
       }),
     }));
   },
@@ -445,4 +451,16 @@ export const api = {
       `/documents/${encodeURIComponent(docId)}/chunks`, { token, signal },
     );
   },
+  communityList(token: string, offset = 0, limit = 12, signal?: AbortSignal) {
+    return request<{ items: CommunitySummary[]; next_offset: number | null }>(`/community?offset=${offset}&limit=${limit}`, { token, signal });
+  },
+  communityDetail(token: string, id: string, signal?: AbortSignal) { return request<CommunityDetail>(`/community/${encodeURIComponent(id)}`, { token, signal }); },
+  communityOptions(token: string, docId: string, signal?: AbortSignal) { return request<CommunityOptions>(`/documents/${encodeURIComponent(docId)}/community`, { token, signal }); },
+  communityPublish(token: string, docId: string, title: string, ids: string[], signal?: AbortSignal) {
+    return request<CommunityDetail>(`/documents/${encodeURIComponent(docId)}/community`, { token, signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, artifact_ids: ids, confirm_rights: true }) });
+  },
+  communityWithdraw(token: string, id: string, signal?: AbortSignal) { return request<void>(`/community/${encodeURIComponent(id)}`, { token, signal, method: "DELETE" }); },
+  communityVote(token: string, id: string, voted: boolean, signal?: AbortSignal) { return request<CommunitySummary>(`/community/${encodeURIComponent(id)}/vote`, { token, signal, method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voted }) }); },
+  communityStudy(token: string, id: string, signal?: AbortSignal) { return request<CommunitySummary>(`/community/${encodeURIComponent(id)}/study`, { token, signal, method: "POST" }); },
+  communityQuiz(token: string, id: string, answers: { item_id: string; selected_option_id: string }[], signal?: AbortSignal) { return request<CommunityGrade>(`/community/${encodeURIComponent(id)}/quiz`, { token, signal, method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers }) }); },
 };

@@ -32,6 +32,7 @@ class AnswerRequest(SearchRequest):
     """Explicit opt-in is required for sending private PDF excerpts to OpenAI."""
     allow_external_processing: bool = False
     task_type: Literal["qa", "topic_suggestions"] = "qa"
+    response_style: Literal["answer", "explain", "example", "socratic"] = "answer"
 
 
 class AnswerCitation(BaseModel):

@@ -27,7 +27,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.db.models import (AIJobV2, Document, DocumentAIState, EvidenceReferenceV2,
     KnowledgeUnitV2, ProcessingJob, SourceChunk, User, AIProviderCall, AIGenerationRunV2, AIQuizSubmissionV2,
-    ContentReview, LearningArtifact)
+    ContentReview, LearningArtifact, CommunitySet, CommunityStudy, CommunityVote, DocumentPage)
 from app.db.models.quiz import LearnerMastery
 from app.services.pdf_jobs import claim_pdf
 from app.services.v2_jobs import JobLimitExceeded, claim_next, enqueue, now
@@ -78,9 +78,10 @@ def postgres_engine(tmp_path_factory):
 
 @pytest.fixture
 def pg_env(postgres_engine, tmp_path):
-    tables = [model.__table__ for model in (User, Document, ProcessingJob, SourceChunk,
+    tables = [model.__table__ for model in (User, Document, DocumentPage, ProcessingJob, SourceChunk,
         DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2, AIProviderCall,
-        AIGenerationRunV2, AIQuizSubmissionV2, LearnerMastery, LearningArtifact, ContentReview)]
+        AIGenerationRunV2, AIQuizSubmissionV2, LearnerMastery, LearningArtifact, ContentReview,
+        CommunitySet, CommunityStudy, CommunityVote)]
     Base.metadata.create_all(postgres_engine, tables=tables)
     sessions = sessionmaker(postgres_engine, expire_on_commit=False, autoflush=False)
     with sessions() as db:
@@ -415,3 +416,47 @@ def test_postgres_concurrent_moderators_publish_unique_note_versions(pg_env):
     with sessions() as db:
         assert db.get(LearningArtifact,artifact_id).validation_status=='accepted'
         assert len(db.scalars(select(ContentReview).where(ContentReview.status=='verified')).all())==2
+def test_postgres_community_migration_is_reversible_and_preserves_private_documents(postgres_engine):
+    path = Path(__file__).resolve().parents[2] / 'database/migrations/versions/0015_community_library.py'
+    spec = spec_from_file_location('community_migration', path)
+    migration = module_from_spec(spec); spec.loader.exec_module(migration)
+    with postgres_engine.begin() as connection:
+        connection.execute(text('CREATE SCHEMA community_migration_test'))
+        connection.execute(text('SET LOCAL search_path TO community_migration_test'))
+        connection.execute(text('CREATE TABLE users (id varchar(64) primary key)'))
+        connection.execute(text('CREATE TABLE documents (id varchar(64) primary key, storage_ref text)'))
+        connection.execute(text("INSERT INTO users VALUES ('test-owner')"))
+        connection.execute(text("INSERT INTO documents VALUES ('private-doc', 'private:path')"))
+        context = MigrationContext.configure(connection)
+        with Operations.context(context):
+            migration.upgrade()
+            connection.execute(text("INSERT INTO community_sets (id, owner_id, document_id, title, source_revisions, snapshot_json) VALUES ('shared', 'test-owner', 'private-doc', 'Shared title', '{}'::jsonb, '{}'::jsonb)"))
+            connection.execute(text("INSERT INTO community_votes VALUES ('shared', 'test-owner')"))
+            connection.execute(text("INSERT INTO community_studies (set_id, user_id) VALUES ('shared', 'test-owner')"))
+            connection.execute(text("DELETE FROM community_sets WHERE id='shared'"))
+            assert connection.scalar(text('SELECT count(*) FROM community_votes')) == 0
+            assert connection.scalar(text('SELECT count(*) FROM community_studies')) == 0
+            migration.downgrade()
+        assert connection.scalar(text("SELECT storage_ref FROM documents WHERE id='private-doc'")) == 'private:path'
+        connection.execute(text('DROP SCHEMA community_migration_test CASCADE'))
+
+
+def test_postgres_concurrent_shared_study_receipts_count_one_learner_once(pg_env):
+    from app.services.community import record_study, get_set
+    sessions, _, owner, document_id = pg_env
+    with sessions() as db:
+        learner = User(email='community-learner@example.test', full_name='Synthetic Learner', password_hash='unused')
+        db.add(learner); db.flush(); learner_id = learner.id
+        publication = CommunitySet(owner_id=owner, document_id=document_id, title='Synthetic set',
+            source_revisions={}, snapshot_json={"flashcards": [], "questions": [], "verified_notes": 0})
+        db.add(publication); db.commit(); set_id = publication.id
+    def submit():
+        with sessions() as db:
+            row = get_set(db, set_id, lock=True)
+            record_study(db, row, learner_id); db.commit()
+    # Isolate row-lock/idempotency behavior from the evidence tests in test_advanced_product.
+    with patch('app.services.community.current_artifacts', return_value=[]):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda _: submit(), range(2)))
+    with sessions() as db:
+        assert len(db.query(CommunityStudy).filter_by(set_id=set_id, user_id=learner_id).all()) == 1

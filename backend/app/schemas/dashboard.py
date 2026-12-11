@@ -41,6 +41,28 @@ class DashboardWeakConcept(BaseModel):
     updated_at: datetime
 
 
+class ActivityDay(BaseModel):
+    date: str
+    count: int = Field(ge=0)
+
+
+class ActivityBadge(BaseModel):
+    id: str
+    label: str
+    earned: bool
+    criterion: str
+
+
+class DashboardActivity(BaseModel):
+    timezone: str
+    current_streak: int = Field(ge=0)
+    longest_streak: int = Field(ge=0)
+    xp: int = Field(ge=0)
+    days: list[ActivityDay]
+    badges: list[ActivityBadge]
+    xp_rule: str
+
+
 class DashboardResponse(BaseModel):
     summary: DashboardSummary
     # Oldest -> newest for drawing a score trend.
@@ -51,3 +73,4 @@ class DashboardResponse(BaseModel):
     focus_concepts: list[DashboardWeakConcept]
     bkt_parameter_versions: list[str]
     generated_at: datetime
+    activity: DashboardActivity | None = None

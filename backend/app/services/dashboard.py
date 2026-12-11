@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from edumind_ai_core.bkt.engine import classify_mastery
 from app.db.models import Document, AIQuizSubmissionV2
 from app.db.models.quiz import QuizSession, LearnerMastery
+from app.services.study_activity import study_activity
 from app.schemas.dashboard import (
     DashboardSummary, DashboardQuizPoint, DashboardMasteryCounts,
     DashboardWeakConcept, DashboardResponse,
@@ -116,4 +117,5 @@ def get_student_dashboard(db: Session, user_id: str, recent_limit: int = 12) -> 
         focus_concepts=focus,
         bkt_parameter_versions=sorted({s.parameter_version for s in states}),
         generated_at=datetime.now(timezone.utc),
+        activity=study_activity(db, user_id, total_correct, completed),
     )

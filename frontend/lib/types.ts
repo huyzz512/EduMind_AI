@@ -148,7 +148,10 @@ export type QuizHistory = { id: string; document_id: string; status: string; tot
 export type MasteryRecord = { concept_id: string; mastery: number; mastery_category: "weak" | "medium" | "strong";
   parameter_version: string; updated_at: string };
 export type ReviewTarget = { document_id: string; concept_id: string; topic: string; mastery: number; category: "weak" | "medium" | "strong" };
-export type SourceReference = { evidence_id: string; document_id: string; source_chunk_id: string; quote: string; page_from: number; page_to: number };
+export type SourceReference = { evidence_id: string; document_id: string; source_chunk_id: string; chunk_index?: number; quote: string; page_from: number; page_to: number;
+  reader_target?: { page: number; quote: string; chunkId: string; rawStart: number; rawEnd: number } };
+export type StudyActivity = { timezone: string; current_streak: number; longest_streak: number; xp: number;
+  days: { date: string; count: number }[]; badges: { id: string; label: string; earned: boolean; criterion: string }[]; xp_rule: string };
 export type ArtifactSources = { references: SourceReference[]; status: "ready" | "source_metadata_unavailable" };
 export type QuizRecommendation = { selected_question_ids: string[]; status: string;
   requested_counts: Record<string, number>; actual_counts: Record<string, number>; fallback_reasons: string[] };
@@ -186,6 +189,7 @@ export type DashboardFocusConcept = {
   updated_at: string;
 };
 export type StudentDashboard = {
+  activity?: StudyActivity;
   summary: DashboardSummary;
   score_trend: DashboardQuizPoint[];
   recent_quizzes: DashboardQuizPoint[];
@@ -265,3 +269,9 @@ export type AIUsageReport = {
     missing_items_in_persisted_runs: number; gold_accuracy: null; gold_recall: null;
     production_release_approved: false};
 };
+export type CommunitySummary = { id: string; title: string; created_at: string; is_owner: boolean; flashcard_count: number; quiz_count: number;
+  verified_notes: number; study_count: number; votes: number; voted: boolean; studied: boolean };
+export type CommunityDetail = CommunitySummary & { flashcards: { id: string; front: string; back: string; topic: string; notes: string[] }[];
+  questions: { id: string; question_text: string; topic: string; options: { option_id: string; text: string }[] }[] };
+export type CommunityOptions = { publication: CommunitySummary | null; stale: boolean; eligible: { id: string; artifact_type: string; topic: string }[] };
+export type CommunityGrade = { score_percent: number; answers: { id: string; is_correct: boolean; correct_option_id: string; explanation: string }[] };

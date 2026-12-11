@@ -44,7 +44,7 @@ test('Theme choice applies before hydration, gracefully handles blocked localSto
   assert.match(layout, /dangerouslySetInnerHTML/);
   assert.match(layout, /localStorage.getItem\("edumind-theme"\)/);
   assert.match(layout, /try\{/);
-  assert.match(shell, /function toggleTheme\(\)/);
+  assert.match(shell, /function toggleTheme\(origin\?/);
   assert.match(shell, /"moon-star"/);
   assert.match(shell, /"edumind-theme"/);
   assert.match(shell, /query.addEventListener\("change", sync\)/);

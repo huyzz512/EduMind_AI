@@ -1,4 +1,6 @@
 "use client";
+import { SocraticHints } from "@/components/socratic-hints";
+import { Celebration } from "@/components/celebration";
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -20,6 +22,7 @@ import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommend
 
 /** Bước 9: nguồn MCQ phải accepted từ Quality Gate; không sinh câu hỏi giả ở Frontend. */
 export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; hasChunks: boolean }) {
+  const [celebration, setCelebration] = useState<string | null>(null);
   const { token, user, signOut } = useAuth();
   const { focusMode, refreshMastery } = useStudy();
   const searchParams = useSearchParams();
@@ -369,6 +372,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     const graded = await api.submitQuiz(token, session.id, payload);
     if (navigationScope.current !== expectedScope) return;
     setResult(graded);
+    if (graded.score_percent >= 80) setCelebration(session.id);
     setSession({ ...session, status: "submitted" });
     if (user) {
       try { window.sessionStorage.removeItem(`edumind:quiz:${user.id}:${documentId}:${session.id}`); } catch { /* optional device draft */ }
@@ -404,6 +408,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
 
   return (
     <section className="panel space-y-4">
+      <Celebration eventId={celebration}/>
       {(focusConcept || focusTopic) && <p className="soft-note">Luyện riêng chủ đề: {focusTopic || "Khái niệm đã chọn"}. Ngân hàng và phiên mới chỉ chọn câu khớp bộ lọc. <a className="font-semibold underline" href={`/documents/${encodeURIComponent(documentId)}/quiz`}>Bỏ lọc</a></p>}
       <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="graduation" size={24}/></span><div><p className="section-eyebrow">Thử sức với kiến thức</p><h2 className="section-title mt-1">Luyện tập trắc nghiệm</h2><p className="mt-1 text-sm text-muted dark:text-slate-300">Làm bài, xem đáp án và khám phá những chủ đề cần ôn thêm.</p></div></div>
       <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary-soft/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-5">
@@ -478,6 +483,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         {displayQuestions.map((q, questionIndex) => (
           <fieldset key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="edm-enter space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
             <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {questionIndex + 1}: {readableSentence(q.question_text)}</legend>
+            {session.status === "in_progress" && <SocraticHints key={q.item_id} question={readableSentence(q.question_text)}/>}
             {q.options.map((o, optionIndex) => (
               <label key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
                 <input type="radio" name={q.item_id} value={o.option_id} className="sr-only" checked={answers[q.item_id]===o.option_id}
@@ -495,7 +501,9 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         <p className="section-eyebrow">Kết quả của bạn</p><div className="flex flex-wrap items-center gap-4"><strong className="text-4xl font-bold text-primary dark:text-violet-300">{result.score_percent}%</strong><div><h3 className="font-bold text-fg">Bạn làm đúng {result.correct_count}/{result.total_questions} câu</h3><p className="mt-1 text-sm text-muted dark:text-slate-300">Xem đáp án và lời giải chi tiết bên dưới.</p></div></div>
         {result.answers.map(a => <div key={a.item_id} className={`rounded-2xl border p-4 text-sm text-fg ${a.is_correct ? "edm-answer-correct" : "edm-answer-wrong"}`}>
           <p className="flex items-center gap-2"><UiIcon name={a.is_correct ? "check" : "x"} size={18} className={a.is_correct ? "text-success" : "text-danger"}/><strong>{a.is_correct ? "Đúng" : "Sai"}.</strong> <span>{session ? `Đã chọn: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.selected_option_id)?.text ?? a.selected_option_id)}; đáp án đúng: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.correct_option_id)?.text ?? a.correct_option_id)}` : "Kết quả đã được chấm trên máy chủ"}</span></p>
-          <p className="mt-1">{a.explanation}</p>
+          {!a.is_correct && <h4 className="mt-3 font-bold text-danger">Phân tích lỗi sai</h4>}
+          {!a.is_correct && <p className="mt-1 text-xs text-muted">So sánh lựa chọn của bạn với đáp án đúng và lời giải dưới đây. Mở dẫn chứng để kiểm tra định nghĩa, điều kiện hoặc công thức bạn đã bỏ sót.</p>}
+          <p className="mt-2 leading-7">{a.explanation}</p>
           <ContentReview documentId={documentId} target={{type:"quiz_item",id:a.item_id}}/>
           <p className="mt-2 text-xs text-muted dark:text-slate-300">{readableConceptLabel(a.concept_id, result.answers.findIndex(x => x.item_id === a.item_id), conceptNames)} · Mức nắm vững ước lượng: {formatPercent(a.mastery_next)}</p>
           <MasteryBar value={a.mastery_next} label={`Mức nắm vững sau câu ${result.answers.indexOf(a) + 1}`}/>

@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { dataSaving } from "@/lib/study-preferences";
 
 /** Default to reduced motion until the browser preference is known (SSR safe). */
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
+    const update = () => setReduced(query.matches || dataSaving());
     update();
     query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    window.addEventListener("edumind:display-changed", update);
+    return () => { query.removeEventListener("change", update); window.removeEventListener("edumind:display-changed", update); };
   }, []);
   return reduced;
 }

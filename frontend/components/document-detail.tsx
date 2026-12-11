@@ -1,4 +1,5 @@
 "use client";
+import { CommunityPublish } from "@/components/community-publish";
 import { sourceDisplayText } from "@/lib/text";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -115,7 +116,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
   return (
     <div key={section} className="edm-route-enter space-y-7">
       <div className="flex flex-wrap items-center justify-between gap-3"><Link href="/documents" className="edm-workspace-return inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-violet-900"><UiIcon name="arrow-left" size={17}/> Trở về thư viện</Link>
-        <button type="button" className="btn-secondary text-xs" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung (Focus Mode)</button>
+          <div className="flex flex-wrap gap-2"><CommunityPublish documentId={documentId}/><button type="button" className="btn-secondary text-xs" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung (Focus Mode)</button></div>
       </div>
       <div className="edm-document-overview panel space-y-4">
         {loading && !document ? <LoadingSkeleton label="Đang tải chi tiết tài liệu..."/> : (
