@@ -41,6 +41,16 @@ Sửa đường dẫn theo máy. Không có biến này thì các test PostgreSQ
 
 Artifact trình duyệt ở `tmp/library-ui-review/` là dữ liệu kiểm thử cục bộ, không bảo đảm tồn tại ở checkout khác. Không sửa `ai_core/`, không gọi model thật; kết quả này không thay thế benchmark AI hay đo FPS trên thiết bị thật.
 
+
+**Vòng đồng bộ phần thân/focus/nhãn AI Pipeline v2 (12/12/2026):** frontend **107/107 pass**, `lint:types` và production `build` pass. Test hiện có giữ nguyên. Đối chiếu AST xác nhận **105 lời gọi api/fetch trong 55 TSX không đổi**; không sửa backend hoặc AI Core trong vòng UI này.
+
+Browser với API fixture đã kiểm tra 390px/1440px × light/dark: panel padding 14/16px, bo 12px, select 40px, header 52px; Learning Card bo 16px/body p14/16px. Các ô email, mật khẩu, tìm thư viện/header/mobile, chủ đề/câu hỏi học liệu, tìm Reader, chat, palette có đúng một focus ring; composite không còn viền/shadow của input. Kiểm tra tra cứu vẫn gửi query đúng API, tab `ai-v2` dùng nhãn mới, trang Summary/Quality/V2/Dashboard không overflow, không runtime exception. Forced-colors giữ focus viền phía trong. Artifact cục bộ: `tmp/ui-density-review/report.json` và ảnh; audit đầy đủ các ô nhập tại `tmp/ui-self-audit.json`. Đây là kiểm tra UI với fixture, không phải phép đo model.
+
+
+**Vòng Quick Search/hover/ambient (12/12/2026):** `npm test` **107/107 pass**, `lint:types` và `build` pass; điều chỉnh test submit header theo nhãn phím tắt mới, giữ kiểm tra submit thư viện/mobile. Đối chiếu AST: 105 lời gọi API/fetch trong 55 TSX giữ nguyên; không sửa AI Core/backend.
+
+Browser production với API fixture ở 390px/1440px × sáng/tối: palette width 366/540px, top 88px tại viewport được thử, autofocus/focus trap, ESC button/keyboard và trả focus; Ctrl/Cmd K, Enter tra cứu đúng API, phím mũi tên Reader và Esc đóng palette trước khi thoát Focus. Header không trùng icon desktop; submit thư viện/input đều 40px. Hover không còn pseudo radial, có viền/shadow/nâng 2px. Ambient không bắt chuột, 24s, ẩn đúng trong Focus/reduced motion/low bandwidth/high contrast. Không overflow/runtime exception. Artifact cục bộ: `tmp/palette-ambient-review/`.
+
 ## 2. Tiêu chí nghiệm thu thủ công
 
 | Luồng | Kết quả cần thấy |

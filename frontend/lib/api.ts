@@ -94,7 +94,7 @@ function describeError(
     "Idempotency key conflict": "Yêu cầu đang trùng với một công việc có thông số khác. Hãy làm mới trạng thái trước khi gửi lại.",
     "Quiz already submitted": "Bài trắc nghiệm đã được nộp. Hãy xem kết quả hoặc bắt đầu bài mới.",
     "Database is unavailable": "Cơ sở dữ liệu tạm thời chưa sẵn sàng. Hãy thử lại sau.",
-    "V2 job preview is not enabled": "Chức năng thử nghiệm V2 chưa được bật trên hệ thống.",
+    "V2 job preview is not enabled": "AI Pipeline v2 chưa được bật trên hệ thống.",
     "V2 generation preview is disabled": "Tính năng tạo học liệu V2 chưa được bật trên hệ thống.",
     "V2 preparation preview is disabled": "Tính năng trích xuất tri thức V2 chưa được bật trên hệ thống.",
     "Document must be processed before v2 preflight": "Hãy chờ PDF được xử lý xong trước khi kiểm tra V2.",

@@ -54,12 +54,12 @@ Menu trợ năng lưu tùy chọn dyslexia-friendly (font rõ, giãn chữ, dòn
 
 ## 5. Compact Workspace và motion nâng cao
 
-- Header chính **52px** (gồm border); tìm kiếm có nút submit thực trên desktop và trong menu mobile; thanh tài liệu gộp tên/metadata/trạng thái/làm mới, nối trực tiếp dải tab. Desktop có sticky header; mobile bố trí gọn theo chiều rộng và giữ tab cuộn ngang.
+- Header chính **52px** (gồm border); desktop dùng ô tìm nhanh với nhãn Ctrl K, icon palette chỉ hiện trên mobile; thư viện và menu mobile có nút submit thực; thanh tài liệu gộp tên/metadata/trạng thái/làm mới, nối trực tiếp dải tab. Desktop có sticky header; mobile bố trí gọn theo chiều rộng và giữ tab cuộn ngang.
 - Reader bỏ tiêu đề lặp, gộp trang/zoom/tìm kiếm/trợ lý vào toolbar khoảng 42px trên desktop. Mobile giữ vùng chạm lớn và cuộn ngang toolbar; vùng PDF/text không bị thu nhỏ theo toàn bộ số nút.
 - Hero có aurora/dot grid; Live Preview cho thử 3 chế độ với **dữ liệu minh họa**, không gọi generation hay tạo điểm BKT giả cho người dùng.
 - Upload hỗ trợ kéo thả một PDF, dùng chung validation với chọn tệp. Glow khi drag, laser scan chỉ ở trạng thái upload/xử lý thực; stepper giữ 5 mốc, bổ sung beam SVG và particles theo hướng responsive.
 - Deck giữ 2 lớp thẻ trang trí và lật 3D; `SwipeCard` dùng Framer `drag="x"`, MotionValue cho độ xoay/stamp ĐÃ NHỚ–CẦN ÔN và lực trả thẻ. Không cập nhật React state theo từng pointer move; bỏ handlers kéo/tilt thủ công. Vuốt bị hủy không ghi lịch ôn; không lật nhầm do click tổng hợp sau drag.
-- Mindmap chỉ chạy stroke-dashoffset trên cạnh của nhánh hover/chọn; vẫn giữ evidence và smooth pan/zoom. Pill điều hướng dùng anchor/ARIA hiện hữu; spotlight trên Bento và đáp án không chặn click/focus.
+- Mindmap chỉ chạy stroke-dashoffset trên cạnh của nhánh hover/chọn; vẫn giữ evidence và smooth pan/zoom. Pill điều hướng dùng anchor/ARIA hiện hữu; hover thẻ dùng viền sắc và nâng nhẹ 2px; đã bỏ radial spotlight và pointer tracking không còn dùng.
 - `canvas-confetti` quản lý canvas riêng qua portal; cleanup dùng `reset()`, không tự viết vòng vật lý. Chạy khi Quiz ≥80% hoặc mốc streak, tắt khi reduced motion/data saver. Icon dùng import tĩnh từ `lucide-react`, giữ API `UiIcon`.
 - Admin hiển thị tỷ lệ **sự kiện cache / (cache + generation calls gồm retry)**; đây không phải tỷ lệ logical request. Provider cached input token là chỉ số riêng. API hiện chưa có token tiết kiệm đối chứng hoặc cache metrics theo job/tài liệu: badge V2 ghi chưa có số liệu/chưa đo, không suy ra từ budget hay cache hits.
 
@@ -70,3 +70,29 @@ Menu trợ năng lưu tùy chọn dyslexia-friendly (font rõ, giãn chữ, dòn
 - Reader/drawer nhận chunks qua API có AbortSignal/deadline hiện hành. `readerPageBlocks` chỉ gắn `data-chunk-id` với exact spans đã kiểm tra raw/chunk substring; overlap không nhân đôi nội dung. Vị trí nguồn dùng raw offset, còn display có thể gộp dòng; giữ khoảng trắng giữa các segment. Chunk thiếu mapping hiển thị giới hạn, không tự gắn ID lên toàn trang.
 - Thư viện bỏ banner lớn, thu nhỏ stats; tìm kiếm và hai bộ lọc gọn trên mobile. Thanh tài liệu giữ tên/trạng thái/làm mới cùng hàng, tab ngay dưới; các thao tác phụ xuống hàng khi cần.
 - Next 15 dùng PostCSS 8.x đã vá qua `overrides.next.postcss`; khi đổi Next phải kiểm tra lại override, build và `npm audit`, không dùng `audit fix --force` để nhảy major vô tình.
+
+## 7. Thang kích thước và focus thống nhất (12/12/2026)
+
+Rà soát 55 TSX trong app/components và globals.css, gồm 25 ô nhập văn bản/textarea. Các thẻ Learning, Dashboard/Bento, Quality, AI Pipeline v2, thư viện, Quiz, nguồn tài liệu và Admin đã dùng cùng thang khoảng cách; không đổi API/handlers hoặc slug `ai-v2`.
+
+| Thành phần | Kích thước chuẩn |
+| --- | --- |
+| `.panel` | Bo 12px; padding 14px, từ sm là 16px |
+| `.glass-panel` | Bo 12px; padding 16px, từ sm là 20px |
+| `.input-field`, `.edm-select-trigger` | min-height 40px, bo 12px, px 12px/py 8px, text-sm |
+| `.btn-primary/.btn-secondary/.btn-quiet` | min-height 40px, px 14px/py 8px, bo 12px |
+| `.soft-note` | p 12px, text-xs → sm:text-sm, line-height 24px |
+| Learning Card | Bo 16px; body p 14px → sm:16px; khoảng cách nội dung 14px |
+| Lưới Dashboard/Bento | gap 12px, các khối chính cách 16px |
+
+Text input/textarea độc lập dùng border-primary + box-shadow 3px/16%, không dùng outline-offset dương. Composite dùng `.edm-field-shell`, `.edm-search-shell` hoặc `.edm-reader-search`: container overflow-hidden/min-w-0 nhận focus-within; input/textarea bên trong có flex-1/min-w-0, không border/outline/shadow riêng. Áp dụng cho tìm thư viện/header/mobile, Command Palette, chat Reader, tìm từ khóa, Retrieval và mật khẩu có nút hiện/ẩn. Checkbox/radio/nút/link giữ chỉ báo focus bàn phím; forced colors có fallback outline phía trong khung.
+
+Tab hiển thị **AI Pipeline v2**, mô tả **Xử lý tri thức nâng cao và học liệu kiểm định Quality Gate**. Header, nhãn luyện tập, trạng thái sẵn sàng và thông báo lỗi V2 thống nhất nhãn mới. Flags/endpoint/mode trả từ API giữ nguyên; cảnh báo dữ liệu fixture_test vẫn là cảnh báo dữ liệu mẫu, không đổi thành AI thật.
+
+## 8. Quick Search, hover và ambient (12/12/2026)
+
+- `StudyDialog variant="palette"` có width `min(540px, 100vw - 24px)`, margin-top `min(11vh, 88px)`, bo 16px, backdrop 25% và blur 2px. Title vẫn có tên truy cập sr-only. Ô nhập/icon/ESC nằm đầu, segmented pills ngay dưới; kết quả là hàng gọn, có giới hạn chiều cao và cuộn riêng. Dialog dẫn chứng/góp ý dùng biến thể mặc định.
+- Nút ESC trong palette dùng cùng cơ chế đóng của native dialog, chờ motion kết thúc rồi trả focus. Ctrl/Cmd K, Esc và phím mũi tên hiện hành giữ nguyên; QA hỗ trợ Enter hoặc nút Tra cứu gắn với form. Consent, AbortController, deadline và các lời gọi API không đổi.
+- Header bỏ submit tím và icon mở palette trùng trên desktop; dùng nhãn Ctrl K. Mobile giữ icon mở palette; tìm thư viện/mobile vẫn có submit 40px bằng chiều cao input.
+- `.saas-card`, `.edm-document-card` và panel có semantics thẻ tương tác (`a/button/role=button/data-interactive=true`) đổi viền primary 38%, shadow primary 14%, nâng 2px khi có hover và cho phép motion; không nâng toàn bộ form/panel đọc tài liệu. Không còn overlay `[data-spotlight]`, handlers RAF hoặc `lib/surface-motion.ts` không được dùng.
+- `AmbientBackdrop` là lớp fixed bên trong shell `isolate`, z-index âm trong stacking context, aria-hidden/pointer-events-none. Grid 24px có mask mờ, hai orb blur 95px kích thước giới hạn, chỉ animate transform 24 giây. Card giữ nền rõ nét. Focus Mode bỏ lớp nền khỏi DOM; CSS ẩn nó ở reduced motion, low bandwidth, high contrast và forced colors.

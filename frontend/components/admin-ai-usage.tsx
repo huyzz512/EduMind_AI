@@ -28,7 +28,7 @@ export function AdminAIUsage() {
   }, [token, days, signOut]);
   useEffect(() => { setReport(null); void refresh(); }, [refresh]);
   const totals = report?.usage.totals;
-  return <section className="space-y-5 border-t border-line pt-6" aria-label="Theo dõi chất lượng và sử dụng AI">
+  return <section className="space-y-4 border-t border-line pt-4" aria-label="Theo dõi chất lượng và sử dụng AI">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 className="text-xl font-bold text-fg">Chất lượng và sử dụng AI</h2>
         <p className="mt-1 text-sm text-muted">Số liệu từ từng lượt gọi thực tế, bao gồm retry và lượt không tạo được học liệu.</p></div>
@@ -50,7 +50,7 @@ export function AdminAIUsage() {
           ["Tái sử dụng học liệu (cache)", totals.cache_hits === undefined ? "—" : number(totals.cache_hits)],
           ["Độ trễ mỗi lượt gọi P95", duration(totals.latency_p95_ms)],
           ["Chi phí ước tính toàn bộ", money(totals.estimated_total_cost_usd)]].map(([label, value]) =>
-            <div key={label} className="rounded-2xl border border-line bg-surface-2 p-4"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-fg">{value}</p></div>)}
+            <div key={label} className="rounded-xl border border-line bg-surface-2 p-4"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-2xl font-bold text-fg">{value}</p></div>)}
       </div>
       {totals.calls === 0 && <p className="soft-note">Chưa ghi nhận lượt gọi trong khoảng thời gian này. Dữ liệu trước khi bật sổ sử dụng AI không được tự suy đoán.</p>}
       <p className="text-sm leading-7 text-muted">Token đã ghi nhận: đầu vào {number(totals.input_tokens_known)}, đầu ra {number(totals.output_tokens_known)}, suy luận {number(totals.thinking_tokens_known)}.

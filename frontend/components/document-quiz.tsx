@@ -2,7 +2,6 @@
 import { AnimatePresence } from "framer-motion";
 import { QuestionFrame } from "@/components/question-frame";
 import { useLibraryMotion, workspaceEase } from "@/components/library-motion";
-import { spotlightPointer } from "@/lib/surface-motion";
 import { SocraticHints } from "@/components/socratic-hints";
 import { Celebration } from "@/components/celebration";
 
@@ -416,7 +415,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       <Celebration eventId={celebration}/>
       {(focusConcept || focusTopic) && <p className="soft-note">Luyện riêng chủ đề: {focusTopic || "Khái niệm đã chọn"}. Ngân hàng và phiên mới chỉ chọn câu khớp bộ lọc. <a className="font-semibold underline" href={`/documents/${encodeURIComponent(documentId)}/quiz`}>Bỏ lọc</a></p>}
       <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="graduation" size={24}/></span><div><p className="section-eyebrow">Thử sức với kiến thức</p><h2 className="section-title mt-1">Luyện tập trắc nghiệm</h2><p className="mt-1 text-sm text-muted dark:text-slate-300">Làm bài, xem đáp án và khám phá những chủ đề cần ôn thêm.</p></div></div>
-      <div className="space-y-4 rounded-2xl border border-primary/20 bg-primary-soft/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-5">
+      <div className="space-y-4 rounded-xl border border-primary/20 bg-primary-soft/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-4">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <label className="input-label" htmlFor="quiz-suggestions">Chủ đề gợi ý của bài</label>
@@ -430,7 +429,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để OpenAI gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
           {topicNote && <p role="status" className="mt-2 text-xs leading-6 text-primary dark:text-violet-200">{topicNote}</p>}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="input-label" htmlFor="quiz-topic">Chủ đề (có thể tự sửa)</label>
             <input id="quiz-topic" className="input-field" value={topic} disabled={loading} onChange={e => { const next = e.target.value; if (query === topicQuestion("mcq", topic)) setQuery(next.trim() ? topicQuestion("mcq", next) : ""); setTopic(next); }} minLength={2} maxLength={200} placeholder="Ví dụ: Các quan hệ trong Class Diagram" required />
@@ -441,7 +440,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface-2/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-5">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-4">
         <label className="text-sm font-semibold text-fg dark:text-slate-200" htmlFor="quiz-count">Số câu muốn luyện tập</label>
         <input id="quiz-count" type="number" min={1} max={20} value={count} disabled={loading}
           onChange={e => setCount(Math.min(20, Math.max(1, Number(e.target.value)||1)))}
@@ -462,7 +461,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
         Tôi đồng ý gửi những đoạn trích cần thiết tới dịch vụ AI bên ngoài nếu tính năng này được bật.
       </label>
-      {recommendation && <div className="rounded-2xl border border-primary/30 bg-primary-soft/70 p-5 text-sm leading-7 text-fg dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-slate-100">
+      {recommendation && <div className="rounded-xl border border-primary/30 bg-primary-soft/70 p-3.5 text-sm leading-7 text-fg dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-slate-100">
         <strong className="text-primary dark:text-violet-200">Gợi ý câu hỏi tiếp theo:</strong> {recommendation.selected_question_ids.length} câu đủ điều kiện
         <p className="mt-1">Mục tiêu: yếu {recommendation.requested_counts.weak}, trung bình {recommendation.requested_counts.medium}, khá {recommendation.requested_counts.strong}.</p>
         <p>Thực tế: yếu {recommendation.actual_counts.weak}, trung bình {recommendation.actual_counts.medium}, khá {recommendation.actual_counts.strong}.</p>
@@ -472,7 +471,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       {message && <p className="rounded-lg bg-primary-soft p-3 text-sm text-primary dark:bg-violet-500/15 dark:text-violet-100">{message}</p>}
       {error && <div role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger dark:bg-rose-950/40 dark:text-rose-200"><p>{error}</p>{session?.status === "in_progress" && <button type="button" className="btn-secondary mt-3" disabled={loading} onClick={() => void submit()}>Thử nộp lại bài</button>}</div>}
       {rememberedSession && session?.status === "in_progress" && <p role="status" className="rounded-xl border border-info/30 bg-info-soft p-3 text-sm text-info dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-200">Đã khôi phục bài đang làm từ Backend. Lựa chọn tạm được giữ trong tab này (nếu trình duyệt cho phép).</p>}
-      {session && <div className="space-y-5 border-t border-line pt-6">
+      {session && <div className="space-y-4 border-t border-line pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold text-fg">Bài luyện tập</h3><span className="rounded-full bg-primary-soft px-3 py-1.5 text-xs font-bold text-primary">{session.total_questions} câu hỏi</span></div>
         <div aria-label="Tiến độ trả lời bài trắc nghiệm" className="space-y-1">
           <p className="text-xs text-muted dark:text-slate-300">Đã chọn đáp án cho {session.questions.filter(q => !!answers[q.item_id]).length}/{session.total_questions} câu</p>
@@ -486,11 +485,11 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         <button type="button" className="btn-secondary text-xs" aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? "Làm từng câu" : "Xem toàn bộ câu hỏi"}</button>
         {displayQuestions.length < session.questions.length && <p className="text-xs text-muted">Đã gộp {session.questions.length - displayQuestions.length} câu trùng nội dung. Lựa chọn được đồng bộ với các mục gốc khi nộp bài.</p>}
         <AnimatePresence initial={false} mode="popLayout">{displayQuestions.map((q, questionIndex) => (!showAll && questionIndex !== activeQuestion ? null : (
-          <QuestionFrame initial={reducedMotion ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reducedMotion ? 0 : -10 }} transition={{ duration: reducedMotion ? 0 : .18, ease: workspaceEase }} key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+          <QuestionFrame initial={reducedMotion ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reducedMotion ? 0 : -10 }} transition={{ duration: reducedMotion ? 0 : .18, ease: workspaceEase }} key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="space-y-4 rounded-xl border border-line bg-surface p-3.5 dark:border-slate-700 dark:bg-slate-900">
             <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {questionIndex + 1}: {readableSentence(q.question_text)}</legend>
             {session.status === "in_progress" && <SocraticHints key={q.item_id} question={readableSentence(q.question_text)}/>}
             {q.options.map((o, optionIndex) => (
-              <label onPointerMove={spotlightPointer} data-spotlight key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
+              <label key={o.option_id} data-feedback={result?.answers.find(a => a.item_id === q.item_id)?.correct_option_id === o.option_id ? "correct" : result && answers[q.item_id] === o.option_id ? "wrong" : undefined} className={`edm-quiz-option flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm leading-6 transition ${answers[q.item_id]===o.option_id ? "border-violet-400 bg-primary-soft text-primary dark:border-violet-400 dark:bg-violet-500/20 dark:text-violet-100" : "border-line bg-surface-2/70 text-fg hover:border-violet-200 hover:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>
                 <input type="radio" name={q.item_id} value={o.option_id} className="sr-only" checked={answers[q.item_id]===o.option_id}
                   onChange={() => selectAnswer(q.item_id, o.option_id)} />
                 <span className="edm-option-keycap" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span><span>{cleanQuizOption(o.text)}</span>
@@ -502,9 +501,9 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         )))}</AnimatePresence>
         {session.status === "in_progress" && <button type="button" disabled={loading || suggestingAI} onClick={() => void submit()} className="btn-primary">Nộp bài và chấm điểm</button>}
       </div>}
-      {result && <section aria-label="Kết quả" className={`edm-enter ${result.score_percent >= 80 ? "edm-quiz-success" : ""} space-y-4 rounded-3xl border border-primary/30 bg-gradient-to-br from-primary-soft to-surface p-5 dark:border-violet-500/30 sm:p-6`}>
-        <p className="section-eyebrow">Kết quả của bạn</p><div className="flex flex-wrap items-center gap-4"><strong className="text-4xl font-bold text-primary dark:text-violet-300">{result.score_percent}%</strong><div><h3 className="font-bold text-fg">Bạn làm đúng {result.correct_count}/{result.total_questions} câu</h3><p className="mt-1 text-sm text-muted dark:text-slate-300">Xem đáp án và lời giải chi tiết bên dưới.</p></div></div>
-        {result.answers.map(a => <div key={a.item_id} className={`rounded-2xl border p-4 text-sm text-fg ${a.is_correct ? "edm-answer-correct" : "edm-answer-wrong"}`}>
+      {result && <section aria-label="Kết quả" className={`edm-enter ${result.score_percent >= 80 ? "edm-quiz-success" : ""} space-y-4 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary-soft to-surface p-3.5 dark:border-violet-500/30 sm:p-4`}>
+        <p className="section-eyebrow">Kết quả của bạn</p><div className="flex flex-wrap items-center gap-3"><strong className="text-4xl font-bold text-primary dark:text-violet-300">{result.score_percent}%</strong><div><h3 className="font-bold text-fg">Bạn làm đúng {result.correct_count}/{result.total_questions} câu</h3><p className="mt-1 text-sm text-muted dark:text-slate-300">Xem đáp án và lời giải chi tiết bên dưới.</p></div></div>
+        {result.answers.map(a => <div key={a.item_id} className={`rounded-xl border p-4 text-sm text-fg ${a.is_correct ? "edm-answer-correct" : "edm-answer-wrong"}`}>
           <p className="flex items-center gap-2"><UiIcon name={a.is_correct ? "check" : "x"} size={18} className={a.is_correct ? "text-success" : "text-danger"}/><strong>{a.is_correct ? "Đúng" : "Sai"}.</strong> <span>{session ? `Đã chọn: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.selected_option_id)?.text ?? a.selected_option_id)}; đáp án đúng: ${cleanQuizOption(session.questions.find(q => q.item_id === a.item_id)?.options.find(o => o.option_id === a.correct_option_id)?.text ?? a.correct_option_id)}` : "Kết quả đã được chấm trên máy chủ"}</span></p>
           {!a.is_correct && <h4 className="mt-3 font-bold text-danger">Phân tích lỗi sai</h4>}
           {!a.is_correct && <p className="mt-1 text-xs text-muted">So sánh lựa chọn của bạn với đáp án đúng và lời giải dưới đây. Mở dẫn chứng để kiểm tra định nghĩa, điều kiện hoặc công thức bạn đã bỏ sót.</p>}
@@ -515,19 +514,19 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
           {a.evidence_ids.length > 0 && <div className="mt-3"><EvidenceButton label="Xem trong nội dung gốc" target={{ documentId, artifactId: a.source_artifact_id ?? undefined, evidenceIds: a.evidence_ids }}/></div>}
         </div>)}
       </section>}
-      {focusConcepts.length > 0 && <section className="rounded-2xl border border-primary/30 bg-primary-soft/60 p-5 dark:border-violet-500/30 dark:bg-violet-500/10">
+      {focusConcepts.length > 0 && <section className="rounded-xl border border-primary/30 bg-primary-soft/60 p-3.5 dark:border-violet-500/30 dark:bg-violet-500/10">
         <h3 className="font-bold text-fg dark:text-white">Hôm nay nên ôn gì?</h3>
         <p className="mt-1 text-xs leading-6 text-muted dark:text-slate-300">Dựa trên BKT của các khái niệm xuất hiện trong tối đa 12 bài Quiz đã nộp gần nhất thuộc PDF này. Đây là thứ tự ưu tiên ôn, không phải lịch nhắc việc tự động.</p>
         <ul className="mt-3 space-y-2">{focusConcepts.map((item, index) => <li key={item.concept_id} className="flex items-center justify-between gap-2 rounded-xl bg-surface p-3 text-sm dark:bg-slate-900"><span>{readableConceptLabel(item.concept_id, index, conceptNames)}</span><span className="font-semibold text-primary dark:text-violet-300">{formatPercent(item.mastery)}</span></li>)}</ul>
         <button type="button" className="btn-secondary mt-3 text-xs" disabled={loading || !hasChunks} onClick={() => void showRecommendation()}>Lấy gợi ý Quiz thích ứng</button>
       </section>}
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-xl border border-line bg-surface p-3.5 dark:border-slate-700 dark:bg-slate-900">
           <h3 className="font-bold text-fg">Lịch sử làm bài</h3>
           {history.length === 0 ? <p className="mt-2 text-sm text-muted dark:text-slate-300">Chưa có phiên Quiz.</p> :
             history.slice(0, 16).map(h => <div key={h.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 p-3 text-sm leading-7 text-fg dark:bg-slate-800 dark:text-slate-200"><span>{formatDateTime(h.submitted_at || h.created_at)} · {quizStatusLabel(h.status)} · {h.correct_count === null ? `Tổng ${h.total_questions} câu` : `${h.correct_count}/${h.total_questions} câu đúng`}</span>{h.status === "submitted" && <button type="button" disabled={loading} className="text-xs font-semibold text-primary hover:underline dark:text-violet-300" onClick={() => void action(async () => { if (token) { setResult(await api.getQuizResult(token, h.id)); setSession(null); } })}>Xem kết quả</button>}{h.status === "in_progress" && <button type="button" disabled={loading} className="text-xs font-semibold text-primary hover:underline dark:text-violet-300" onClick={() => void action(async () => { if (token) { const loaded = await api.getQuiz(token, h.id); setSession(loaded); setActiveQuestion(0); setResult(null); setAnswers({}); setRememberedSession(true); } })}>Tiếp tục bài</button>}</div>)}
         </div>
-        <div className="rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="rounded-xl border border-line bg-surface p-3.5 dark:border-slate-700 dark:bg-slate-900">
           <h3 className="font-bold text-fg">Tiến độ ghi nhớ</h3>
           {documentMastery.length === 0 ? <p className="mt-2 text-sm text-muted dark:text-slate-300">Chưa có kết quả BKT từ các bài Quiz đã nộp của tài liệu này.</p> :
             documentMastery.map((m, i) => <div key={m.concept_id} className="mt-3 rounded-xl bg-surface-2 p-3 dark:bg-slate-800"><div className="flex items-center justify-between gap-3 text-sm text-fg dark:text-slate-100"><span className="min-w-0 font-medium">{readableConceptLabel(m.concept_id, i, conceptNames)}</span><span className="shrink-0 font-semibold text-primary dark:text-violet-300">{formatPercent(m.mastery)}</span></div><p className="mt-1 text-xs text-muted dark:text-slate-400">{masteryLevelLabel(m.mastery_category)}</p><MasteryBar value={m.mastery} label={`Mức nắm vững ${readableConceptLabel(m.concept_id, i, conceptNames)}`}/></div>)}

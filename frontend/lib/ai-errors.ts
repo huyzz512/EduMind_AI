@@ -39,7 +39,7 @@ export function aiServiceErrorMessage(detail: unknown): string | null {
     document_not_ready_for_preparation: "PDF chưa sẵn sàng để trích xuất tri thức. Hãy kiểm tra trạng thái tài liệu.",
     no_source_chunks: "PDF chưa có đoạn văn bản sử dụng được. Hãy kiểm tra nội dung đã trích xuất.",
     source_chunk_limit_or_missing: "Nguồn văn bản bị thiếu hoặc vượt giới hạn xử lý. Hãy kiểm tra PDF và chuẩn bị lại tri thức.",
-    preview_chunk_limit_exceeded: "PDF vượt giới hạn xử lý thử nghiệm. Hãy dùng tài liệu ngắn hơn.",
+    preview_chunk_limit_exceeded: "PDF vượt giới hạn xử lý của AI Pipeline v2. Hãy dùng tài liệu ngắn hơn.",
     knowledge_preparation_required: "Cần trích xuất tri thức trước khi tạo học liệu. Hãy chạy bước chuẩn bị tri thức.",
     openai_not_configured: "Dịch vụ AI chưa được cấu hình. Cần kiểm tra khóa và model trên hệ thống.",
     preparation_not_enabled: "Tính năng trích xuất tri thức V2 chưa được bật.",

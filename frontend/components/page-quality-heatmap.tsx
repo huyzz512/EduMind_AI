@@ -31,7 +31,7 @@ export function PageQualityHeatmap({documentId,report}: {documentId:string;repor
       </div>
       {total>size && <nav aria-label="Phân trang heatmap" className="flex flex-wrap items-center justify-between gap-2"><button type="button" className="btn-secondary text-xs" disabled={!start} onClick={()=>setWindowIndex(index=>index-1)}>Nhóm trước</button><span className="text-xs text-muted">Trang {start+1}–{start+visible.length}/{total}</span><button type="button" className="btn-secondary text-xs" disabled={start+size>=total} onClick={()=>setWindowIndex(index=>index+1)}>Nhóm tiếp</button></nav>}
     </>}
-    {selected!==null && <div key={selected} className="edm-enter space-y-3 rounded-2xl border border-line bg-surface-2 p-4" role="region" aria-label={`Chi tiết chất lượng trang ${selected}`}>
+    {selected!==null && <div key={selected} className="edm-enter space-y-3 rounded-xl border border-line bg-surface-2 p-4" role="region" aria-label={`Chi tiết chất lượng trang ${selected}`}>
       <h4 className="font-semibold">Trang {selected} · {names[view.tone]}</h4>
       <p className="text-sm">{view.basis}: {view.score===null ? "Chưa có dữ liệu" : `${Math.round(view.score*100)}%`}</p>
       {active ? <><p className="text-xs text-muted">{active.character_count} ký tự không phải khoảng trắng · {active.broken_character_count} ký tự có dấu hiệu lỗi font.</p>

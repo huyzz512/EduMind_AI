@@ -21,7 +21,7 @@ import type { V2ArtifactResponse, V2GenerationKind, V2Job, V2PipelineStatus,
   V2Preparation, V2PublicArtifact, V2QuizResult, V2McqItem } from "@/lib/types";
 
 const LearningMindmap = dynamic(() => import("@/components/learning-mindmap").then(module => module.LearningMindmap), {
-  ssr: false, loading: () => <LoadingSkeleton label="Đang tải sơ đồ tư duy..." className="min-h-48"/>,
+  ssr: false, loading: () => <LoadingSkeleton label="Đang tải sơ đồ tư duy..." className="min-h-32"/>,
 });
 
 const labels: Record<string, string> = {
@@ -68,7 +68,7 @@ function QuizPreview({ token, jobId, questions }: {
       await refreshMastery();
     } catch (err) { setError(safeError(err)); } finally { setBusy(false); }
   }
-  return <div className="space-y-4" aria-label="Luyện tập thử nghiệm AI v2">
+  return <div className="space-y-4" aria-label="Luyện tập trắc nghiệm AI v2">
     <p className="soft-note text-sm">Chỉ câu hỏi đã vượt Quality Gate v2 mới được hiển thị. Đáp án và giải thích được giữ ở Backend cho đến khi nộp bài. Kết quả mới được đồng bộ vào tiến độ ghi nhớ và Dashboard.</p>
     {questions.map((q, idx) => {
       const review = result?.answers.find(a => a.item_id === q.item_id);
@@ -89,7 +89,7 @@ function QuizPreview({ token, jobId, questions }: {
       </fieldset>;
     })}
     {result ? <p className="soft-note" role="status">Kết quả: {result.correct_count}/{result.total_questions} câu đúng ({result.score_percent}%). {result.bkt_updated ? "Đã đồng bộ BKT và Dashboard." : "Kết quả cũ chưa có dữ liệu BKT."}</p> :
-      <button type="button" className="btn-primary min-h-11" disabled={!complete || busy} onClick={() => void submit()}>
+      <button type="button" className="btn-primary" disabled={!complete || busy} onClick={() => void submit()}>
         {busy ? "Đang chấm..." : `Nộp bài (${Object.keys(answers).length}/${questions.length})`}
       </button>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
@@ -118,7 +118,7 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
   </div>;
   const allMcq = artifacts.filter((a): a is Extract<V2PublicArtifact, {kind: "mcq"}> => a.kind === "mcq")
     .flatMap(a => a.items);
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <h3 className="text-lg font-bold text-fg">{result.abstained ? "Chưa đủ bằng chứng để trả lời" : `Kết quả đạt kiểm định (${result.accepted}${result.requested ? `/${result.requested}` : ""} mục)`}</h3>
     {!result.abstained && result.quality?.reasons.length ? <div className="soft-note text-sm"><p>Một số nội dung cần kiểm tra thêm:</p>
       <ul className="mt-2 list-disc pl-5">{reasonsForUser(result.quality.reasons.map(reason => reason.code)).map(reason => <li key={reason}>{reason}</li>)}</ul></div> : null}
@@ -136,7 +136,7 @@ function AcceptedArtifacts({ token, jobId, documentId, result }: { token: string
       if (artifact.kind === "flashcard") return <section key={artifact.artifact_id}><div className="grid gap-3 sm:grid-cols-2">
         {artifact.payload.items.map(card => {
           const key=`${artifact.artifact_id}:${card.item_id}`;
-          return <button type="button" key={key} className="subtle-card min-h-36 text-left outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          return <button type="button" key={key} className="subtle-card min-h-32 text-left outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             aria-label={`Lật thẻ: ${card.front}`} onClick={() => setFlipped(p => ({ ...p,[key]:!p[key] }))}>
             <span className="block text-xs font-semibold text-primary">{flipped[key] ? "Mặt sau" : "Mặt trước"} · Nhấn để lật</span>
             <span className="mt-3 block whitespace-pre-wrap text-base font-medium leading-7 text-fg">{flipped[key] ? card.back : card.front}</span>
@@ -271,27 +271,27 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
   }
   const maxCount = kind === "flashcard" ? 10 : kind === "mcq" ? 5 : 1;
 
-  return <div className="space-y-5">
+  return <div className="space-y-4">
     <section className="panel space-y-3">
-      <p className="section-eyebrow">Giai đoạn 4 · Thử nghiệm có kiểm soát</p>
-      <h2 className="text-2xl font-bold text-fg">AI Pipeline v2</h2>
+      <p className="section-eyebrow">Xử lý tri thức nâng cao</p>
+      <h2 className="text-xl font-bold text-fg">AI Pipeline v2</h2>
       <PipelineStepper job={current} report={qualityReport}/>
       <TokenSavings/>
       {qualityReport && <><DataPreparationMetrics report={qualityReport}/>
         <ul className="space-y-1 text-xs text-muted">{Object.entries(qualityReport.warning_counts).map(([code,count])=><li key={code}>{qualityWarningLabel(code)} · {count} trang</li>)}</ul></>}
       {qualityError && <p role="alert" className="soft-note">{qualityError}</p>}
-      <p className="text-sm leading-7 text-muted">Theo dõi chuẩn bị tri thức, tạo học liệu bất đồng bộ và xem kết quả Quality Gate v2. Đây là khu vực thử nghiệm riêng, các mục học tập v1 vẫn hoạt động bình thường.</p>
+      <p className="text-sm leading-7 text-muted">Chuẩn bị tri thức, tạo học liệu và theo dõi tiến độ xử lý. Kết quả được kiểm định Quality Gate và liên kết với dẫn chứng trong tài liệu.</p>
       <div className="flex flex-wrap gap-2 text-xs font-semibold">
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Đang phục vụ: v1</span>
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Worker: {!status?.queue_preview_enabled ? "Chưa bật" : status.worker_online ? "Đang hoạt động" : "Chưa ghi nhận kết nối"}</span>
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Trích xuất: {status?.preparation_enabled ? "Đã bật" : "Chưa bật"}</span>
         <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Sinh học liệu: {status?.generation_enabled ? "Đã bật" : "Chưa bật"}</span>
-        <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Hỏi đáp: {!status?.qa_preview_enabled ? "Chưa bật" : status.qa_worker_online && status.reranker_configured ? "Sẵn sàng thử nghiệm" : "Đang chờ mô hình"}</span>
+        <span className="rounded-full bg-surface-2 px-3 py-2 text-fg">Hỏi đáp: {!status?.qa_preview_enabled ? "Chưa bật" : status.qa_worker_online && status.reranker_configured ? "Sẵn sàng" : "Đang chờ mô hình"}</span>
       </div>
       {loading && <LoadingSkeleton label="Đang kiểm tra hệ thống..."/>}
       {(error || readError) && <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-3 text-sm text-danger"><p>{error || readError}</p><button type="button" className="btn-secondary mt-3" disabled={busy || loading} onClick={() => { setError(null); setLoading(true); setArtifactAttempt(v => v + 1); void refresh(); }}>Thử tải lại trạng thái</button></div>}
       {notice && <p role="status" className="soft-note">{notice}</p>}
-      <button type="button" className="btn-secondary min-h-11" onClick={() => void refresh()}><UiIcon name="refresh" size={17}/> Cập nhật trạng thái</button>
+      <button type="button" className="btn-secondary" onClick={() => void refresh()}><UiIcon name="refresh" size={17}/> Cập nhật trạng thái</button>
     </section>
     <section className="panel space-y-4">
       <h3 className="text-lg font-bold">Chuẩn bị và tạo học liệu</h3>
@@ -301,8 +301,8 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
         <span>Tôi đồng ý gửi nội dung tài liệu đến OpenAI cho thao tác tôi chủ động chọn; có thể phát sinh thời gian và chi phí API.</span>
       </label>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="btn-secondary min-h-11" disabled={!status?.queue_preview_enabled || busy || hasActive} onClick={() => void addJob("document_preflight")}>Kiểm tra PDF</button>
-        <button type="button" className="btn-secondary min-h-11" disabled={!status?.preparation_enabled || !status?.queue_preview_enabled || !consent || busy || hasActive} onClick={() => void addJob("knowledge_prepare")}>Chuẩn bị tri thức AI</button>
+        <button type="button" className="btn-secondary" disabled={!status?.queue_preview_enabled || busy || hasActive} onClick={() => void addJob("document_preflight")}>Kiểm tra PDF</button>
+        <button type="button" className="btn-secondary" disabled={!status?.preparation_enabled || !status?.queue_preview_enabled || !consent || busy || hasActive} onClick={() => void addJob("knowledge_prepare")}>Chuẩn bị tri thức AI</button>
       </div>
       <div className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
         <div className="w-full min-w-0 sm:w-56"><label htmlFor="v2-kind" className="edm-filter-label">Loại học liệu</label>
@@ -315,7 +315,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
             onChange={value=>setCount(Number(value))}
             options={Array.from({length:maxCount},(_,i)=>({value:String(i+1),label:String(i+1)}))}/>
         </div>
-        <button type="button" className="btn-primary min-h-11" disabled={!status?.queue_preview_enabled || !status?.generation_enabled || !ready || !consent || busy || hasActive || (kind === "qa" && (!status.qa_preview_enabled || !status.qa_worker_online || !status.reranker_configured || question.trim().length < 2))} onClick={() => void addJob("learning_generate")}>{kind === "qa" ? "Gửi câu hỏi" : "Tạo bằng AI v2"}</button>
+        <button type="button" className="btn-primary" disabled={!status?.queue_preview_enabled || !status?.generation_enabled || !ready || !consent || busy || hasActive || (kind === "qa" && (!status.qa_preview_enabled || !status.qa_worker_online || !status.reranker_configured || question.trim().length < 2))} onClick={() => void addJob("learning_generate")}>{kind === "qa" ? "Gửi câu hỏi" : "Tạo bằng AI v2"}</button>
       </div>
       {kind === "qa" && <label className="block space-y-2 text-sm">Câu hỏi về tài liệu
         <textarea className="input-field block min-h-24 w-full" maxLength={1000} value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ví dụ: Học có giám sát khác học không giám sát như thế nào?"/>
@@ -332,7 +332,7 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
               description:`Mã ${j.id.slice(0,8)} · Tiến độ ${j.progress_percent}%`}))}/>
           <p className="mt-2 text-xs text-muted">Có thể tải lại trang hoặc quay lại sau để xem tiến độ.</p>
         </div>
-        {current && <div className="rounded-2xl border border-line bg-surface-2 p-4 space-y-3">
+        {current && <div className="rounded-xl border border-line bg-surface-2 p-3.5 space-y-3">
           <div className="flex flex-wrap justify-between gap-2"><strong>{labels[current.job_type]}</strong><span className="text-sm">{labels[current.status]}</span></div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-surface border border-line" role="progressbar" aria-valuenow={current.progress_percent} aria-valuemin={0} aria-valuemax={100} aria-label="Tiến độ xử lý AI">
             <div className="edm-progress-fill h-full rounded-full bg-primary" style={{transform:`scaleX(${Math.max(0,Math.min(100,current.progress_percent))/100})`}}/>
@@ -341,8 +341,8 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
           {current.result && <p className="text-sm">{current.result.abstained ? "Chưa đủ bằng chứng trong PDF để trả lời câu hỏi này." : `Kết quả: ${current.result.accepted ?? current.result.units_valid ?? 0} mục đạt. ${current.result.missing ? `Còn thiếu ${current.result.missing}.` : ""}`}</p>}
           {current.error?.code && <p role="alert" className="text-sm text-danger">{aiServiceErrorMessage(current.error)} Mã công việc: {current.id.slice(0, 8)}.</p>}
           <div className="flex flex-wrap gap-2">
-            {ongoing(current) && <button type="button" className="btn-secondary min-h-11" disabled={busy || current.cancel_requested} onClick={() => void updateJob("cancel")}>{current.cancel_requested ? "Đang chờ hủy" : "Yêu cầu hủy"}</button>}
-            {current.status === "failed" && current.retry_count < 2 && <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => void updateJob("retry")}>Thử lại công việc</button>}
+            {ongoing(current) && <button type="button" className="btn-secondary" disabled={busy || current.cancel_requested} onClick={() => void updateJob("cancel")}>{current.cancel_requested ? "Đang chờ hủy" : "Yêu cầu hủy"}</button>}
+            {current.status === "failed" && current.retry_count < 2 && <button type="button" className="btn-secondary" disabled={busy} onClick={() => void updateJob("retry")}>Thử lại công việc</button>}
           </div>
         </div>}
       </>}
@@ -350,6 +350,6 @@ export function DocumentV2Lab({ documentId }: { documentId: string }) {
     {current?.job_type === "learning_generate" && current.status === "completed" && artifacts &&
       <section className="panel space-y-4"><AcceptedArtifacts key={current.id} token={token ?? ""} jobId={current.id} documentId={documentId} result={artifacts}/></section>}
     {current?.job_type === "learning_generate" && current.status === "completed" && status?.generation_enabled && !artifacts && !error &&
-      <LoadingSkeleton label="Đang tải học liệu đã kiểm định..." className="min-h-48"/>}
+      <LoadingSkeleton label="Đang tải học liệu đã kiểm định..." className="min-h-32"/>}
   </div>;
 }

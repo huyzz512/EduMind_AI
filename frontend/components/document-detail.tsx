@@ -35,7 +35,7 @@ const sections = [
   { id:"quiz", label:"Trắc nghiệm", icon:"graduation", summary:"Làm bài và theo dõi tiến độ" },
   { id:"sources", label:"Nội dung gốc", icon:"list", summary:"Xem các trang và đoạn trích xuất" },
   { id:"quality", label:"Chất lượng dữ liệu", icon:"shield", summary:"Theo dõi OCR, chunk và Quality Gate" },
-  { id:"ai-v2", label:"AI v2 thử nghiệm", icon:"sparkles", summary:"Theo dõi Worker và học liệu được kiểm định v2" },
+  { id:"ai-v2", label:"AI Pipeline v2", icon:"sparkles", summary:"Xử lý tri thức nâng cao và học liệu kiểm định Quality Gate" },
 ] as const;
 function sectionLink(documentId:string, section:WorkspaceSection) {
   const base = `/documents/${encodeURIComponent(documentId)}`;
@@ -134,7 +134,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
       </div>
       {loading && !document && <LoadingSkeleton label="Đang tải chi tiết tài liệu..."/>}
             {job && (
-              <div className="rounded-2xl border border-info/20 bg-info-soft/70 p-4 text-sm text-fg">
+              <div className="rounded-xl border border-info/20 bg-info-soft/70 p-4 text-sm text-fg">
                 <p className="flex items-center gap-2 font-semibold text-info"><UiIcon name="clock" size={17}/> Tiến trình xử lý tài liệu</p>
                 <details className="mt-2 text-xs text-muted"><summary className="cursor-pointer">Thông tin yêu cầu</summary><span className="break-all font-mono">{job.id}</span></details>
                 <p className="mt-2"><strong>Giai đoạn:</strong> {job.stage || "Chưa xác định"}</p>
@@ -172,7 +172,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
         {activeTab === "pages" ? (
           <div className="mt-5 space-y-4" role="tabpanel">
             {pages.length === 0 ? <p className="py-10 text-center text-sm text-muted">Chưa có văn bản trang. Nếu job đang xử lý, hãy đợi thêm.</p> : pages.map((page) => (
-              <article key={page.page_number} className="rounded-2xl border border-line bg-surface-2/70 p-4 sm:p-5">
+              <article key={page.page_number} className="rounded-xl border border-line bg-surface-2/70 p-4 sm:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-fg">Trang {page.page_number}</h3>{page.needs_ocr && <StatusBadge status="needs_ocr"/>}</div>
                 <p className="edm-book-text whitespace-pre-wrap break-words text-fg">{page.display_text || sourceDisplayText(page.cleaned_text || page.raw_text || "Trang chưa có văn bản trích xuất.")}</p>
                 {page.cleaned_text !== null && page.cleaned_text !== page.raw_text && (
@@ -185,7 +185,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
         ) : (
           <div className="mt-5 space-y-4" role="tabpanel">
             {chunks.length === 0 ? <p className="py-10 text-center text-sm text-muted">Chưa có đoạn nội dung. Hãy đợi xử lý xong tài liệu PDF.</p> : chunks.map((chunk) => (
-              <article key={chunk.id} className="rounded-2xl border border-line bg-surface-2/70 p-4 sm:p-5">
+              <article key={chunk.id} className="rounded-xl border border-line bg-surface-2/70 p-4 sm:p-4">
                 <div className="mb-3 flex flex-wrap justify-between gap-2"><h3 className="font-bold text-fg">Đoạn {chunk.chunk_index + 1}{chunk.heading ? ` · ${chunk.heading}` : ""}</h3>
                   <span className="rounded-lg bg-primary-soft px-3 py-1 text-xs font-semibold text-primary">Trang {chunk.page_from}–{chunk.page_to}</span></div>
                 <p className="edm-book-text whitespace-pre-wrap break-words text-fg">{chunk.display_text || sourceDisplayText(chunk.text)}</p>

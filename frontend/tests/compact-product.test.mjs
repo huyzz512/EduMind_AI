@@ -41,10 +41,14 @@ test('duplicate grouping maps reordered option ids and preserves all submission 
   assert.deepEqual({...groupedSelection(groups,'one','a')},{one:'a',two:'y'});
   assert.equal(groupQuizQuestions([original,q('different','Router là gì?',[['a','Khác'],['b','Phần mềm']])]).length,2);
 });
-test('mobile/header and library search expose submit buttons and synchronize URL changes',()=>{
+test('header shows a palette shortcut; mobile/library retain submit and URL synchronization',()=>{
   const shell=source('components/site-shell.tsx'),library=source('app/documents/page.tsx');
   assert.ok(shell.includes('header-mobile-search'));
-  assert.match(shell,/<button type="submit" className="edm-search-submit"/);
+  assert.match(shell,/<kbd[^>]*>Ctrl K<\/kbd>/);
+  assert.doesNotMatch(shell,/edm-search-submit/);
+  assert.match(shell,/header-icon-btn lg:hidden" aria-label="Mở tìm kiếm nhanh/);
+  assert.match(shell,/<button className="btn-primary" type="submit" aria-label="Tìm kiếm"/);
+  assert.match(library,/<button type="submit" className="btn-primary min-h-10 shrink-0 rounded-xl px-3.5"/);
   assert.doesNotMatch(shell,/<kbd[^>]*>Enter<\/kbd>/);
   assert.ok(library.includes('commitSearch(search)'));
   assert.ok(library.includes('onClick={() => commitSearch("")}>Xóa'));

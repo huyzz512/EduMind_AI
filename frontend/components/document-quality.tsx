@@ -29,7 +29,7 @@ function isMeasured(value: number | null | undefined): value is number {
 }
 
 function metric(label: string, value: string, detail: string) {
-  return <div key={label} className="rounded-2xl border border-line bg-surface p-4 dark:border-slate-700 dark:bg-slate-900">
+  return <div key={label} className="rounded-xl border border-line bg-surface p-3 dark:border-slate-700 dark:bg-slate-900">
     <p className="text-xs font-medium text-muted dark:text-slate-400">{label}</p>
     <p className="mt-1 text-2xl font-bold text-fg dark:text-white">{value}</p>
     <p className="mt-1 text-xs text-muted dark:text-slate-300">{detail}</p>
@@ -51,7 +51,7 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
   }, [artifacts, chunks, pages]);
   const base = `/documents/${encodeURIComponent(documentId)}`;
   const ratio = artifacts.length ? `${Math.round(stats.accepted * 100 / artifacts.length)}%` : "—";
-  return <section className="panel space-y-6" aria-label="Chất lượng dữ liệu tài liệu">
+  return <section className="panel space-y-4" aria-label="Chất lượng dữ liệu tài liệu">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="section-eyebrow">Data-Centric AI</p>
@@ -69,14 +69,14 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
       {metric("Đang cần xem xét", String(stats.review), `${stats.rejected} học liệu bị từ chối`)}
       {metric("Trang cần OCR", String(stats.needsOcr.length), stats.needsOcr.length ? `Trang ${stats.needsOcr.slice(0, 9).join(", ")}` : "Chưa ghi nhận trang cần OCR")}
     </div>
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+    <div className="grid gap-3 lg:grid-cols-2">
+      <div className="rounded-xl border border-line bg-surface p-3.5 sm:p-4 dark:border-slate-700 dark:bg-slate-900">
         <h3 className="font-bold text-fg dark:text-white">Tổng quan đánh giá chất lượng</h3>
         <p className="mt-2 text-sm text-fg dark:text-slate-200">DQS trung bình của {artifacts.filter(item => isMeasured(item.dqs)).length} kết quả có điểm: <strong>{stats.dqs === null ? "Chưa tính được" : stats.dqs.toFixed(3)}</strong></p>
         <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-400">DQS không được tự tính từ tỷ lệ chấp nhận. Nếu Quality Gate chưa đánh giá đủ Grounding/Consistency thì DQS phải để trống.</p>
         <p className="mt-3 text-sm text-fg dark:text-slate-300">Benchmark, Noise Rate và tỷ lệ trùng lặp dữ liệu: <strong>chưa có báo cáo chính thức từ Backend</strong>.</p>
       </div>
-      <div className="rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+      <div className="rounded-xl border border-line bg-surface p-3.5 sm:p-4 dark:border-slate-700 dark:bg-slate-900">
         <h3 className="font-bold text-fg dark:text-white">Đề mục PDF đã trích xuất</h3>
         {stats.headings.length ? <ul className="mt-3 space-y-2 text-sm text-fg dark:text-slate-200">{stats.headings.map((name, i) => <li key={`${name}-${i}`} className="rounded-lg bg-surface-2 px-3 py-2 dark:bg-slate-800">{name}</li>)}</ul> : <p className="mt-2 text-sm text-muted">PDF chưa có đề mục được trích xuất rõ ràng.</p>}
         <Link href={`${base}/sources`} className="mt-3 inline-block text-sm font-semibold text-primary hover:underline dark:text-violet-300">Xem từng trang và đoạn nguồn</Link>
@@ -88,7 +88,7 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
       <div className="space-y-3">{artifacts.slice(0, 40).map(item => {
         const issues = reasonsForUser([...item.rejection_reasons, ...item.warnings]);
         const href = item.artifact_type === "flashcard" ? `${base}/flashcards` : item.artifact_type === "summary" ? `${base}/summary` : item.artifact_type === "mindmap" ? `${base}/mindmap` : `${base}/quiz`;
-        return <article key={item.id} className="rounded-2xl border border-line bg-surface p-4 dark:border-slate-700 dark:bg-slate-900">
+        return <article key={item.id} className="rounded-xl border border-line bg-surface p-3 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-semibold text-fg dark:text-slate-50">{kinds[item.artifact_type] ?? item.artifact_type} · {item.topic}</h4>
             <span className={`rounded-lg px-2 py-1 text-xs font-bold ${item.status === "accepted" ? "bg-success-soft text-success dark:bg-emerald-900/30 dark:text-emerald-300" : "bg-warning-soft text-warning dark:bg-amber-900/30 dark:text-amber-300"}`}>{item.status === "accepted" ? "Đạt kiểm định" : item.status === "rejected" ? "Không đạt" : "Cần kiểm tra"}</span>
@@ -99,6 +99,6 @@ export function DocumentQuality({ documentId, document, pages, chunks, artifacts
         </article>;
       })}</div>}
     </div>
-    <p className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-xs leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Có thể gửi góp ý trên Quiz hoặc thẻ ghi nhớ. Ghi chú chỉ được gắn nhãn kiểm chứng sau khi một người duyệt khác đối chiếu dẫn chứng và lưu quyết định; thao tác này không tự thay điểm Quality Gate hay tiến độ BKT.</p>
+    <p className="rounded-xl border border-warning/40 bg-warning-soft p-3 text-xs leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Có thể gửi góp ý trên Quiz hoặc thẻ ghi nhớ. Ghi chú chỉ được gắn nhãn kiểm chứng sau khi một người duyệt khác đối chiếu dẫn chứng và lưu quyết định; thao tác này không tự thay điểm Quality Gate hay tiến độ BKT.</p>
   </section>;
 }

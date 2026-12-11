@@ -61,7 +61,7 @@ export function PriorityReview({ documents }: { documents: DocumentItem[] }) {
   const href = (item: PriorityItem) => studyLink(item.documentId, item.cardId ? "flashcards" : "quiz", {
     conceptId: item.conceptId, topic: item.topic, cardId: item.cardId, review: Boolean(item.cardId) && !item.dueReview, due: item.dueReview, start: !item.cardId,
   });
-  return <section className="saas-card space-y-4 p-5 sm:p-6" aria-label="Gợi ý ôn tập ưu tiên">
+  return <section className="saas-card space-y-4 p-3.5 sm:p-4" aria-label="Gợi ý ôn tập ưu tiên">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="section-eyebrow">Ôn tập thông minh</p><h2 className="mt-1 text-lg font-bold">Gợi ý ôn tập ưu tiên</h2></div>
       {queue[0] && <Link className="btn-primary text-sm" href={href(queue[0])}>Bắt đầu ôn ngay</Link>}
     </div>
