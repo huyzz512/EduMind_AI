@@ -10,7 +10,10 @@ export function cleanNodeLabel(raw: string): string {
 }
 
 export function isMeaningfulNode(label: string): boolean {
-  const value = cleanNodeLabel(label);
+  return isMeaningfulLabel(cleanNodeLabel(label));
+}
+
+function isMeaningfulLabel(value: string): boolean {
   if (value.length < 2 || value.length > 110) return false;
   if (/^(?:\d+[.):]?|gốc\.?|trang(?:\s+\d+)?(?:\s*\/\s*\d+)?|page\s+\d+|mục\.?)$/i.test(value)) return false;
   if (/^\d+\s*\/\s*\d+$/.test(value)) return false;
@@ -21,13 +24,13 @@ export function isMeaningfulNode(label: string): boolean {
 
 export function prepareMindmap(content: MindmapPayload) {
   const seen = new Set<string>();
-  const nodes = content.nodes.filter(node => {
+  const nodes = content.nodes.flatMap(node => {
     const label = cleanNodeLabel(node.label);
-    const key = label.toLocaleLowerCase("vi-VN");
-    if (!isMeaningfulNode(label) || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).map(node => ({ ...node, label: cleanNodeLabel(node.label) }));
+    // Labels can be homonyms. Only duplicate node identities may be omitted.
+    if (!isMeaningfulLabel(label) || seen.has(node.node_id)) return [];
+    seen.add(node.node_id);
+    return [{ ...node, label }];
+  });
 
   const allowed = new Set(nodes.map(n => n.node_id));
   const edges = content.edges.filter(edge =>
@@ -52,13 +55,16 @@ export function conceptLabelsFromArtifacts(items: LearningArtifact[]): Record<st
 /** Hide only descendants in existing sourced edges; cycles cannot recurse forever. */
 export function collapsedBranchNodes(edges: { source: string; target: string }[], collapsed: ReadonlySet<string>): Set<string> {
   const children = new Map<string, string[]>();
-  for (const edge of edges) children.set(edge.source, [...(children.get(edge.source) ?? []), edge.target]);
+  for (const edge of edges) {
+    if (!children.has(edge.source)) children.set(edge.source, []);
+    children.get(edge.source)!.push(edge.target);
+  }
   const hidden = new Set<string>();
   for (const root of collapsed) {
     const visited = new Set([root]);
     const queue = [...(children.get(root) ?? [])];
-    while (queue.length) {
-      const id = queue.shift()!;
+    for (let next = 0; next < queue.length; next++) {
+      const id = queue[next];
       if (visited.has(id)) continue;
       visited.add(id);
       hidden.add(id);

@@ -98,9 +98,10 @@ test('new retrieval styles and community mutations use transport deadlines and p
 test('selection toolbar exposes four actions, cancels gestures, and no hint component reads the key', () => {
   const reader = source('components/document-reader.tsx'), deck = source('components/document-flashcard-deck.tsx');
   for (const label of ['Giải thích dễ hiểu', 'Cho ví dụ thực tế', 'Hỏi gợi mở (Socratic)', 'Tạo thẻ ghi nhớ']) assert.ok(reader.includes(label));
-  assert.match(deck, /onPointerCancel/); assert.match(deck, /setPointerCapture/); assert.match(deck, /rateAndAdvance\(dx > 0\)/);
-  assert.match(deck, /key=\{`stage:/); assert.match(deck, /key=\{`review:/);
+  const swipe = source('components/swipe-card.tsx');
+  assert.match(swipe, /onPointerCancel/); assert.match(swipe, /drag="x"/); assert.match(swipe, /onRecall\(info.offset.x > 0\)/);
+  assert.match(deck, /<SwipeCard key=\{activeCard.id\}/); assert.match(deck, /key=\{`review:/);
   assert.doesNotMatch(source('components/socratic-hints.tsx'), /correct_option_id|explanation|api\./);
   assert.match(source('components/site-shell.tsx'), /startViewTransition/);
-  assert.match(source('components/celebration.tsx'), /cancelAnimationFrame/);
+  assert.match(source('components/celebration.tsx'), /fire.reset\(\)/);
 });

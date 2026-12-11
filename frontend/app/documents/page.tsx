@@ -106,15 +106,14 @@ function DocumentsContent() {
   const unfinished = documents.filter((d) => ["uploaded", "queued", "processing"].includes(d.status)).length;
 
   return (
-    <div className="space-y-5">
-      <section data-dragging={dragging} data-processing={uploading} aria-label="Tải tài liệu PDF" className="edm-upload-zone rounded-[24px] border border-primary/20 bg-primary-soft p-4 sm:p-5"
+    <div className="space-y-3">
+      <section data-dragging={dragging} data-processing={uploading} aria-label="Tải tài liệu PDF" className="edm-upload-zone edm-library-heading border border-primary/20 bg-primary-soft"
         onDragEnter={event => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); dragDepth.current++; setDragging(true); }}
         onDragOver={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.dataTransfer.dropEffect = uploading ? "none" : "copy"; } }}
         onDragLeave={event => { event.preventDefault(); if (--dragDepth.current <= 0) { dragDepth.current = 0; setDragging(false); } }}
         onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); if (uploading) return; if (event.dataTransfer.files.length !== 1) { setError("Mỗi lần hãy thả một tệp PDF."); return; } void uploadFile(event.dataTransfer.files[0]); }}>
-        <p className="mb-2 text-xs font-semibold text-primary">{dragging ? "Thả PDF tại đây" : "Kéo thả PDF hoặc chọn tệp từ thiết bị"}</p>
-        <div className="flex flex-wrap items-center justify-between gap-5"><div><p className="section-eyebrow">Không gian học tập của bạn</p><h1 className="mt-2 text-2xl font-bold tracking-tight text-fg sm:text-3xl">Thư viện tài liệu</h1><p className="mt-3 max-w-[65ch] text-sm leading-7 text-muted">{user?.full_name ? `Chào ${user.full_name}! ` : ""}Tải lên PDF, xem tiến trình xử lý, mở lại bài học và kiểm tra nguồn kiến thức.</p></div>
-          <div><input aria-label="Chọn PDF để tải lên" ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={upload} disabled={uploading}/><button type="button" className="btn-primary" onClick={()=>fileInput.current?.click()} disabled={uploading}><UiIcon name="upload" size={19}/>{uploading ? "Đang tải tài liệu..." : "Tải tài liệu PDF"}</button></div>
+        <div className="flex items-center justify-between gap-3"><div className="min-w-0"><h1 className="truncate text-base font-bold tracking-tight text-fg sm:text-lg">Thư viện tài liệu</h1><p className="sr-only">{dragging ? "Thả PDF tại đây" : "Kéo thả PDF hoặc chọn tệp từ thiết bị"}</p></div>
+          <div><input aria-label="Chọn PDF để tải lên" ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={upload} disabled={uploading}/><button type="button" className="btn-primary" onClick={()=>fileInput.current?.click()} disabled={uploading}><UiIcon name="upload" size={19}/>{uploading ? "Đang tải tài liệu..." : "Tải PDF"}</button></div>
         </div>
       </section>
       <nav className="flex flex-wrap gap-2" aria-label="Chọn thư viện"><button type="button" className="btn-secondary" aria-pressed={!community} onClick={() => router.replace("/documents", { scroll: false })}>Tài liệu của tôi</button><button type="button" className="btn-secondary" aria-pressed={community} onClick={() => router.replace("/documents?library=community", { scroll: false })}>Thư viện cộng đồng</button></nav>
@@ -123,18 +122,18 @@ function DocumentsContent() {
           {icon:"book" as const, label:"Tổng tài liệu", value:documents.length, tone:"bg-info-soft text-info"},
           {icon:"check" as const, label:"Sẵn sàng học", value:completed, tone:"bg-primary-soft text-primary"},
           {icon:"clock" as const, label:"Đang xử lý", value:unfinished, tone:"bg-warning-soft text-warning"},
-        ].map(card=><article key={card.label} className="panel flex min-w-0 items-center gap-3 !p-3 sm:!p-5"><span className={`hidden h-12 w-12 shrink-0 place-items-center sm:grid rounded-2xl ${card.tone}`}><UiIcon name={card.icon} size={25}/></span><div><p className="text-xs font-medium text-muted sm:text-sm">{card.label}</p><p className="mt-1 text-2xl font-bold text-fg">{card.value}</p></div></article>)}
+        ].map(card=><article key={card.label} className="panel flex min-w-0 items-center gap-2 !p-2 sm:!p-3"><span className={`hidden h-9 w-9 shrink-0 place-items-center sm:grid rounded-2xl ${card.tone}`}><UiIcon name={card.icon} size={25}/></span><div><p className="text-xs font-medium text-muted sm:text-sm">{card.label}</p><p className="text-xl font-bold text-fg">{card.value}</p></div></article>)}
       </section>
       <ErrorMessage message={error}/>
-      <section className="panel space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="section-title">Tài liệu của tôi</h2><p className="mt-1 text-sm text-muted">Chọn một tài liệu để đọc, ôn tập hoặc làm Quiz.</p></div><button type="button" className="btn-secondary text-sm" onClick={()=>{setLoading(true);void refresh();}} disabled={loading}><UiIcon name="refresh" size={17}/> Làm mới</button></div>
+      <section className="panel space-y-3 !p-3 sm:!p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="section-title">Tài liệu của tôi</h2></div><button type="button" className="btn-secondary text-sm" onClick={()=>{setLoading(true);void refresh();}} disabled={loading}><UiIcon name="refresh" size={17}/> Làm mới</button></div>
         <form role="search" aria-label="Tìm kiếm tài liệu của tôi" onSubmit={e => { e.preventDefault(); commitSearch(search); }} className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="document-search">Tìm kiếm tài liệu</label>
           <input id="document-search" type="search" enterKeyHint="search" className="input-field min-w-0 flex-1 basis-40" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm theo tên tài liệu..." />
           {search && <button type="button" className="btn-secondary" onClick={() => commitSearch("")}>Xóa</button>}
-          <button type="submit" className="btn-primary"><UiIcon name="search" size={16}/>Tìm kiếm</button>
+          <button type="submit" className="btn-primary" aria-label="Tìm kiếm tài liệu"><UiIcon name="search" size={16}/><span className="hidden sm:inline">Tìm kiếm</span></button>
         </form>
-        <div className="grid gap-3 sm:grid-cols-2 sm:max-w-lg">
+        <div className="grid grid-cols-2 gap-2 sm:max-w-lg">
           <div><label htmlFor="document-status" className="edm-filter-label">Trạng thái</label>
             <SelectField id="document-status" label="Lọc tài liệu theo trạng thái" value={statusFilter} onChange={setStatusFilter}
               options={[{value:"all",label:"Tất cả trạng thái"},{value:"processed",label:"Đã xử lý"},

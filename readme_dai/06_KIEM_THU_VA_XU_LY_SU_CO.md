@@ -25,9 +25,21 @@ Remove-Item Env:EDUMIND_TEST_POSTGRES_BIN
 
 Sửa đường dẫn theo máy. Không có biến này thì các test PostgreSQL skip; không ghi nhận đó là kiểm thử concurrency đầy đủ. Các test model thật/AI Core là quy trình riêng của Huy, không tự bật bằng key sản phẩm.
 
-**Mốc hồi quy đã ghi nhận trước đợt gom tài liệu (11/12/2026):** frontend 103 pass, backend 232 pass không skip, TypeScript/build pass; production UI với API fixture có 12 nhóm kiểm tra ở 390px/1440px, không runtime exception. Đây là kết quả của vòng triển khai trước, không phải tuyên bố chạy lại full suite cho lần sửa tài liệu này. Ảnh/JSON ở `tmp/advanced-ui-review/` là artifact cục bộ, không bảo đảm tồn tại trong checkout khác.
+**Mốc hồi quy hiện hành (12/12/2026, vòng tiếp nhận bàn giao Huy 07):**
 
-**Vòng Compact Workspace / Motion:** frontend **105/105 pass**, TypeScript và build pass. Thêm kiểm tra tỷ lệ cache khi số liệu thiếu/rỗng, không biến provider cached tokens thành token tiết kiệm và giữ các control Reader/gesture. Production browser với API fixture/PDF hợp lệ qua 6 nhóm kiểm tra ở 390px/1440px, không runtime exception; header danh nghĩa 56px, toolbar Reader 42px (đo 43px gồm border), vùng đọc desktop 768px tại viewport cao 1000px. Artifact cục bộ: `tmp/compact-motion-review/`. Không sửa backend/AI Core, không gọi model thật và chưa benchmark FPS trên thiết bị thực.
+- `npm test`: **107/107 pass**; `npm run lint:types` và `npm run build` pass.
+- `pytest backend/tests`: **241/241 pass, không skip**, gồm PostgreSQL cô lập. Các test mới tại `test_product_core_adapters.py` kiểm tra scope/revision/fingerprint của góp ý, không suy diễn nhãn người chấm, chuẩn hóa concept và V1/V2 hội tụ trên cùng mastery row.
+- Kiểm tra production browser với API fixture/PDF hợp lệ: 7 nhóm ở 390px/1440px, không runtime exception. Gồm header đo đủ 52px, thư viện gọn/tìm kiếm mobile, drawer quote/chunk và Esc trả focus, kéo chuột/vuốt cảm ứng lưu recall/SM-2, không click lật nhầm, đáp án Quiz giữ qua chuyển câu, reduced motion/data saver.
+- `npm audit`: **0 vulnerabilities** sau vá Next 15 cùng major và override PostCSS 8.x; không dùng nâng major cưỡng bức.
+- Unit nguồn kiểm tra Python/UTF-16, chunk overlap/unknown/sai text/sai trang, bảo toàn khoảng trắng giữa các segment; selector không nội suy ID vào CSS.
+
+- AI Core offline: **395 passed, 3 deselected** bằng `pytest ai_core/tests -m 'not real_api and not real_model'`. Đây là chạy tương thích runtime hiện hành, không sửa Core và không gọi model.
+- `backend/tests/test_huy_pdf_handover.py`: 5 regression lấy PDF/hash/expected trực tiếp từ manifest Huy, chạy API/worker thật trên DB test; kiểm private source, dedupe, exact spans và confidence null. Frontend đọc concept fixture Huy để giữ hai node cùng nhãn, mastery/cạnh/link luyện riêng và cycle không lặp vô hạn.
+- Live local stack Next 3001 → API 8001 → PostgreSQL riêng: 5/5 PDF synthetic qua session cookie HttpOnly, upload/poll/pages/chunks/quality, đối chiếu exact spans, dedupe và xóa bản thử. Scan giữ `needs_ocr`, không sinh chunk giả; quality chưa chạy giữ pending. Report cục bộ `tmp/current-local/huy-live-report.json`.
+- Browser mới tại 390px/1440px: hai node Java khác ID cùng hiện, BKT 45%/90% và link luyện riêng, giữ cạnh, không overflow/runtime exception. Artifact `tmp/huy-mindmap-review/` (API fixture, không phải model thật).
+- Probe `ai_core/scripts/review_handover_07_ui.mjs` hiện **2 pass, 1 fail có giải thích**: ca `KNOWN GAP` cố ý yêu cầu giữ lỗi cũ `nodes.length=1`; sau sửa đúng là 2. Không sửa file của Huy trong `ai_core/`; đã chuyển acceptance mong muốn sang frontend test và ghi đề nghị Huy cập nhật characterization. Không tính probe cũ này là đã pass.
+
+Artifact trình duyệt ở `tmp/library-ui-review/` là dữ liệu kiểm thử cục bộ, không bảo đảm tồn tại ở checkout khác. Không sửa `ai_core/`, không gọi model thật; kết quả này không thay thế benchmark AI hay đo FPS trên thiết bị thật.
 
 ## 2. Tiêu chí nghiệm thu thủ công
 

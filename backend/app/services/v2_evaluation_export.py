@@ -16,7 +16,7 @@ from edumind_ai_core.v2.contracts import GenerationOutput
 from edumind_ai_core.v2.evaluation import EvaluationCase, EvaluationManifest, SavedPrediction
 from edumind_ai_core.v2.qa_evaluation import QAReviewBundle
 from edumind_ai_core.v2.qa_review_form import render_qa_review_form
-from app.services.v2_qa_review_export import qa_review_case
+from app.services.v2_qa_review_export import qa_review_case, export_content_reviews
 
 
 def source_split(document_hash: str) -> str:
@@ -25,7 +25,7 @@ def source_split(document_hash: str) -> str:
 
 
 def export_saved_predictions(db, *, owner_id: str, experiment_id: str, output_dir: Path,
-                             source_type: str, job_ids=(), limit: int = 200):
+                             source_type: str, job_ids=(), limit: int = 200, content_review_bindings=()):
     if not owner_id or not 1 <= limit <= 1000:
         raise ValueError("Explicit owner and limit 1..1000 are required")
     if output_dir.exists():
@@ -93,17 +93,23 @@ def export_saved_predictions(db, *, owner_id: str, experiment_id: str, output_di
     manifest = EvaluationManifest(experiment_id=experiment_id, rubric_version="v2-human-1",
         cases=tuple(cases), methods=tuple(sorted(methods)), predictions=tuple(predictions), reviews=())
     qa_bundle=QAReviewBundle(experiment_id=experiment_id,cases=tuple(qa_cases))
+    content_records = export_content_reviews(db, owner_id=owner_id,
+        document_ids={case.document_id for case in cases}, bindings=content_review_bindings)
     metadata = {"export_type": "saved_predictions_for_review_not_controlled_ab_experiment",
         "qa_review_cases":len(qa_cases),"qa_calibration_eligible":sum(c.retrieval is not None for c in qa_cases),
         "predictions": len(predictions), "human_reviews": 0, "skipped": skipped,
+        "content_review_records": len(content_records),
+        "content_review_annotation_statuses": [record.annotation_status for record in content_records],
         "limitations": ["Private artifacts include MCQ answer keys; keep this directory private.",
             "Model output is never a human gold annotation.",
             "Legacy timing and per-artifact batch cost are unmeasured.",
-            "Runs without a saved artifact cannot be evaluated by this manifest."]}
+            "Runs without a saved artifact cannot be evaluated by this manifest.",
+            "content_human_evaluations.json contains explicitly bound V1 content annotations, not V2 QA gold."]}
     output_dir.mkdir(parents=True, exist_ok=False)
     for name, data in (("manifest.json", manifest.model_dump(mode="json")),
                        ("draft_reviews.json", queue), ("export_metadata.json", metadata),
-                       ("qa_review_bundle.json",qa_bundle.model_dump(mode="json"))):
+                       ("qa_review_bundle.json",qa_bundle.model_dump(mode="json")),
+                       ("content_human_evaluations.json", [record.model_dump(mode="json") for record in content_records])):
         with (output_dir / name).open("x", encoding="utf-8") as handle:
             json.dump(data, handle, ensure_ascii=False, indent=2)
     (output_dir/"qa_review.html").write_text(render_qa_review_form(qa_bundle),encoding="utf-8")
@@ -119,10 +125,16 @@ def main():
         choices=["born_digital", "table", "code", "ocr", "complex_layout"])
     parser.add_argument("--job-id", action="append", default=[])
     parser.add_argument("--limit", type=int, default=200)
+    parser.add_argument("--content-review-bindings", type=Path,
+        help="Private JSON array: review_id, gold_record_id, rubric_version; optional explicit human labels")
     args = parser.parse_args()
+    bindings = json.loads(args.content_review_bindings.read_text(encoding="utf-8")) if args.content_review_bindings else []
+    if not isinstance(bindings, list):
+        parser.error("content-review-bindings must contain a JSON array")
     with get_session_factory()() as db:
         result = export_saved_predictions(db, owner_id=args.owner_id, experiment_id=args.experiment_id,
-            output_dir=args.output_dir, source_type=args.source_type, job_ids=args.job_id, limit=args.limit)
+            output_dir=args.output_dir, source_type=args.source_type, job_ids=args.job_id, limit=args.limit,
+            content_review_bindings=bindings)
     print(json.dumps(result, ensure_ascii=False))
 
 

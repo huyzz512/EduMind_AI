@@ -27,7 +27,7 @@ Hỏi AI cần đồng ý gửi nguồn ra ngoài; tạo thẻ tự viết lưu 
 
 ## 3. Cá nhân hóa và dữ liệu học
 
-- Mindmap nối bằng concept ID chính xác. Màu UI: <50% đỏ, 50–79% vàng, ≥80% xanh ngọc; không đổi category/threshold Core. Thiếu quan sát hiện chưa có BKT, không gán 0 giả.
+- Mindmap nối bằng concept ID chính xác. `prepareMindmap` chỉ bỏ node ID trùng, giữ các node khác ID dù cùng nhãn (ví dụ Java/ngôn ngữ và Java/đảo); giữ cạnh và mastery riêng. Làm sạch nhãn một lần; duyệt nhánh dùng hàng đợi có con trỏ, không `shift()` hoặc chép lại mảng children qua từng cạnh. Màu UI: <50% đỏ, 50–79% vàng, ≥80% xanh ngọc; không đổi category/threshold Core. Thiếu quan sát hiện chưa có BKT, không gán 0 giả.
 - Quiz chỉ highlight đúng/sai sau server chấm. Gợi ý Socratic hiện là khung tự suy luận từ đề bài công khai; phân tích sau chấm dùng lựa chọn/đáp án/explanation của server, chưa có rationale AI riêng cho mỗi distractor.
 - SM-2 quy đổi đã nhớ thành grade 4, chưa nhớ thành grade 2. Đúng liên tiếp: 1 ngày → 6 ngày → interval × ease; sai reset repetitions, interval 1 ngày; ease tối thiểu 1,3. `nextReviewAt/easeFactor/interval/repetitions` lưu theo user/document trên thiết bị.
 - Tab cần ôn hôm nay gồm thẻ chưa học/đến hạn trong ngày. Dashboard kết hợp dấu cần ôn, lịch SM-2 và BKT có câu hỏi phù hợp. Local recall không được gửi như quan sát BKT.
@@ -48,17 +48,25 @@ Hỏi AI cần đồng ý gửi nguồn ra ngoài; tạo thẻ tự viết lưu 
 Focus ẩn điều hướng ngoài, mở rộng vùng học; Pomodoro 25:00 có chạy/dừng/đặt lại, tính bằng deadline để đúng khi tab nền.
 Palette có phạm vi lệnh/tài liệu/hỏi tài liệu hiện tại; mở luồng tạo Quiz không đồng nghĩa tự xác nhận một lượt gọi AI trả phí.
 
-Motion dùng CSS/transitions, chủ yếu 150–300ms, curve `cubic-bezier(0.22, 1, 0.36, 1)`; pulse nguồn tổng 1,2 giây. Theme hỗ trợ View Transitions lan từ nút và fallback; confetti canvas ngắn khi Quiz ≥80% hoặc đạt mốc streak mới. Tôn trọng reduced motion.
+Motion dùng CSS/transitions kết hợp Framer Motion, chủ yếu 150–300ms, curve `cubic-bezier(0.22, 1, 0.36, 1)`; pulse nguồn tổng 1,2 giây. Theme hỗ trợ View Transitions lan từ nút và fallback; confetti canvas ngắn khi Quiz ≥80% hoặc đạt mốc streak mới. Tôn trọng reduced motion.
 
 Menu trợ năng lưu tùy chọn dyslexia-friendly (font rõ, giãn chữ, dòng 1,85), tương phản cao, tiết kiệm dữ liệu. Data saver tắt motion, ưu tiên text và giảm batch/retrieval/cộng đồng theo cấu hình UI. Ghi chú, marks, SM-2 chưa đồng bộ nhiều máy; storage bị chặn phải báo/cho tiếp tục phiên phù hợp.
 
 ## 5. Compact Workspace và motion nâng cao
 
-- Header chính 56px; thanh tài liệu gộp tên/metadata/trạng thái/làm mới, nối trực tiếp dải tab. Desktop có sticky header; mobile bố trí gọn theo chiều rộng và giữ tab cuộn ngang.
+- Header chính **52px** (gồm border); tìm kiếm có nút submit thực trên desktop và trong menu mobile; thanh tài liệu gộp tên/metadata/trạng thái/làm mới, nối trực tiếp dải tab. Desktop có sticky header; mobile bố trí gọn theo chiều rộng và giữ tab cuộn ngang.
 - Reader bỏ tiêu đề lặp, gộp trang/zoom/tìm kiếm/trợ lý vào toolbar khoảng 42px trên desktop. Mobile giữ vùng chạm lớn và cuộn ngang toolbar; vùng PDF/text không bị thu nhỏ theo toàn bộ số nút.
 - Hero có aurora/dot grid; Live Preview cho thử 3 chế độ với **dữ liệu minh họa**, không gọi generation hay tạo điểm BKT giả cho người dùng.
 - Upload hỗ trợ kéo thả một PDF, dùng chung validation với chọn tệp. Glow khi drag, laser scan chỉ ở trạng thái upload/xử lý thực; stepper giữ 5 mốc, bổ sung beam SVG và particles theo hướng responsive.
-- Deck thêm 2 lớp thẻ trang trí, tilt bằng CSS variables khi hover chuột, stamp theo khoảng kéo và chuyển động trả thẻ khi thả. Tilt không cập nhật React state mỗi lần rê chuột.
+- Deck giữ 2 lớp thẻ trang trí và lật 3D; `SwipeCard` dùng Framer `drag="x"`, MotionValue cho độ xoay/stamp ĐÃ NHỚ–CẦN ÔN và lực trả thẻ. Không cập nhật React state theo từng pointer move; bỏ handlers kéo/tilt thủ công. Vuốt bị hủy không ghi lịch ôn; không lật nhầm do click tổng hợp sau drag.
 - Mindmap chỉ chạy stroke-dashoffset trên cạnh của nhánh hover/chọn; vẫn giữ evidence và smooth pan/zoom. Pill điều hướng dùng anchor/ARIA hiện hữu; spotlight trên Bento và đáp án không chặn click/focus.
-- Confetti có mảnh tròn/chữ nhật/ribbon, gravity/drag/bounce và thời gian chạy hữu hạn. Hiệu ứng tắt khi reduced motion hoặc data saver.
+- `canvas-confetti` quản lý canvas riêng qua portal; cleanup dùng `reset()`, không tự viết vòng vật lý. Chạy khi Quiz ≥80% hoặc mốc streak, tắt khi reduced motion/data saver. Icon dùng import tĩnh từ `lucide-react`, giữ API `UiIcon`.
 - Admin hiển thị tỷ lệ **sự kiện cache / (cache + generation calls gồm retry)**; đây không phải tỷ lệ logical request. Provider cached input token là chỉ số riêng. API hiện chưa có token tiết kiệm đối chứng hoặc cache metrics theo job/tài liệu: badge V2 ghi chưa có số liệu/chưa đo, không suy ra từ budget hay cache hits.
+
+## 6. Thành phần motion và định vị nguồn
+
+- `MotionNav` dùng `LayoutGroup` riêng mỗi nav và `layoutId="active-nav-pill"` / `"doc-tab-pill"`; pill nằm trong link `aria-current`, không còn observer đo kích thước. Quiz dùng `AnimatePresence` và `QuestionFrame`; state đáp án nằm ngoài phần chuyển cảnh, fieldset đang thoát có `inert`.
+- `StudyDialog` giữ native dialog/focus trap/top layer, dùng Framer cho mở/đóng 250ms; evidence drawer dùng cùng primitive. `useLibraryMotion` gộp reduced motion với tùy chọn tiết kiệm dữ liệu.
+- Reader/drawer nhận chunks qua API có AbortSignal/deadline hiện hành. `readerPageBlocks` chỉ gắn `data-chunk-id` với exact spans đã kiểm tra raw/chunk substring; overlap không nhân đôi nội dung. Vị trí nguồn dùng raw offset, còn display có thể gộp dòng; giữ khoảng trắng giữa các segment. Chunk thiếu mapping hiển thị giới hạn, không tự gắn ID lên toàn trang.
+- Thư viện bỏ banner lớn, thu nhỏ stats; tìm kiếm và hai bộ lọc gọn trên mobile. Thanh tài liệu giữ tên/trạng thái/làm mới cùng hàng, tab ngay dưới; các thao tác phụ xuống hàng khi cần.
+- Next 15 dùng PostCSS 8.x đã vá qua `overrides.next.postcss`; khi đổi Next phải kiểm tra lại override, build và `npm audit`, không dùng `audit fix --force` để nhảy major vô tình.

@@ -106,3 +106,13 @@ docker compose --env-file .env.docker -f infra/docker/compose.full.yml stop
 ```
 
 `stop` giữ dữ liệu. Không dùng `down -v` như một bước sửa lỗi mặc định; không sửa/xóa version Alembic hoặc volume để bỏ qua migration.
+
+## 5. Phiên local tiếp nhận bàn giao Huy (12/12/2026)
+
+Máy hiện có Docker demo cũ ở 3000/8000 (health version `1.0.0-demo`). Phiên code workspace mới dùng **http://127.0.0.1:3001**, API **8001** (`0.9.0`), database riêng `edumind_integration_local` trên PostgreSQL local. Database mới đã migrate đến `0015_community_library`; không migrate hoặc xóa DB demo cũ ở revision `0005_quiz_bkt`.
+
+Build frontend cho phiên này dùng `NEXT_PUBLIC_API_BASE_URL=/api/v1` và `BACKEND_INTERNAL_URL=http://127.0.0.1:8001`. Muốn dựng lại thủ công, trỏ `DATABASE_URL` của terminal API đến DB local riêng, chạy Alembic head rồi `uvicorn app.main:app --host 127.0.0.1 --port 8001`. Trong terminal frontend đặt hai biến trên, chạy `npm.cmd run build`, sau đó `npm.cmd run start -- --port 3001`. Không thay `backend/.env`, `frontend/.env.local` hoặc `.env.docker` để xem phiên này.
+
+Đây là DB phát triển riêng, không sao chép tài khoản/tài liệu từ demo. Có thể đăng ký tài khoản mới qua giao diện. Model/key AI hiện chưa cấu hình (`disabled`), V2 flags tắt; phiên này chứng minh web/auth/PDF/quality/provenance, không chứng minh AI inference hoặc benchmark chất lượng thật. Không bật fixture mode rồi gọi đó là model thật.
+
+Tiến trình chạy nền và log của phiên hiện tại ghi ở `tmp/current-local/{backend,frontend}.json` và `*.log`. Đây là artifact cục bộ bị ignore; không đảm bảo có ở checkout khác. Bản Docker demo đang chạy được giữ nguyên.

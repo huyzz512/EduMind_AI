@@ -14,6 +14,13 @@ export function sourceDisplayText(value: string): string {
   return summaryBlocks(value).map(block => block.kind === "bullet" ? `• ${block.text}` : block.text).join("\n\n");
 }
 
+/** Preserve separators when adjacent provenance spans are cleaned independently. */
+export function sourceSegmentDisplayText(value: string): string {
+  const display = sourceDisplayText(value);
+  if (!display) return value.trim() ? "" : value;
+  return (value.match(/^\s+/)?.[0] ?? "") + display + (value.match(/\s+$/)?.[0] ?? "");
+}
+
 export function cleanQuizOption(value: string): string {
   return readableSentence(value).replace(/^(?:opt[_-]?(?:[a-z]|\d+)\s*[.):\-]|[A-D]\s*[.):])\s*/i, "");
 }

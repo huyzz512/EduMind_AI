@@ -1,3 +1,5 @@
+import type { DocumentChunk, DocumentPage } from "@/lib/types";
+
 /** Page links only select a bounded page of the already authorized document. */
 export function readerPageFromSearch(search: string, pageTotal: number): number | null {
   const value = new URLSearchParams(search).get("page");
@@ -62,4 +64,38 @@ export function readerQuoteRange(source: string, target: ReaderTarget): { start:
   if (!Number.isInteger(first) || !Number.isInteger(last) || first! < 0 || last! <= first! || last! > points.length) return null;
   if (points.slice(first, last).join("") !== target.quote) return null;
   return { start: points.slice(0, first).join("").length, end: points.slice(0, last).join("").length };
+}
+
+/** Split canonical page text at verified chunk boundaries. Offsets from Core are code points.
+ * Overlapping chunks share one text segment; no quote is duplicated or inferred from a label.
+ */
+export function readerPageBlocks(page: DocumentPage, chunks: DocumentChunk[]) {
+  const raw = Array.from(page.raw_text);
+  const ranges: { id: string; start: number; end: number }[] = [];
+  for (const chunk of chunks) {
+    if (page.page_number < chunk.page_from || page.page_number > chunk.page_to) continue;
+    const text = Array.from(chunk.text);
+    for (const value of chunk.source_spans) {
+      if (!value || typeof value !== "object") continue;
+      const span = value as Record<string, unknown>;
+      if (span.mapping_status !== "exact" || span.page_number !== page.page_number) continue;
+      const { raw_start: start, raw_end: end, chunk_start: first, chunk_end: last } = span;
+      if (![start, end, first, last].every(v => typeof v === "number" && Number.isInteger(v))) continue;
+      const [a, b, c, d] = [start, end, first, last] as number[];
+      if (a < 0 || b <= a || b > raw.length || c < 0 || d <= c || d > text.length || b - a !== d - c
+        || raw.slice(a, b).join("") !== text.slice(c, d).join("")) continue;
+      ranges.push({ id: chunk.id, start: raw.slice(0, a).join("").length, end: raw.slice(0, b).join("").length });
+    }
+  }
+  const edges = [...new Set([0, page.raw_text.length, ...ranges.flatMap(r => [r.start, r.end])])].sort((a, b) => a - b);
+  return edges.slice(0, -1).map((start, i) => {
+    const end = edges[i + 1];
+    return { start, end, text: page.raw_text.slice(start, end), chunkIds: [...new Set(ranges.filter(r => r.start <= start && r.end >= end).map(r => r.id))] };
+  });
+}
+
+/** Compare dataset values instead of interpolating opaque IDs into CSS selectors. */
+export function findReaderAnchor(root: HTMLElement, target: ReaderTarget): HTMLElement | null {
+  return root.querySelector<HTMLElement>("[data-evidence-highlight]")
+    ?? (target.chunkId ? Array.from(root.querySelectorAll<HTMLElement>("[data-chunk-id]")).find(node => node.dataset.chunkId === target.chunkId) ?? null : null);
 }

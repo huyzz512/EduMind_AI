@@ -7,13 +7,14 @@ import { StudyDialog } from "@/components/study-dialog";
 import { DocumentReader } from "@/components/document-reader";
 import { LoadingSkeleton } from "@/components/motion-primitives";
 import { api, ApiError } from "@/lib/api";
-import type { DocumentItem, DocumentPage, SourceReference } from "@/lib/types";
+import type { DocumentChunk, DocumentItem, DocumentPage, SourceReference } from "@/lib/types";
 
 export function EvidenceDrawer() {
   const { token, signOut } = useAuth();
   const { evidence, closeEvidence } = useStudy();
   const [doc, setDoc] = useState<DocumentItem | null>(null);
   const [pages, setPages] = useState<DocumentPage[]>([]);
+  const [chunks, setChunks] = useState<DocumentChunk[]>([]);
   const [references, setReferences] = useState<SourceReference[]>([]);
   const [selected, setSelected] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -22,14 +23,15 @@ export function EvidenceDrawer() {
   useEffect(() => {
     if (!token || !evidence) return;
     const controller = new AbortController();
-    setLoading(true); setError(""); setSelected(0); setReferences([]); setDoc(null);
+    setLoading(true); setError(""); setSelected(0); setReferences([]); setDoc(null); setChunks([]);
     void Promise.all([
       api.getDocument(token, evidence.documentId, controller.signal),
       api.getPages(token, evidence.documentId, controller.signal),
+      api.getChunks(token, evidence.documentId, controller.signal),
       evidence.artifactId ? api.artifactSources(token, evidence.documentId, evidence.artifactId, controller.signal) : Promise.resolve(null),
-    ]).then(([document, rows, sources]) => {
+    ]).then(([document, rows, chunkRows, sources]) => {
       if (controller.signal.aborted) return;
-      setDoc(document); setPages(rows);
+      setDoc(document); setPages(rows); setChunks(chunkRows);
       setReferences((sources?.references ?? []).filter(ref => !evidence.evidenceIds?.length || evidence.evidenceIds.includes(ref.evidence_id)));
     }).catch(error => {
       if (controller.signal.aborted) return;
@@ -52,7 +54,7 @@ export function EvidenceDrawer() {
       {target?.quote && <blockquote className="edm-source-quote rounded-xl border border-primary/30 bg-primary-soft p-4 text-sm leading-7" key={`${target.page}:${target.nonce ?? 0}`}>
         <p className="mb-2 text-xs font-semibold text-primary">Đoạn nguồn · Trang {ref?.page_from ?? target.page}{ref && ref.page_to !== ref.page_from ? `–${ref.page_to}` : ""}</p>{ref?.quote ?? target.quote}
       </blockquote>}
-      <DocumentReader documentId={evidence.documentId} pages={pages} pageCount={doc.page_count} target={target} compact persistProgress={false}/>
+      <DocumentReader documentId={evidence.documentId} pages={pages} chunks={chunks} pageCount={doc.page_count} target={target} compact persistProgress={false}/>
     </>}
   </StudyDialog>;
 }

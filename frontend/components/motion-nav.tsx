@@ -1,26 +1,22 @@
 "use client";
-import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { Children, cloneElement, isValidElement, useId, type ComponentProps } from "react";
+import { LayoutGroup, motion } from "framer-motion";
+import { useLibraryMotion, workspaceEase } from "@/components/library-motion";
 
-/** The anchors keep their native semantics and focus; the pill is decorative. */
-export function MotionNav({ children, className = "", ...props }: ComponentProps<"nav">) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const nav = ref.current;
-    if (!nav) return;
-    const update = () => {
-      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-      if (!active) { nav.style.setProperty("--pill-opacity", "0"); return; }
-      nav.style.setProperty("--pill-x", `${active.offsetLeft}px`);
-      nav.style.setProperty("--pill-y", `${active.offsetTop}px`);
-      nav.style.setProperty("--pill-w", `${active.offsetWidth}px`);
-      nav.style.setProperty("--pill-h", `${active.offsetHeight}px`);
-      nav.style.setProperty("--pill-opacity", "1");
-    };
-    update();
-    const observer = new ResizeObserver(update); observer.observe(nav);
-    const mutation = new MutationObserver(update); mutation.observe(nav, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
-    void document.fonts?.ready.then(() => { if (nav.isConnected) update(); });
-    return () => { observer.disconnect(); mutation.disconnect(); };
-  }, [children]);
-  return <nav {...props} ref={ref} className={`edm-motion-nav ${className}`}><span className="edm-sliding-pill" aria-hidden="true"/>{children}</nav>;
+/** Shared-layout pills live inside native links; no measurement observers needed. */
+export function MotionNav({ children, className = "", pillId, ...props }: ComponentProps<"nav"> & { pillId: "active-nav-pill" | "doc-tab-pill" }) {
+  const scope = useId();
+  const reduced = useLibraryMotion();
+  const links = (nodes: React.ReactNode): React.ReactNode => Children.map(nodes, child => {
+    if (!isValidElement<{ children?: React.ReactNode; "aria-current"?: string }>(child)) return child;
+    if (child.props["aria-current"] !== "page") {
+      return child.props.children ? cloneElement(child, { children: links(child.props.children) }) : child;
+    }
+    return cloneElement(child, {}, <>
+      <motion.span layoutId={pillId} aria-hidden="true" className="edm-sliding-pill"
+        transition={{ duration: reduced ? 0 : .25, ease: workspaceEase }}/>
+      {child.props.children}
+    </>);
+  });
+  return <LayoutGroup id={scope}><nav {...props} className={`edm-motion-nav ${className}`}>{links(children)}</nav></LayoutGroup>;
 }

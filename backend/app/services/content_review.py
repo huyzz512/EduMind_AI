@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, func
 from app.db.models import ContentReview, Document, LearningArtifact, QuizItem, QuizSession
 from app.services.quality_review import verified_review_sources
+from edumind_ai_core.evaluation.gold import HumanEvaluationRecord
 
 
 def revision(document, artifact):
@@ -37,6 +38,31 @@ def public_review(row, current_revision=None):
         "created_at": row.created_at, "reviewed_at": row.reviewed_at,
         "verified_note": row.verified_note, "published_version": row.published_version,
         "is_current": current_revision is None or row.target_revision == current_revision}
+
+
+def to_human_evaluation_record(row, *, artifact_id, gold_record_id, prediction_sha256,
+                               rubric_version, concept_ids=(), correctness="uncertain",
+                               grounding="uncertain", annotation_status="draft",
+                               annotator_ref=None, annotation_reviewed_at=None):
+    """Map explicit annotations to Core, never infer artifact correctness from a note.
+
+    Revision/owner/evidence checks belong to the export caller. A verified correction
+    note alone remains a draft with uncertain labels until an operator supplies a rubric.
+    """
+    if annotation_status == "human_reviewed" and (
+            row.status != "verified" or not row.reviewer_id or row.reviewer_id == row.reporter_id or row.reviewed_at is None
+            or not annotator_ref or annotation_reviewed_at is None):
+        raise ValueError("Human labels require a verified independent reviewer")
+    reviewed_at = annotation_reviewed_at
+    if reviewed_at is not None and reviewed_at.tzinfo is None:
+        reviewed_at = reviewed_at.replace(tzinfo=timezone.utc)
+    return HumanEvaluationRecord(artifact_id=artifact_id, gold_record_id=gold_record_id,
+        prediction_sha256=prediction_sha256, correctness=correctness, grounding=grounding,
+        annotation_status=annotation_status, rubric_version=rubric_version,
+        concept_ids=tuple(concept_ids),
+        # Stable private reference, not name/email. Never exported through public APIs.
+        annotator_ref=annotator_ref,
+        reviewed_at=reviewed_at if annotation_status == "human_reviewed" else None)
 
 
 def review_history(db, document, artifact):

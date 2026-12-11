@@ -69,3 +69,17 @@ Admin dùng `/admin/content-reviews` và quyết định verified/dismissed. Ng�
 | `POST /community/{id}/quiz` | Chấm đủ câu ở server rồi mới trả key/explanation |
 
 Chỉ công bố tối đa 40 Quiz/Flashcard **AI thật, accepted, evidence còn hợp lệ** từ `learning_artifacts`. Không tự công bố draft/bundle V2, PDF gốc, tài khoản hoặc raw metadata. Snapshot chỉ đọc; nguồn thay đổi/thu hồi/xóa thì không còn được phục vụ. Tác giả không tự tăng phiếu/lượt học. Quiz cộng đồng không ghi BKT vào tài liệu cá nhân.
+
+## 7. Adapter đánh giá thủ công và danh tính concept
+
+`concept_identity.py` là boundary chung của `learning.py` và `v2_quiz.py`: trim biên theo Core Identifier, giữ nguyên ID opaque phân biệt hoa/thường và thứ tự primary-first. Tên chỉ được giải quyết trong registry KnowledgeUnit bằng normalizer Core; alias trùng/không rõ bị từ chối. Không re-hash tên thành ID, gộp lịch sử chỉ vì cùng nhãn hoặc thay tham số/ngưỡng BKT. Quiz V2 vẫn lấy concept từ blueprint và preparation đúng document/revision.
+
+`content_review.to_human_evaluation_record()` chuyển ghi chú thành `HumanEvaluationRecord` theo contract Core. Export ở `v2_qa_review_export.export_content_reviews()` bắt buộc owner/document scope, revision hiện hành, fingerprint candidate thật và crosswalk tới gold record do người vận hành cung cấp. Ghi chú verified mặc định vẫn xuất **draft, correctness/grounding uncertain**; nhãn `human_reviewed` cần nhãn rõ ràng, rubric, tác giả/thời gian đánh giá, người duyệt độc lập và nguồn real-model còn hợp lệ. Fixture không được nâng thành benchmark người chấm thật.
+
+CLI xuất dự đoán `app.services.v2_evaluation_export` nhận thêm `--content-review-bindings PATH` (JSON array riêng tư):
+
+```json
+[{"review_id":"review-id","gold_record_id":"gold-id","rubric_version":"human-v1"}]
+```
+
+Để xuất nhãn human-reviewed, bổ sung `annotation_status`, `correctness`, `grounding`, `annotator_ref`, `reviewed_at` có timezone. Không lấy nhãn từ nội dung suggestion hoặc tự nhận tác giả là admin duyệt ghi chú. Packet thêm `content_human_evaluations.json` và thống kê trạng thái vào metadata; giữ kín vì có ID/fingerprint liên quan đáp án. V1 content reviews gắn LearningArtifact, **không được gán sang QA V2 không liên quan**; `QAReviewBundle` vẫn là contract riêng, không tự thêm gold cho QA. Export chỉ đọc DB, không gọi provider và không ghi đè thư mục xuất cũ.

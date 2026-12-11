@@ -119,8 +119,8 @@ test('UI keeps reduced-motion support, server grading, accessible faces and trut
   assert.match(css, /animation: none !important; transition: none !important/);
   assert.match(css, /transform-style: preserve-3d/);
   assert.match(css, /backface-visibility: hidden/);
-  assert.match(deck, /onPointerUp/);
-  assert.match(deck, /onPointerCancel/);
+  assert.match(source('components/swipe-card.tsx'), /onDragEnd/);
+  assert.match(source('components/swipe-card.tsx'), /onPointerCancel/);
   assert.match(deck, /aria-label=\{`\$\{flipped \? activeCard.payload.back/);
   assert.match(source('components/document-reader.tsx'), /reduced \? "auto" : "smooth"/);
   assert.match(source('components/document-quiz.tsx'), /api.submitQuiz/);

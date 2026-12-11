@@ -1,5 +1,7 @@
 "use client";
-import { motionAllowed } from "@/lib/surface-motion";
+import { AnimatePresence } from "framer-motion";
+import { SwipeCard } from "@/components/swipe-card";
+import { Star as StarIcon } from "lucide-react";
 import { sourceDisplayText } from "@/lib/text";
 
 import { ContentReview } from "@/components/content-review";
@@ -27,9 +29,7 @@ type Filter = "all" | "review" | "remembered" | "due";
 type StudyCard = { id: string; artifact: LearningArtifact; payload: FlashcardPayload };
 
 function Star({ filled }: { filled: boolean }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill={filled ? "currentColor" : "none"}>
-    <path d="m12 2.8 2.8 5.7 6.3.9-4.55 4.45 1.08 6.28L12 17.15l-5.63 2.98 1.08-6.28L2.9 9.4l6.3-.9L12 2.8Z" />
-  </svg>;
+  return <StarIcon aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} fill={filled ? "currentColor" : "none"}/>;
 }
 
 function signature(front: string, back: string): string {
@@ -66,8 +66,6 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   const { token, user, signOut } = useAuth();
   const { focusMode, preferences } = useStudy();
   const [schedule, setSchedule] = useState<Record<string, ReviewSchedule>>({});
-  const [swipe, setSwipe] = useState(0);
-  const suppressClick = useRef(false);
   const searchParams = useSearchParams();
   const router = useRouter();
   const [focusFilter, setFocusFilter] = useState<ReturnType<typeof studyFilterFromSearch>>({ review: false });
@@ -85,7 +83,6 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [direction, setDirection] = useState<"next" | "previous">("next");
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const flipButton = useRef<HTMLButtonElement | null>(null);
   const stopRef = useRef(false);
 
@@ -176,7 +173,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   function rateAndAdvance(remembered: boolean) {
     if (!activeCard) return;
     saveMark(activeCard.id, remembered ? "remembered" : "review");
-    setDirection(remembered ? "next" : "previous"); setSwipe(0); setFlipped(false);
+    setDirection(remembered ? "next" : "previous"); setFlipped(false);
     if (filter === "all") move(1);
   }
   useEffect(() => {
@@ -309,36 +306,23 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
           if (isTypingTarget(event.target) || event.defaultPrevented) return;
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); rateAndAdvance(event.key === "ArrowRight"); }
         }}>
-          <div key={`stage:${activeCard.id}`} data-direction={direction} data-dragging={swipe !== 0} className="edm-flashcard-stage relative rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
-            {Math.abs(swipe) > 8 && <span style={{ opacity: Math.min(1, Math.abs(swipe) / 90) }} className={`edm-swipe-label ${swipe > 0 ? "text-success" : "text-warning"}`} aria-hidden="true">{swipe > 0 ? "ĐÃ NHỚ" : "CẦN ÔN"}</span>}
+          <AnimatePresence initial={false} mode="popLayout" custom={direction}><SwipeCard key={activeCard.id} onRecall={rateAndAdvance}><div data-direction={direction} className="edm-flashcard-stage relative rounded-[22px] border border-line bg-surface shadow-lg shadow-slate-950/5 dark:shadow-none">
+
             <div className="absolute left-4 top-4 z-10">
               <span className="rounded-full bg-surface-2/95 px-3 py-1.5 text-xs font-bold text-muted">{flipped ? "Mặt sau · Đáp án" : "Mặt trước · Câu hỏi"}</span>
             </div>
             <button type="button" aria-label={remembered ? "Bỏ đánh dấu đã nhớ" : "Đánh dấu đã nhớ"} title={remembered ? "Đã nhớ — nhấn để bỏ sao" : "Đánh dấu đã nhớ"} aria-pressed={remembered}
               className={`absolute right-4 top-3 z-10 grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${remembered ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300" : "bg-surface-2 text-muted hover:text-amber-600"}`}
               onClick={() => saveMark(activeCard.id, remembered ? "review" : "remembered")}><Star filled={remembered}/></button>
-            <button ref={flipButton} type="button" onClick={event => {
-              // Suppress only the pointer's synthesized click; keyboard/assistive activation has detail 0.
-              const ignore = suppressClick.current && event.detail > 0;
-              suppressClick.current = false;
-              if (!ignore) setFlipped(value => !value);
-            }} data-flipped={flipped}
+            <button ref={flipButton} type="button" onClick={() => setFlipped(value => !value)} data-flipped={flipped}
               aria-label={`${flipped ? activeCard.payload.back : activeCard.payload.front}. ${flipped ? "Lật về câu hỏi" : "Lật xem câu trả lời"}`}
-              onPointerDown={event => { if (!event.isPrimary || event.button !== 0) return; suppressClick.current = false; touchStart.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); }}
-              onPointerLeave={event => { event.currentTarget.style.setProperty("--tilt-x", "0deg"); event.currentTarget.style.setProperty("--tilt-y", "0deg"); }}
-              onPointerMove={event => { if (!touchStart.current) { if (event.pointerType === "mouse" && motionAllowed()) { const box = event.currentTarget.getBoundingClientRect(); event.currentTarget.style.setProperty("--tilt-x", `${-((event.clientY-box.top)/box.height-.5)*5}deg`); event.currentTarget.style.setProperty("--tilt-y", `${((event.clientX-box.left)/box.width-.5)*5}deg`); } return; } const dx = event.clientX - touchStart.current.x, dy = event.clientY - touchStart.current.y; setSwipe(Math.abs(dx) > Math.abs(dy) * 1.5 ? dx : 0); }}
-              onPointerCancel={() => { touchStart.current = null; setSwipe(0); }}
-              onPointerUp={event => { const start = touchStart.current; touchStart.current = null; setSwipe(0); if (!start) return;
-                const dx = event.clientX - start.x, dy = event.clientY - start.y;
-                if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick.current = true; rateAndAdvance(dx > 0); }
-              }}
-              style={{ translate: `${Math.max(-100, Math.min(100, swipe))}px 0`, rotate: `${Math.max(-6, Math.min(6, swipe / 20))}deg` }}
               className="edm-flashcard relative w-full touch-pan-y rounded-[22px] text-center focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary">
               <span aria-hidden="true" className="edm-flashcard-face min-h-[280px] px-5 pb-12 pt-16 sm:min-h-[340px] sm:px-8"><span className="edm-book-text whitespace-pre-line break-words font-medium text-fg sm:text-lg">{sourceDisplayText(activeCard.payload.front)}</span></span>
               <span aria-hidden="true" className="edm-flashcard-face edm-flashcard-back min-h-[280px] px-5 pb-12 pt-16 sm:min-h-[340px] sm:px-8"><span className="edm-book-text whitespace-pre-line break-words font-medium text-fg sm:text-lg">{sourceDisplayText(activeCard.payload.back)}</span></span>
               <span aria-hidden="true" className="edm-flashcard-hint absolute bottom-5 w-full text-xs text-muted">Nhấn vào thẻ để {flipped ? "xem lại câu hỏi" : "lật xem đáp án"}</span>
             </button>
           </div>
+          </SwipeCard></AnimatePresence>
           {flipped && <div className="flex justify-center"><EvidenceButton target={{ documentId, artifactId: activeCard.artifact.id, evidenceIds: activeCard.payload.evidence_ids }}/></div>}
           <ContentReview key={`review:${activeCard.artifact.id}`} documentId={documentId} target={{type:"artifact",id:activeCard.artifact.id}}/>
           <div className="flex flex-wrap items-center justify-center gap-4">

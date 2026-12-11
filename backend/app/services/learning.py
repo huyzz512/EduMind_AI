@@ -40,14 +40,19 @@ from edumind_ai_core.contracts.retrieval import VectorRecord
 from edumind_ai_core.bkt.engine import BKTService
 from edumind_ai_core.contracts.learning import BKTObservation, BKTParameters
 from app.db.models.quiz import LearnerMastery
+from app.services.concept_identity import normalize_concept_ids
 
 BKT_PARAMS = BKTParameters()
 
 
 def lock_mastery_concepts(db: Session, learner_id: str, concepts) -> None:
     """Shared V1/V2 lock order, including concepts whose first row does not exist."""
+    concepts = tuple(concepts)
+    if not concepts:
+        return
+    normalized = normalize_concept_ids(concepts)
     if db.bind is not None and db.bind.dialect.name == "postgresql":
-        for concept_id in sorted(set(concepts)):
+        for concept_id in sorted(normalized):
             db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
                        {"lock_key": f"edumind:bkt:{learner_id}:{concept_id}"})
 
@@ -61,6 +66,7 @@ def record_bkt_observation(db: Session, *, learner_id: str, question_id: str,
     The AI Core engine and its parameter/category policy are used unchanged.
     """
     now = observed_at or datetime.now(timezone.utc)
+    concept_ids = normalize_concept_ids(concept_ids)
     primary = concept_ids[0]
     state = db.scalar(select(LearnerMastery).where(
         LearnerMastery.learner_id == learner_id, LearnerMastery.concept_id == primary)

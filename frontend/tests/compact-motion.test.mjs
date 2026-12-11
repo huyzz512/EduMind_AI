@@ -21,7 +21,8 @@ test('cache event rate handles empty/unmeasured data and does not equate provide
 test('compact controls retain page/zoom/search and expose decorative motion without mutating content',()=>{
   const reader=src('components/document-reader.tsx'),nav=src('components/motion-nav.tsx');
   for(const label of ['Số trang','Thu nhỏ PDF','Phóng to PDF','Tìm và tô sáng từ khóa trong văn bản trang'])assert.ok(reader.includes(label));
-  assert.match(nav,/aria-hidden="true"/);assert.match(nav,/ResizeObserver/);assert.match(nav,/disconnect\(\)/);
-  const deck=src('components/document-flashcard-deck.tsx');assert.match(deck,/motionAllowed\(\)/);assert.match(deck,/onPointerCancel/);
+  assert.match(nav,/aria-hidden="true"/);assert.match(nav,/LayoutGroup/);assert.match(nav,/layoutId=\{pillId\}/);
+  assert.doesNotMatch(nav,/ResizeObserver|MutationObserver/);
+  const swipe=src('components/swipe-card.tsx');assert.match(swipe,/useLibraryMotion/);assert.match(swipe,/onPointerCancel/);
   assert.match(src('app/documents/page.tsx'),/uploadFile\(event.dataTransfer.files\[0\]\)/);
 });

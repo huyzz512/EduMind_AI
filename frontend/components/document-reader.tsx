@@ -1,13 +1,13 @@
 "use client";
-import { sourceDisplayText } from "@/lib/text";
+import { sourceDisplayText, sourceSegmentDisplayText } from "@/lib/text";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { UiIcon } from "@/components/ui-icon";
 import { LoadingSkeleton, useReducedMotion } from "@/components/motion-primitives";
 import { api, ApiError } from "@/lib/api";
 import { saveReadingProgress, saveRecentQuestion } from "@/lib/learning-local";
-import { readerQuoteRange, readerPageFromSearch, type ReaderTarget } from "@/lib/reader-navigation";
+import { readerQuoteRange, readerPageFromSearch, readerPageBlocks, findReaderAnchor, type ReaderTarget } from "@/lib/reader-navigation";
 import { useStudy } from "@/components/study-provider";
 import { QuickNoteDialog } from "@/components/quick-note-dialog";
 import { PersonalNotes } from "@/components/personal-notes";
@@ -15,7 +15,7 @@ import { createPortal } from "react-dom";
 import { TypingText } from "@/components/typing-text";
 import { learningErrorMessage } from "@/lib/topic-suggestions";
 import { isTypingTarget } from "@/lib/study-shortcuts";
-import type { DocumentPage, RetrievalSearchResponse } from "@/lib/types";
+import type { DocumentChunk, DocumentPage, RetrievalSearchResponse } from "@/lib/types";
 
 type Message = { id: number; role: "user" | "assistant"; text: string; passages?: RetrievalSearchResponse["context"]["passages"]; trial?: boolean };
 const suggestions = ["Tóm tắt các ý quan trọng", "Khái niệm chính là gì?", "Cho tôi ví dụ liên quan"];
@@ -29,8 +29,8 @@ function highlighted(source: string, query: string) {
   return <>{source.slice(0, start)}<mark className="rounded bg-warning-soft px-0.5 text-fg ring-1 ring-warning/50">{source.slice(start, start + needle.length)}</mark>{source.slice(start + needle.length)}</>;
 }
 
-export function DocumentReader({ documentId, pages, pageCount, target, compact = false, persistProgress = true }: {
-  documentId: string; pages: DocumentPage[]; pageCount: number | null; target?: ReaderTarget; compact?: boolean; persistProgress?: boolean;
+export function DocumentReader({ documentId, pages, chunks = [], pageCount, target, compact = false, persistProgress = true }: {
+  documentId: string; pages: DocumentPage[]; chunks?: DocumentChunk[]; pageCount: number | null; target?: ReaderTarget; compact?: boolean; persistProgress?: boolean;
 }) {
   const { token, user, signOut } = useAuth();
   const { openEvidence, focusMode, setFocusMode, preferences } = useStudy();
@@ -41,7 +41,7 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   // Native PDF viewers generally honor FitH (fit page width), but this remains browser-dependent.
   const [fitWidth, setFitWidth] = useState(true);
   const [zoom, setZoom] = useState(100);
-  const [showText, setShowText] = useState(Boolean(target?.quote));
+  const [showText, setShowText] = useState(Boolean(target?.quote || target?.chunkId));
   const [keyword, setKeyword] = useState("");
   const [question, setQuestion] = useState("");
   const [useRealAi, setUseRealAi] = useState(false);
@@ -65,24 +65,27 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
   const active = pages.find(p => p.page_number === page);
   const rawText = active?.raw_text || "";
   const cleanedText = active?.cleaned_text || rawText;
-  const sourceText = target?.quote && (target.rawStart !== undefined || target.rawEnd !== undefined || readerQuoteRange(rawText, target)) ? rawText : cleanedText;
+  // Citation coordinates always belong to immutable raw text, never the display-cleaned copy.
+  const sourceText = target?.quote ? rawText : cleanedText;
   const needsPdf = !preferences.lowBandwidth || !showText;
   useEffect(() => { if (preferences.lowBandwidth) setShowText(true); }, [preferences.lowBandwidth]);
+  const blocks = useMemo(() => active ? readerPageBlocks(active, chunks) : [], [active, chunks]);
+  const hasMappedBlocks = blocks.some(block => block.chunkIds.length > 0);
   const citation = target?.page === page && target.quote ? readerQuoteRange(sourceText, target) : null;
 
   useEffect(() => {
     if (!target) return;
     setPage(Math.max(1, Math.min(pageTotal, Math.round(target.page))));
-    if (target.quote) { setShowText(true); setKeyword(""); }
-  }, [target?.page, target?.quote, target?.nonce, pageTotal]);
+    if (target.quote || target.chunkId) { setShowText(true); setKeyword(""); }
+  }, [target?.page, target?.quote, target?.chunkId, target?.nonce, pageTotal]);
   useEffect(() => {
     if (!target || !showText) return;
     const frame = requestAnimationFrame(() => {
-      const element = textArticle.current?.querySelector("[data-evidence-highlight]") ?? textArticle.current;
+      const element = textArticle.current ? findReaderAnchor(textArticle.current, target) ?? textArticle.current : null;
       element?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [target?.quote, target?.nonce, target?.page, page, showText, reduced, sourceText]);
+  }, [target?.quote, target?.chunkId, target?.nonce, target?.page, page, showText, reduced, sourceText, blocks]);
   useEffect(() => {
     setMessages([]); setBusy(false); setError("");
     return () => assistantRequest.current?.abort();
@@ -216,8 +219,15 @@ export function DocumentReader({ documentId, pages, pageCount, target, compact =
             !showText && pdfError ? <div className="self-center space-y-3 text-center"><p role="alert" className="text-sm text-warning">{pdfError}</p><div className="flex flex-wrap justify-center gap-2"><button type="button" className="btn-secondary text-xs" onClick={()=>setPdfAttempt(v => v + 1)}>Thử tải lại PDF</button><button type="button" className="btn-secondary text-xs" onClick={()=>setShowText(true)}>Đọc văn bản đã trích xuất</button></div></div> :
             <article ref={textArticle} className="mx-auto h-fit w-full max-w-[72ch] rounded-xl border border-line bg-surface p-4 text-fg shadow-sm sm:p-5" style={{fontSize:`${zoom}%`}}>
               <p className="mb-4 border-b border-line pb-3 text-xs font-semibold uppercase tracking-widest text-violet-600 dark:border-slate-700">Trang {page}</p>
-              <p className="edm-book-text whitespace-pre-wrap break-words" style={{fontSize:"inherit"}}>{citation ? <>{sourceText.slice(0, citation.start)}<mark data-evidence-highlight className="edm-evidence-highlight" key={`${target?.nonce ?? 0}:${page}`}>{sourceText.slice(citation.start, citation.end)}</mark>{sourceText.slice(citation.end)}</> : active ? highlighted(active.display_text || sourceDisplayText(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản."),keyword) : "Trang này chưa có văn bản đã trích xuất."}</p>
+              <div className="edm-book-text whitespace-pre-wrap break-words" style={{ fontSize: "inherit" }}>
+                {active && (hasMappedBlocks || citation) ? blocks.map(block => {
+                  const range = citation && sourceText === rawText ? { start: Math.max(block.start, citation.start), end: Math.min(block.end, citation.end) } : null;
+                  const text = range && range.end > range.start ? <>{block.text.slice(0, range.start - block.start)}<mark data-evidence-highlight className="edm-evidence-highlight">{rawText.slice(range.start, range.end)}</mark>{block.text.slice(range.end - block.start)}</> : highlighted(sourceSegmentDisplayText(block.text), keyword);
+                  return <span key={`${page}:${target?.nonce ?? 0}:${block.start}`}>{block.chunkIds.reduce<React.ReactNode>((child, id) => <span key={id} data-chunk-id={id} className={!citation && target?.page === page && target.chunkId === id ? "edm-evidence-highlight" : undefined}>{child}</span>, text)}</span>;
+                }) : active ? highlighted(active.display_text || sourceDisplayText(active.cleaned_text || active.raw_text || "Trang này chưa có văn bản."), keyword) : "Trang này chưa có văn bản đã trích xuất."}
+              </div>
               {target?.quote && !citation && target.page === page && <p className="mt-4 text-xs text-muted">Chưa xác định được vị trí duy nhất của trích dẫn trên bản văn bản trang này. Đối chiếu đoạn nguồn phía trên hoặc PDF gốc.</p>}
+              {target?.chunkId && !target.quote && target.page === page && !blocks.some(block => block.chunkIds.includes(target.chunkId!)) && <p className="mt-4 text-xs text-muted">Đoạn nguồn chưa có tọa độ văn bản chính xác trên trang này. Hãy đối chiếu PDF gốc.</p>}
               {keyword && <p className="mt-5 text-xs text-muted">Tô sáng hoạt động trên bản văn bản trích xuất; trình xem PDF gốc do trình duyệt điều khiển.</p>}
             </article>}
         </div>

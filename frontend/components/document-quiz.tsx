@@ -1,4 +1,7 @@
 "use client";
+import { AnimatePresence } from "framer-motion";
+import { QuestionFrame } from "@/components/question-frame";
+import { useLibraryMotion, workspaceEase } from "@/components/library-motion";
 import { spotlightPointer } from "@/lib/surface-motion";
 import { SocraticHints } from "@/components/socratic-hints";
 import { Celebration } from "@/components/celebration";
@@ -23,6 +26,7 @@ import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommend
 
 /** Bước 9: nguồn MCQ phải accepted từ Quality Gate; không sinh câu hỏi giả ở Frontend. */
 export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; hasChunks: boolean }) {
+  const reducedMotion = useLibraryMotion();
   const [celebration, setCelebration] = useState<string | null>(null);
   const { token, user, signOut } = useAuth();
   const { focusMode, refreshMastery } = useStudy();
@@ -481,8 +485,8 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         </div>
         <button type="button" className="btn-secondary text-xs" aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? "Làm từng câu" : "Xem toàn bộ câu hỏi"}</button>
         {displayQuestions.length < session.questions.length && <p className="text-xs text-muted">Đã gộp {session.questions.length - displayQuestions.length} câu trùng nội dung. Lựa chọn được đồng bộ với các mục gốc khi nộp bài.</p>}
-        {displayQuestions.map((q, questionIndex) => (
-          <fieldset key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="edm-enter space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
+        <AnimatePresence initial={false} mode="popLayout">{displayQuestions.map((q, questionIndex) => (!showAll && questionIndex !== activeQuestion ? null : (
+          <QuestionFrame initial={reducedMotion ? false : { opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: reducedMotion ? 0 : -10 }} transition={{ duration: reducedMotion ? 0 : .18, ease: workspaceEase }} key={q.item_id} hidden={!showAll && questionIndex !== activeQuestion} disabled={session.status === "submitted"} className="space-y-4 rounded-2xl border border-line bg-surface p-5 dark:border-slate-700 dark:bg-slate-900">
             <legend className="px-2 text-base font-bold leading-7 text-fg">Câu {questionIndex + 1}: {readableSentence(q.question_text)}</legend>
             {session.status === "in_progress" && <SocraticHints key={q.item_id} question={readableSentence(q.question_text)}/>}
             {q.options.map((o, optionIndex) => (
@@ -494,8 +498,8 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
               </label>
             ))}
             {!result && (showAll || questionIndex===activeQuestion) && <ContentReview documentId={documentId} target={{type:"quiz_item",id:q.item_id}}/>}
-          </fieldset>
-        ))}
+          </QuestionFrame>
+        )))}</AnimatePresence>
         {session.status === "in_progress" && <button type="button" disabled={loading || suggestingAI} onClick={() => void submit()} className="btn-primary">Nộp bài và chấm điểm</button>}
       </div>}
       {result && <section aria-label="Kết quả" className={`edm-enter ${result.score_percent >= 80 ? "edm-quiz-success" : ""} space-y-4 rounded-3xl border border-primary/30 bg-gradient-to-br from-primary-soft to-surface p-5 dark:border-violet-500/30 sm:p-6`}>

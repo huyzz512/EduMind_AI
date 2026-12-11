@@ -14,6 +14,51 @@ function load(name, globals = {}, dependencies = {}) {
 }
 const navigation = load('reader-navigation');
 
+test('Huy handover: same-label concepts keep independent nodes, sourced edges and BKT identities',()=>{
+  const pack=JSON.parse(readFileSync(new URL('../../ai_core/tests/fixtures/handover_07/concept_cases.json',import.meta.url),'utf8'));
+  const entries=pack.cases.find(item=>item.id==='ambiguous_alias').registry;
+  const nodes=entries.map((entry,i)=>({node_id:`n${i}`,concept_id:entry.concept_id,label:entry.aliases[0],evidence_ids:[`e${i}`]}));
+  const edge={source:'n0',target:'n1',evidence_ids:['e0']};
+  const input={kind:'mindmap',nodes,edges:[edge]};
+  const before=JSON.stringify(input);
+  const helper=load('mindmap-display',{}, {'@/lib/text':load('text')});
+  const graph=helper.prepareMindmap(input);
+  assert.equal(graph.nodes.length,2);assert.equal(graph.omitted,0);assert.equal(graph.edges.length,1);
+  const mastery=helper.mapConceptMastery(graph.nodes,entries.map((entry,i)=>({concept_id:entry.concept_id,mastery:i?.2:.9,mastery_category:i?'weak':'strong'})));
+  assert.equal(mastery.get('n0').value,.9);assert.equal(mastery.get('n1').value,.2);
+  const labels=helper.conceptLabelsFromArtifacts([{status:'accepted',payload:input}]);
+  assert.equal(labels['java-language'],'Java');assert.equal(labels['java-island'],'Java');
+  assert.equal(JSON.stringify(input),before);
+  const duplicated=helper.prepareMindmap({...input,nodes:[...nodes,nodes[0],{node_id:'bad',label:'Trang 2'}]});
+  assert.equal(duplicated.nodes.length,2);assert.equal(duplicated.omitted,2);assert.equal(duplicated.edges.length,1);
+  assert.equal(helper.collapsedBranchNodes([edge,{source:'n1',target:'n0'}],new Set(['n0'])).has('n0'),false);
+});
+
+test('chunk anchors preserve source text, Python offsets and overlapping provenance after line joining',()=>{
+  const raw='😀 Mạng\n máy tính. Mạng máy tính.';
+  const page={page_number:1,raw_text:raw};
+  const text='Mạng\n máy tính.';
+  const start=2,end=start+Array.from(text).length;
+  const chunk={id:'opaque"[]',text,page_from:1,page_to:1,source_spans:[{page_number:1,mapping_status:'exact',raw_start:start,raw_end:end,chunk_start:0,chunk_end:Array.from(text).length}]};
+  const blocks=navigation.readerPageBlocks(page,[chunk,{...chunk,id:'overlap'}]);
+  assert.equal(blocks.map(b=>b.text).join(''),raw);
+  const hit=blocks.find(b=>b.chunkIds.includes(chunk.id));
+  assert.equal(hit.text,text);assert.equal(hit.start,'😀 '.length);
+  assert.equal(hit.chunkIds.length,2);
+  const {sourceSegmentDisplayText}=load('text');
+  assert.equal(blocks.map(b=>sourceSegmentDisplayText(b.text)).join(''),'😀 Mạng máy tính. Mạng máy tính.');
+  for(const bad of [{...chunk,page_from:2,page_to:2},{...chunk,text:'Sai nội dung'},
+    {...chunk,source_spans:[{...chunk.source_spans[0],mapping_status:'unknown'}]},
+    {...chunk,source_spans:[{...chunk.source_spans[0],raw_start:1.5}]}]) {
+    assert.equal(navigation.readerPageBlocks(page,[bad]).some(b=>b.chunkIds.length),false);
+  }
+  const node={dataset:{chunkId:chunk.id}},highlight={};
+  const root={querySelector:()=>null,querySelectorAll:()=>[node]};
+  assert.equal(navigation.findReaderAnchor(root,{page:1,chunkId:chunk.id}),node);
+  assert.equal(navigation.findReaderAnchor(root,{page:1,chunkId:'missing'}),null);
+  assert.equal(navigation.findReaderAnchor({...root,querySelector:()=>highlight},{page:1,chunkId:chunk.id}),highlight);
+});
+
 test('split-view quote navigation preserves original characters and rejects ambiguous/unavailable spans',()=>{
   const text='Trang một. Router là thiết bị\n  định tuyến. Kết thúc.';
   const range=navigation.quoteRange(text,'Router là thiết bị định tuyến.');

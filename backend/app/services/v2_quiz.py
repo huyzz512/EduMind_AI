@@ -15,6 +15,7 @@ from edumind_ai_core.v2.contracts import GenerationOutput, MCQPayload, Generatio
 
 
 from app.services.learning import lock_mastery_concepts, record_bkt_observation, BKT_PARAMS
+from app.services.concept_identity import normalize_concept_id
 
 
 def quiz_concepts(db: Session, job: AIJobV2, questions: dict) -> dict[str, str]:
@@ -36,7 +37,8 @@ def quiz_concepts(db: Session, job: AIJobV2, questions: dict) -> dict[str, str]:
             raise ValueError("Cross-document unit")
         if request.kind != "mcq" or request.document_id != job.document_id:
             raise ValueError("Invalid MCQ request")
-        mapping = {f"bp-{position}-{unit.knowledge_unit_id}": unit.concept_id
+        registry = tuple((unit.concept_id, unit.concept_name) for unit in units)
+        mapping = {f"bp-{position}-{unit.knowledge_unit_id}": normalize_concept_id(unit.concept_id, concepts=registry)
                    for unit in units for position in range(1, request.count + 1)}
         return {qid: mapping[question.blueprint_id] for qid, question in questions.items()}
     except (KeyError, TypeError, ValueError):

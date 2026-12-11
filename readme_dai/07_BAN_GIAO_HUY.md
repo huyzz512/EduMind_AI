@@ -1,49 +1,39 @@
 # 07 · Bàn giao Phan Nhật Huy — Data & AI / Research Lead
 
-[Mục lục](README.md). Bạn có thể sao chép phần sau dấu phân cách để gửi Huy. Phạm vi là Data & AI / Research Lead; phần web, DB, API, auth và triển khai vẫn do Đại phụ trách.
+[Mục lục](README.md) · Cập nhật tiếp nhận ngày **12/12/2026**.
 
-Kết quả thực hiện ngày 11/12/2026: [báo cáo AI và fixture](../docs/ai/HANDOVER_07_REVIEW.md),
-[đề xuất contract](../docs/ai/HANDOVER_07_CONTRACT_PROPOSAL.md),
-[kế hoạch benchmark](../docs/ai/HANDOVER_07_BENCHMARK_PLAN.md).
+Kết quả Huy bàn giao ngày 11/12/2026 tại commit `410761a`: [báo cáo AI và fixture](../docs/ai/HANDOVER_07_REVIEW.md), [đề xuất contract](../docs/ai/HANDOVER_07_CONTRACT_PROPOSAL.md), [kế hoạch benchmark](../docs/ai/HANDOVER_07_BENCHMARK_PLAN.md).
+
+## Trạng thái tiếp nhận
+
+| Phần việc | Kết quả / giới hạn |
+| --- | --- |
+| Runtime Core hiện hành + pack 07 | 395 Python tests pass, 3 real-model/API cases deselect; Đại không sửa `ai_core/` |
+| Lỗi Mindmap Huy chỉ ra | Đã sửa dedupe theo node ID, giữ concept cùng nhãn khác nghĩa; BKT/cạnh/link luyện riêng; frontend test + browser 390px/1440px pass |
+| PDF/source/quality adapters | 5 PDF Huy qua regression và live Next/API/PostgreSQL riêng; exact spans được đối chiếu, confidence thiếu giữ null, scan needs_ocr |
+| Compact/evidence/BKT | Adapter tests Core pass; giữ gate và primary-concept policy; không biến SM-2 thành BKT |
+| Human evaluation | Có adapter `HumanEvaluationRecord`, fingerprint/revision/owner guard và CLI `--content-review-bindings`; thiếu human labels giữ draft/uncertain |
+| Sidecar mới trong proposal | **Chưa đưa runtime**: page-measurement, quiz-guidance, concept-bindings đều draft/design examples; Core hiện extra=forbid |
+| OCR/hints/distractor/sense/benchmark | Chưa có engine/evaluator/sense registry/human gold đủ điều kiện; không thể gọi đây là tích hợp model production hoàn tất |
+
+Probe JavaScript của Huy hiện 2 pass, 1 fail vì ca **KNOWN GAP** vẫn cố ý assert lỗi cũ chỉ còn một node Java. Sau sửa số node đúng là hai; Đại không sửa file thuộc Core. Frontend đã có acceptance test dùng fixture Huy. Chi tiết và lệnh ở [06 · Kiểm thử](06_KIEM_THU_VA_XU_LY_SU_CO.md).
+
+## Prompt gửi Huy cho vòng tiếp theo
+
+Sao chép phần dưới dấu phân cách. Phần web/DB/API/auth/deployment vẫn do Đại phụ trách.
 
 ---
 
-Bạn là **Phan Nhật Huy — Data & AI / Research Lead của EduMind AI**. Hãy rà soát phần AI do bạn phụ trách để phối hợp với Đại sau vòng Data-Centric UI và các module học tập nâng cao.
+Bạn là **Phan Nhật Huy — Data & AI / Research Lead của EduMind AI**. Đại đã tiếp nhận commit `410761a`, chạy 395 test Core offline, 5 PDF qua API/worker/DB thật và sửa lỗi Mindmap lọc mất concept cùng nhãn khác ID. Đọc `docs/ai/INTEGRATION_CONTRACT.md`, `HANDOVER_07_REVIEW.md`, `HANDOVER_07_CONTRACT_PROPOSAL.md`, `HANDOVER_07_BENCHMARK_PLAN.md` và `readme_dai/{03,04,06}*` trước khi làm.
 
-Đọc trước:
+Không cần làm lại bộ fixture đã bàn giao. Hãy xử lý chính xác các phần còn mở sau:
 
-- `docs/ai/INTEGRATION_CONTRACT.md` và các contract/JSON Schema hiện hành trong `ai_core/`.
-- Tài liệu sản phẩm: [kiến trúc](01_KIEN_TRUC_VA_PHAM_VI.md), [backend/AI](03_BACKEND_VA_TICH_HOP_AI.md), [frontend](04_FRONTEND_VA_TRAI_NGHIEM.md), [tối ưu LLM](05_TOI_UU_LLM.md) và [kiểm thử](06_KIEM_THU_VA_XU_LY_SU_CO.md).
-- Các adapter tiêu thụ dữ liệu: `backend/app/services/{document_quality,learning_sources,community,v2_preparation,v2_generation,compact_prompt}.py`, endpoint `retrieval.py`; frontend `lib/{reader-navigation,mindmap-display}.ts` và `components/{socratic-hints,document-quiz}.tsx`.
+1. **Cập nhật characterization sau khi Đại sửa Mindmap.** Trong `ai_core/scripts/review_handover_07_ui.mjs`, ca `KNOWN GAP` hiện mong `nodes.length=1/omitted=1`. Chuyển thành acceptance: hai node khác ID cùng nhãn đều hiện, omitted=0, mastery 90%/20% không hoán đổi, giữ sourced edge và concept filter riêng. Chỉ sửa probe thuộc phạm vi của bạn; không sửa frontend để khôi phục lỗi cũ.
+2. **Chốt đề xuất contract trước khi thêm runtime.** Ba sidecar hiện vẫn draft. Nộp version/type/nullability, producer–consumer, identity/fingerprint/revision, acceptance cases và phương án opt-in tương thích; phân biệt phần đã có code với design example. Không nhét field optional vào contract extra=forbid hoặc tự bật draft ở production.
+3. **Đánh giá OCR/page/formula và guidance.** Chuẩn bị phương án engine/evaluator, nguồn gold/quyền sử dụng và tiêu chí kiểm chứng. Phân biệt engine confidence, character integrity, CER và formula accuracy. Hint/distractor cần evidence và semantic leakage/grounding review; private answer/rationale chỉ được xuất sau chấm. Chưa được đo thì trả null/not_evaluated/needs_review, không bịa số hoặc suy rationale từ chuỗi ở UI.
+4. **Registry concept và provenance.** Handover đã xác nhận normalizer chưa có sense disambiguation. Đề xuất registry version, alias ambiguous/resolved và cách giữ IDs hiện hành qua preparation/re-extraction; không tự gộp BKT lịch sử theo nhãn. Giữ primary-concept policy; mapping unknown sau normalize/cross-page không được nâng exact nếu chưa đối chiếu raw.
+5. **Human labels cho export đánh giá.** Backend đã có `content_reviews → HumanEvaluationRecord`, CLI `--content-review-bindings` và `content_human_evaluations.json`. Cung cấp gold IDs/crosswalk, rubric version, correctness/grounding, annotator reference và timestamp có timezone. Verified correction note không mặc nhiên chứng minh AI đúng. V1 artifact review không được gán sang QAReviewBundle V2 khác prediction; phải khớp fingerprint/revision. Chưa có human annotation thì giữ draft/uncertain.
 
-**Ràng buộc phối hợp:** Không tự thay đổi schema/provider/thuật toán, ngưỡng Quality Gate/DQS/BKT hoặc các version mặc định đang phục vụ sản phẩm. Nếu cần thay đổi contract của AI Core, hãy trình bày đề xuất có version, ví dụ payload và tác động tương thích để hai bên thống nhất trước. Không sửa frontend, database, API/auth/deployment của Đại trong phần việc này. Không tự gọi model trả phí khi chưa được nhóm cho phép; kiểm chứng bằng fixture và dữ liệu được phép sử dụng trước.
+**Ràng buộc:** Không tự đổi algorithm/provider/schema/threshold Quality Gate/DQS/BKT hoặc cấu hình phục vụ hiện tại. Những thay đổi AI mới ở trên cần đề xuất/đồng thuận trước khi implementation/rollout; chưa có cho phép thì không gọi paid inference/download model. Không sửa web, DB, API/auth/deployment của Đại. Chạy offline fixtures được phép trước.
 
-**Hiện trạng Đại đã triển khai:**
-
-- Pipeline 5 bước và heatmap theo trang hiển thị dữ liệu đã lưu; confidence thiếu vẫn là `null`. Tỷ lệ ký tự không lỗi chỉ được gọi là *character integrity*, không phải độ chính xác OCR.
-- Reader dùng evidence và `SourceChunk.source_spans` hiện có, kiểm tra nguyên văn raw page rồi định vị bằng offset. Mapping `unknown` không được nâng thành `exact`; trích dẫn lặp không bị chọn tùy tiện. Offset Python được chuyển sang UTF-16 ở giao diện.
-- Mindmap nối BKT bằng **đúng concept_id**. Màu UI dùng các dải sản phẩm <50%, 50–79%, ≥80%; `mastery_category` và chính sách BKT máy chủ vẫn được giữ nguyên.
-- SM-2/đánh dấu nhớ chỉ lưu trên thiết bị theo user/document; không biến tự đánh giá thành quan sát BKT. Quiz cộng đồng cũng không ghi BKT vào tài liệu cá nhân.
-- Quiz có gợi ý tự suy luận theo từng bước từ đề bài công khai; sau chấm dùng đáp án và explanation của máy chủ. Chưa có trường hint riêng hoặc lý do sai riêng cho từng distractor trong contract nội dung hiện hành.
-- Hỏi đáp từ vùng chọn có style giải thích/ví dụ/Socratic ở backend adapter; chỉ dùng nguồn truy xuất và cần người học đồng ý gửi dữ liệu ra ngoài. Hiệu ứng gõ chữ là trình bày câu trả lời đã nhận, không phải streaming API.
-- Góp ý tạo lịch sử và ghi chú đã xác minh, không sửa ngầm đáp án AI hoặc điểm DQS. Thư viện cộng đồng chỉ công bố bản học liệu AI thật đã accepted khi chủ sở hữu chủ động chia sẻ; nguồn thay đổi sẽ bị ẩn.
-
-**Đề nghị bạn xử lý/đánh giá các đầu việc AI sau:**
-
-1. **OCR, chất lượng ký tự và công thức theo trang.** Xác nhận parser hiện chỉ phát hiện trang cần OCR hay đã có engine OCR dùng được. Chỉ rõ chỉ số confidence thực sự được đo, phương pháp đo, evaluator/model version và các trạng thái chưa đo. Chuẩn bị fixture PDF có dấu tiếng Việt, font hỏng, công thức, scan/không text layer. Nếu cần bổ sung dữ liệu theo trang, đề xuất contract trước; không dùng DQS của học liệu hoặc tỷ lệ ký tự sạch làm confidence OCR.
-
-2. **Gợi ý Socratic có căn cứ và phân tích distractor.** Đánh giá khả năng xuất gợi ý theo mức độ, gắn evidence, không tiết lộ khóa đáp án trước khi nộp. Đề xuất tách dữ liệu public hint với private answer/rationale; lý do sai của từng phương án chỉ phục vụ sau chấm. Cần test không rò đáp án, nguồn thiếu thì từ chối, câu hỏi/phương án có công thức và chỉ dẫn độc hại trong PDF. Đây là đề xuất contract/fixture AI, không yêu cầu Đại tự suy diễn nguyên nhân sai bằng chuỗi ở frontend.
-
-3. **Tính ổn định concept_id và provenance.** Xác nhận concept ID được giữ nhất quán giữa preparation, KnowledgeUnit, Quiz, Flashcard và Mindmap qua nhiều lần sinh cùng nguồn. Cung cấp fixture cho alias mơ hồ, cùng nhãn khác nghĩa, nhiều concept trong một câu và re-preparation. Giữ rõ `primary_concept_id` theo chính sách BKT hiện hành; không gộp concept dựa vào tên ở UI. Kiểm tra source spans khi chunk đi qua nhiều trang, raw/cleaned khác nhau, quote lặp và ký tự Unicode; chỉ đánh dấu exact khi thực sự đối chiếu được.
-
-4. **Kiểm định chất lượng, dữ liệu góp ý và benchmark.** Xác nhận các component score nào đã đo, điểm nào chưa có, denominator/rejection reasons và trạng thái calibration thực tế. Đề xuất bộ dữ liệu human-annotated và cách đánh giá hint/distractor/grounding sau này. Góp ý được admin xác minh là một ghi chú, không tự biến nội dung AI thành ground truth hoặc bypass Quality Gate. Nếu đề nghị hiệu chỉnh threshold/BKT, nộp kết quả offline và đề xuất version; giữ nguyên cấu hình phục vụ hiện tại trong đợt tích hợp này.
-
-5. **Tương thích context gọn và tham chiếu nguồn.** Review adapter compact prompt: KnowledgeUnit làm ngữ cảnh chính, giới hạn context, chunk alias ngắn được backend ánh xạ lại evidence trước khi Core kiểm tra. Cung cấp ca kiểm thử thiếu/trùng/sai chunk_id, quote không khớp và knowledge unit không còn cùng source revision. Xác nhận thông tin nguồn còn đủ để đánh giá entailment; không nới Quality Gate để bù cho context thiếu. Giới hạn context của backend không phải số token thanh toán từ nhà cung cấp.
-
-**Đầu ra mong muốn:**
-
-- Bảng ngắn: vấn đề đã xác nhận / chưa có dữ liệu / có thể dùng ngay; dẫn file hoặc fixture cụ thể cho mỗi kết luận.
-- Các fixture JSON hợp lệ theo contract hiện tại và expected result, đặc biệt cho unknown confidence, ambiguous alias, stale evidence, quote lặp/cross-page, hint lộ đáp án và distractor không có căn cứ.
-- Với thay đổi cần contract mới: bản đề xuất field/type/nullability/version, producer–consumer, migration tương thích và cách Đại nối API/UI; chưa thay mặc định đang chạy.
-- Lệnh test trong `ai_core/`, kết quả thực tế; phân biệt fixture với benchmark/model thật. Không báo “đã hiệu chuẩn/đã kiểm chứng thực tế” khi chưa có dữ liệu đo.
-- Danh sách chính xác phần Huy bàn giao và phần Đại tiếp nhận để tích hợp. Không chuyển các việc web/DB/auth/triển khai sang Huy.
+**Đầu ra:** Bảng đã làm/chưa đo/phụ thuộc; path/fixture và expected result; lệnh test + kết quả thật; đề xuất release có version; danh sách chính xác dữ liệu/schema Huy bàn giao để Đại nối tiếp. Không báo hoàn thành OCR/human benchmark hoặc production AI khi chỉ có fixture/design examples.

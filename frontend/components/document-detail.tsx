@@ -118,14 +118,14 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
     <div className="edm-compact-workspace space-y-3">
       <div className="edm-workspace-heading" data-focus={focusMode}>
         <div className="edm-compact-document-bar">
-          <Link href="/documents" className="edm-workspace-return btn-quiet shrink-0 !px-2 text-xs"><UiIcon name="arrow-left" size={15}/> Thư viện</Link>
+          <Link href="/documents" aria-label="Trở về thư viện" className="edm-workspace-return btn-quiet shrink-0 !px-2 text-xs"><UiIcon name="arrow-left" size={15}/><span className="hidden sm:inline">Thư viện</span></Link>
           <div className="edm-document-overview min-w-0 flex-1"><h1 className="truncate text-sm font-bold" title={document?.original_filename}>{document?.original_filename ?? "Tài liệu"}</h1><p className="text-xs text-muted">{document?.page_count ?? "—"} trang • {chunks.length} đoạn</p></div>
           <div className="edm-document-status"><StatusBadge status={job?.status ?? document?.status ?? "unknown"}/></div>
-          <button type="button" className="btn-secondary edm-compact-button" disabled={loading} onClick={() => { setLoading(true); void refresh(); }} aria-label="Làm mới tài liệu"><UiIcon name="refresh" size={15}/><span>Làm mới</span></button>
+          <button type="button" className="btn-secondary edm-compact-button" disabled={loading} onClick={() => { setLoading(true); void refresh(); }} aria-label="Làm mới tài liệu"><UiIcon name="refresh" size={15}/><span className="hidden sm:inline">Làm mới</span></button>
           <div className="edm-document-actions"><CommunityPublish documentId={documentId}/></div>
           <button type="button" className="btn-secondary edm-compact-button" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung (Focus Mode)</button>
         </div>
-      <MotionNav aria-label="Các trang chức năng của tài liệu" className="edm-doc-tabs" role="navigation">
+      <MotionNav pillId="doc-tab-pill" aria-label="Các trang chức năng của tài liệu" className="edm-doc-tabs" role="navigation">
         {sections.map(item => <Link key={item.id} href={sectionLink(documentId,item.id)} aria-current={section===item.id?"page":undefined}
           title={item.summary} className={`edm-doc-tab ${section===item.id ? "edm-doc-tab-active" : ""}`}>
           <UiIcon name={item.icon} size={18}/><span className="whitespace-nowrap">{item.label}</span>
@@ -150,7 +150,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
 
       <ErrorMessage message={error}/>
 
-      {section === "reader" && <DocumentReader documentId={documentId} pages={pages} pageCount={document?.page_count ?? null}/>}
+      {section === "reader" && <DocumentReader documentId={documentId} pages={pages} chunks={chunks} pageCount={document?.page_count ?? null}/>}
       {section === "summary" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="summary"/>}
       {section === "flashcards" && <DocumentFlashcardDeck documentId={documentId} hasChunks={chunks.length > 0}/> }
       {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
