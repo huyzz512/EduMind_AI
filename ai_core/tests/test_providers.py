@@ -56,7 +56,7 @@ def test_openai_request_separates_instructions_input_schema_and_key():
     assert body["text"]["format"]["type"] == "json_schema"
     assert body["text"]["format"]["strict"] is True
     assert body["text"]["format"]["schema"]["properties"]["units"]["type"] == "array"
-    assert body["store"] is False and body["reasoning"] == {"effort": "medium"}
+    assert body["store"] is False and "reasoning" not in body
     assert timeout == 30
     assert result.metadata.total_tokens == 6 and result.metadata.reasoning_tokens == 1
     assert result.metadata.cached_input_tokens == 1 and result.metadata.attempts == 1
@@ -77,7 +77,7 @@ def test_config_env_key_model_and_base_url():
     assert settings.api_key.get_secret_value() == "first"
     assert settings.model == "configurable-model" and settings.max_retries == 1
     assert settings.base_url == "https://gateway.example/v1"
-    assert OpenAIProviderConfig.from_env({"OPENAI_API_KEY": "key"}).model == "gpt-6.1-sol"
+    assert OpenAIProviderConfig.from_env({"OPENAI_API_KEY": "key"}).model == "gpt-4o-mini"
 
 
 @pytest.mark.parametrize("env", [{}, {"OPENAI_API_KEY": " "}, {"OPENAI_API_KEY": "secret", "EDUMIND_AI_LLM_MAX_RETRIES": "bad"}])
@@ -188,3 +188,37 @@ def test_request_byte_limit_rejects_before_network():
 
     with pytest.raises(AICoreError, match="provider_input_too_large"):
         OpenAIProvider(config(max_request_bytes=1), transport=forbidden_transport).generate(request())
+
+
+@pytest.mark.parametrize("model,expected", [
+    ("gpt-4o", False), ("gpt-4o-mini", False), ("gpt-4o-mini-2024-07-18", False),
+    ("gpt-4.1", False), ("gpt-4.1-mini", False), ("custom-model", False),
+    ("o1", True), ("o3-mini", True), ("o4-mini", True),
+    ("gpt-5", True), ("gpt-5.1", True), ("gpt-5.1-chat-latest", False),
+])
+def test_model_reasoning_compatibility_keeps_strict_output_and_telemetry(model, expected):
+    calls = []
+    def transport(url, headers, body, timeout):
+        calls.append(json.loads(body))
+        return response()
+    result = OpenAIProvider(config(model=model, reasoning_effort="low"), transport=transport).generate(request())
+    payload, = calls
+    assert ("reasoning" in payload) is expected
+    if expected:
+        assert payload["reasoning"] == {"effort": "low"}
+    assert payload["model"] == model and payload["store"] is False
+    assert payload["text"]["format"]["strict"] is True
+    assert result.metadata.input_tokens == 4 and result.metadata.output_tokens == 2
+
+
+def test_default_task_profiles_use_configurable_mini_models_within_context_limits():
+    from edumind_ai_core.v2.provider import default_profiles
+    profiles = default_profiles()
+    assert all(profile.model == "gpt-4o-mini" for profile in profiles.values())
+    assert all(profile.context_window_tokens == 128000 for profile in profiles.values())
+    assert all(profile.context_tokens + profile.max_output_tokens < 128000 for profile in profiles.values())
+    assert all(profile.max_output_tokens <= 16384 for profile in profiles.values())
+    custom = default_profiles(generation_model="gpt-4.1-mini", extraction_model="gpt-4o-mini", review_model="o4-mini")
+    assert custom["mcq"].model == "gpt-4.1-mini"
+    assert custom["extraction"].model == "gpt-4o-mini"
+    assert custom["critic"].model == custom["revision"].model == "o4-mini"

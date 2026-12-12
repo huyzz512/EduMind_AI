@@ -141,7 +141,7 @@ def test_task_profiles_retry_policy_and_model_token_counter():
     with pytest.raises(ValidationError):
         ModelProfile(task="qa", model="mock", reasoning_effort="low",
                      context_tokens=1000, max_output_tokens=500, max_retries=2)
-    counter = OpenAITokenCounter(model="gpt-6.1-sol")
+    counter = OpenAITokenCounter(model="gpt-4o-mini")
     assert counter.count("con trỏ") > 0
     assert counter.count("con trỏ") == counter.count("con trỏ")
     from edumind_ai_core.providers.base import LLMRequest
@@ -170,7 +170,7 @@ def test_provider_thinking_and_context_budget():
                          prompt_version="v2-summary-1")
     provider = TaskProvider(api_key=SecretStr("TEST-KEY"), profiles={"summary": profile}, transport=transport)
     provider.generate("summary", request)
-    assert requests[0]["reasoning"]["effort"] == "medium"
+    assert "reasoning" not in requests[0]  # Unknown/standard mock model has no reasoning capability.
     assert requests[0]["max_output_tokens"] == 1000
     assert requests[0]["store"] is False
     with pytest.raises(Exception, match="context_budget_exceeded"):

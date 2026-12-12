@@ -357,3 +357,15 @@ def test_public_quality_never_returns_raw_critic_text_or_claim_ids():
     assert report['needs_review_candidates'] == report['rejected_candidates'] == 1
     assert report['reasons'][0]['code'] == 'claim_unsupported'
     assert 'private' not in str(report)
+
+
+def test_accepted_quality_success_codes_do_not_become_review_warnings():
+    from app.services.v2_generation import public_quality
+    accepted = public_quality({'statuses': ['accepted'],
+        'reason_codes': ['quality_passed', 'all_claims_supported:private-claim']})
+    assert accepted == {'needs_review_candidates': 0, 'rejected_candidates': 0, 'reasons': []}
+    pending = public_quality({'statuses': ['accepted', 'needs_review'],
+        'reason_codes': ['new_private_review_detail']})
+    assert pending['needs_review_candidates'] == 1
+    assert pending['reasons'][0]['code'] == 'quality_review_required'
+    assert 'private' not in str(pending)

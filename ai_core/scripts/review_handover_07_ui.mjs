@@ -45,11 +45,11 @@ test("mastery uses distinct concept IDs even when labels are identical", () => {
   assert.equal(result.get("n2").value, .2);
 });
 
-test("KNOWN GAP: display filtering hides one same-label node despite distinct concept IDs", () => {
+test("display filtering keeps same-label nodes with distinct concept identities", () => {
   const nodes = [{node_id: "n1", concept_id: "java-language", label: "Java", evidence_ids: ["e1"]},
     {node_id: "n2", concept_id: "java-island", label: "Java", evidence_ids: ["e2"]}];
   const result = load("mindmap-display").prepareMindmap({kind: "mindmap", nodes, edges: []});
-  assert.equal(result.nodes.length, 1);
-  assert.equal(result.omitted, 1);
-  // Characterization for Dai's handoff, not the desired behavior or an AI fix.
+  assert.equal(result.nodes.length, 2);
+  assert.equal(result.omitted, 0);
+  // Acceptance after the display deduplication fix; Core algorithms are unchanged.
 });

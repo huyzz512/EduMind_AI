@@ -183,10 +183,13 @@ class OpenAIProvider:
                 "strict": True,
                 "schema": openai_json_schema(request.response_schema),
             }},
-            "reasoning": {"effort": self.config.reasoning_effort},
             "max_output_tokens": self.config.max_output_tokens,
             "store": self.config.store,
         }
+        # Standard GPT-4 models reject reasoning parameters. Chat variants of
+        # GPT-5 are standard chat models too; unknown model IDs stay conservative.
+        if self.config.model.startswith(("o1", "o3", "o4", "gpt-5")) and "-chat-" not in self.config.model:
+            payload["reasoning"] = {"effort": self.config.reasoning_effort}
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         if len(body) > self.config.max_request_bytes:
             raise fail("provider_input_too_large", "Reduce source/schema batch before inference", "provider")

@@ -56,3 +56,12 @@ test('model access, embedding and database failures have distinct messages', () 
   assert.match(messages.aiServiceErrorMessage('Unable to persist learning artifact'), /cơ sở dữ liệu/);
   assert.equal(messages.aiServiceErrorMessage('arbitrary upstream text'), null);
 });
+
+
+test('real preparation and mindmap prerequisites have actionable Vietnamese messages', () => {
+  assert.match(messages.aiServiceErrorMessage({code:'invalid_preparation_output', message:'private provider output'}), /model snapshot/);
+  assert.match(messages.aiServiceErrorMessage('preparation_model_revision_mismatch'), /chuẩn bị lại tri thức/);
+  assert.match(messages.aiServiceErrorMessage('no_explicit_relations'), /chưa có quan hệ/);
+  assert.match(messages.aiServiceErrorMessage('duplicate_claim_id'), /tham chiếu nội dung bị trùng/);
+  assert.doesNotMatch(messages.aiServiceErrorMessage({code:'invalid_preparation_output', message:'private provider output'}), /private provider/);
+});

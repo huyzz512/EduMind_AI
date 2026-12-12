@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from pydantic import SecretStr
 
 from app.core.config import Settings
+from app.services.preparation_identity import preparation_embedding_revision
 from app.db.models import (AIJobV2, AIGenerationRunV2, Document, DocumentAIState,
                            SourceChunk, EvidenceReferenceV2)
 from app.services.retrieval_pg import chunk_from_db
@@ -64,9 +65,13 @@ def load_generation_sources(db: Session, document: Document, state: DocumentAISt
         raise GenerationFailure("invalid_preparation_identity") from None
     if identity.document_id != document.id or identity.document_hash != document.sha256 or identity.cache_key != state.preparation_key:
         raise GenerationFailure("invalid_preparation_identity")
+    try:
+        embedding_revision = preparation_embedding_revision(settings)
+    except ValueError:
+        raise GenerationFailure("model_revision_missing") from None
     # Settings/model revisions identify the content actually validated in this run.
     if (identity.extraction_model != settings.extraction_model
-        or identity.embedding_revision != settings.bge_model_revision
+        or identity.embedding_revision != embedding_revision
         or identity.extraction_prompt_version != ExtractionPromptBuilder.version):
         raise GenerationFailure("preparation_model_revision_mismatch")
     rows = db.scalars(select(SourceChunk).join(Document, Document.id == SourceChunk.document_id).where(
@@ -101,8 +106,8 @@ def verify_generation_job(db: Session, job_id: str, lease_token: str, *, lock: b
 
 
 def _real_generator(settings: Settings, prepared=None, chunks=()):
-    # All calls use real model token counting. No fixture fallback and no blind
-    # Astra independently checks Sol-generated citations and pedagogy.
+    # Task counters are conservative preflight estimates; Responses reports usage.
+    # Review/generation models are independently configurable, without fixture fallback.
     profiles = default_profiles(generation_model=settings.learning_llm_model or settings.llm_model,
                                 extraction_model=settings.extraction_model,
                                 review_model=settings.review_llm_model)
@@ -328,12 +333,17 @@ QUALITY_MESSAGES = {
 def public_quality(validation_json: dict) -> dict:
     # Never expose arbitrary critic text, claims, answer keys or provider output.
     reasons = []
+    statuses = validation_json.get("statuses", [])
+    has_pending = any(status in {"needs_review", "rejected"} for status in statuses)
     for raw in validation_json.get("reason_codes", []):
         prefix = raw.split(":", 1)[0] if isinstance(raw, str) else ""
+        # Accepted reports also contain informational success codes. Do not turn
+        # those into warnings that contradict the publication decision.
+        if prefix not in QUALITY_MESSAGES and not has_pending:
+            continue
         code = prefix if prefix in QUALITY_MESSAGES else "quality_review_required"
         if code not in reasons:
             reasons.append(code)
-    statuses = validation_json.get("statuses", [])
     return {"needs_review_candidates": statuses.count("needs_review"),
             "rejected_candidates": statuses.count("rejected"),
             "reasons": [{"code": code, "message": QUALITY_MESSAGES[code]} for code in reasons]}

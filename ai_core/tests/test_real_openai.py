@@ -43,7 +43,7 @@ def test_optional_real_openai_extraction_smoke():
 @pytest.mark.real_api
 def test_optional_real_openai_structured_provider_smoke():
     key = authorized_key()
-    model = os.environ.get("EDUMIND_AI_LLM_MODEL", "gpt-6.1-sol")
+    model = os.environ.get("EDUMIND_AI_LLM_MODEL", "gpt-4o-mini")
     profile = ModelProfile(
         task="qa", model=model, reasoning_effort="low",
         context_tokens=1000, max_output_tokens=256, max_retries=0,

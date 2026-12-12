@@ -45,3 +45,5 @@ File chính: `backend/app/services/{context_budget,artifact_cache,compact_prompt
 
 Dùng test [06](06_KIEM_THU_VA_XU_LY_SU_CO.md) và `backend/tests/test_token_optimization.py` để kiểm tra hard cap, dedupe, khôi phục evidence, model routing, cache isolation, không reuse partial/rejected và migration.
 Để đo hiệu quả thực tế cần cùng corpus, model/version, số lượng học liệu và quality criteria; so sánh physical calls, provider tokens, cache hits và tỷ lệ accepted. Chưa có số đo phần trăm giảm chi phí/token trên tài liệu thật được xác nhận trong bộ tài liệu này.
+
+Mặc định OpenAI hiện là `gpt-4o-mini` cho main/fast/learning/review theo yêu cầu. Mẫu `.env` điền tường minh cả bốn biến; bỏ override fast/learning thì chúng theo main. Key/model đã được thử thật; pipeline và các smoke ghi nhận tổng 44 lượt gọi/49.438 tokens trong vòng 12/12/2026. Đây là số đo của bộ thử, chưa phải đánh giá tiết kiệm chi phí trên corpus đối chứng. Cấu hình local đã pin snapshot thực trả về để giữ lineage. Lịch vòng đời model và cách đổi model: [02](02_CAI_DAT_VA_VAN_HANH.md).

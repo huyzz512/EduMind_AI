@@ -25,31 +25,35 @@ Remove-Item Env:EDUMIND_TEST_POSTGRES_BIN
 
 Sửa đường dẫn theo máy. Không có biến này thì các test PostgreSQL skip; không ghi nhận đó là kiểm thử concurrency đầy đủ. Các test model thật/AI Core là quy trình riêng của Huy, không tự bật bằng key sản phẩm.
 
-**Mốc hồi quy hiện hành (12/12/2026, vòng tiếp nhận bàn giao Huy 07):**
+**Kết quả hiện hành — 12/12/2026, chuẩn bị OpenAI thật:**
 
-- `npm test`: **107/107 pass**; `npm run lint:types` và `npm run build` pass.
-- `pytest backend/tests`: **241/241 pass, không skip**, gồm PostgreSQL cô lập. Các test mới tại `test_product_core_adapters.py` kiểm tra scope/revision/fingerprint của góp ý, không suy diễn nhãn người chấm, chuẩn hóa concept và V1/V2 hội tụ trên cùng mastery row.
-- Kiểm tra production browser với API fixture/PDF hợp lệ: 7 nhóm ở 390px/1440px, không runtime exception. Gồm header đo đủ 52px, thư viện gọn/tìm kiếm mobile, drawer quote/chunk và Esc trả focus, kéo chuột/vuốt cảm ứng lưu recall/SM-2, không click lật nhầm, đáp án Quiz giữ qua chuyển câu, reduced motion/data saver.
-- `npm audit`: **0 vulnerabilities** sau vá Next 15 cùng major và override PostCSS 8.x; không dùng nâng major cưỡng bức.
-- Unit nguồn kiểm tra Python/UTF-16, chunk overlap/unknown/sai text/sai trang, bảo toàn khoảng trắng giữa các segment; selector không nội suy ID vào CSS.
+| Kiểm tra | Kết quả | Phạm vi / giới hạn |
+| --- | --- | --- |
+| `pytest ai_core/tests -q` | **411 passed, 0 skipped** | Toàn bộ suite, bật tường minh 2 OpenAI smoke + 1 BGE local smoke theo yêu cầu thử API thật |
+| `pytest backend/tests -q` với PostgreSQL binaries | **252 passed, 0 skipped** | Auth/upload/retrieval/learning/quiz/BKT/V2 queue/worker/admin/usage/security, cluster PostgreSQL cô lập |
+| `npm test` | **108 passed, 0 skipped** | Contracts, theme/a11y, flashcard, controls, navigation, mindmap mapping |
+| `npm run lint:types` | **Pass** | TypeScript toàn frontend |
+| `npm run build` | **Pass** | Next 15.5.29 production, 9 trang; proxy API8001 |
+| `node --test ai_core/scripts/review_handover_07_ui.mjs` | **3 passed** | Acceptance hai node khác ID cùng nhãn, không còn ca KNOWN GAP mong lỗi cũ |
+| Production browser + API fixture | **4/4 tổ hợp pass** | 390/1440px × light/dark, không overflow/runtime exception; palette, keyboard, focus, ambient 26s và các chế độ tắt |
+| Live Next3001 → API8001 → PostgreSQL riêng | **5/5 PDF pass** | Cookie HttpOnly, upload/poll/pages/chunks/quality, exact spans, dedupe, ACL, xóa tài liệu thử; scan giữ needs_ocr |
+| Live thiếu OpenAI key | **Pass** | Knowledge prepare và generation trả 503, không enqueue paid job; không gọi provider |
+| CLI `scripts.check_openai_ready` | **Exit 0 / ready=true** | DB ở0015, key hiện hành, PDF/V2 worker online; QA có kiểm tra riêng |
+| `pip check` | **Pass** | Editable packages đã cài lại ở thư mục repo mới |
 
-- AI Core offline: **395 passed, 3 deselected** bằng `pytest ai_core/tests -m 'not real_api and not real_model'`. Đây là chạy tương thích runtime hiện hành, không sửa Core và không gọi model.
-- `backend/tests/test_huy_pdf_handover.py`: 5 regression lấy PDF/hash/expected trực tiếp từ manifest Huy, chạy API/worker thật trên DB test; kiểm private source, dedupe, exact spans và confidence null. Frontend đọc concept fixture Huy để giữ hai node cùng nhãn, mastery/cạnh/link luyện riêng và cycle không lặp vô hạn.
-- Live local stack Next 3001 → API 8001 → PostgreSQL riêng: 5/5 PDF synthetic qua session cookie HttpOnly, upload/poll/pages/chunks/quality, đối chiếu exact spans, dedupe và xóa bản thử. Scan giữ `needs_ocr`, không sinh chunk giả; quality chưa chạy giữ pending. Report cục bộ `tmp/current-local/huy-live-report.json`.
-- Browser mới tại 390px/1440px: hai node Java khác ID cùng hiện, BKT 45%/90% và link luyện riêng, giữ cạnh, không overflow/runtime exception. Artifact `tmp/huy-mindmap-review/` (API fixture, không phải model thật).
-- Probe `ai_core/scripts/review_handover_07_ui.mjs` hiện **2 pass, 1 fail có giải thích**: ca `KNOWN GAP` cố ý yêu cầu giữ lỗi cũ `nodes.length=1`; sau sửa đúng là 2. Không sửa file của Huy trong `ai_core/`; đã chuyển acceptance mong muốn sang frontend test và ghi đề nghị Huy cập nhật characterization. Không tính probe cũ này là đã pass.
+Provider regression thêm các họ model chuẩn/reasoning/chat/custom, strict output/store=false/usage và routing budgets. `backend/tests/test_openai_readiness.py` kiểm fallback none/fixture, pin thật bắt buộc, V1/V2 dùng cùng preparation và invalidation khi đổi model revision. Test không assert kết quả sinh AI giả thành thật.
 
-Artifact trình duyệt ở `tmp/library-ui-review/` là dữ liệu kiểm thử cục bộ, không bảo đảm tồn tại ở checkout khác. Không sửa `ai_core/`, không gọi model thật; kết quả này không thay thế benchmark AI hay đo FPS trên thiết bị thật.
+Lệnh Core/JS bổ sung từ repo root:
 
+```powershell
+.\.venv\Scripts\python.exe -m pytest ai_core/tests -q -p no:cacheprovider
+node --test ai_core/scripts/review_handover_07_ui.mjs
+Push-Location backend
+..\.venv\Scripts\python.exe -m scripts.check_openai_ready
+Pop-Location
+```
 
-**Vòng đồng bộ phần thân/focus/nhãn AI Pipeline v2 (12/12/2026):** frontend **107/107 pass**, `lint:types` và production `build` pass. Test hiện có giữ nguyên. Đối chiếu AST xác nhận **105 lời gọi api/fetch trong 55 TSX không đổi**; không sửa backend hoặc AI Core trong vòng UI này.
-
-Browser với API fixture đã kiểm tra 390px/1440px × light/dark: panel padding 14/16px, bo 12px, select 40px, header 52px; Learning Card bo 16px/body p14/16px. Các ô email, mật khẩu, tìm thư viện/header/mobile, chủ đề/câu hỏi học liệu, tìm Reader, chat, palette có đúng một focus ring; composite không còn viền/shadow của input. Kiểm tra tra cứu vẫn gửi query đúng API, tab `ai-v2` dùng nhãn mới, trang Summary/Quality/V2/Dashboard không overflow, không runtime exception. Forced-colors giữ focus viền phía trong. Artifact cục bộ: `tmp/ui-density-review/report.json` và ảnh; audit đầy đủ các ô nhập tại `tmp/ui-self-audit.json`. Đây là kiểm tra UI với fixture, không phải phép đo model.
-
-
-**Vòng Quick Search/hover/ambient (12/12/2026):** `npm test` **107/107 pass**, `lint:types` và `build` pass; điều chỉnh test submit header theo nhãn phím tắt mới, giữ kiểm tra submit thư viện/mobile. Đối chiếu AST: 105 lời gọi API/fetch trong 55 TSX giữ nguyên; không sửa AI Core/backend.
-
-Browser production với API fixture ở 390px/1440px × sáng/tối: palette width 366/540px, top 88px tại viewport được thử, autofocus/focus trap, ESC button/keyboard và trả focus; Ctrl/Cmd K, Enter tra cứu đúng API, phím mũi tên Reader và Esc đóng palette trước khi thoát Focus. Header không trùng icon desktop; submit thư viện/input đều 40px. Hover không còn pseudo radial, có viền/shadow/nâng 2px. Ambient không bắt chuột, 24s, ẩn đúng trong Focus/reduced motion/low bandwidth/high contrast. Không overflow/runtime exception. Artifact cục bộ: `tmp/palette-ambient-review/`.
+Artifact browser cục bộ: `tmp/palette-ambient-review/report.json` và ảnh; live PDF: `tmp/current-local/huy-live-report.json`. Chúng bị ignore và không bảo đảm tồn tại ở checkout khác. Các vòng trước còn kiểm tra drag/touch/SM-2, Quiz, Mindmap/Concept và composite focus; suite hiện hành giữ các regression tương ứng. Không có benchmark người chấm hoặc đo FPS trên thiết bị thật. Vòng offline trước có 408 pass/3 skip; vòng sau đã opt-in theo yêu cầu người dùng và chạy OpenAI/BGE thật, 411/411 pass. OCR thật vẫn chưa cấu hình; scan giữ needs_ocr. Weights BGE/reranker local hiện đã được pin và chạy thành công.
 
 ## 2. Tiêu chí nghiệm thu thủ công
 
@@ -91,3 +95,24 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health/db
 | Xóa file còn quarantine | Log `document_quarantine_cleanup_pending`; đối chiếu DB/file trước phục hồi hoặc dọn, không xóa thư mục hàng loạt |
 
 Nếu model cần dữ liệu/contract mới, dùng [bàn giao Huy](07_BAN_GIAO_HUY.md). Nếu container chạy code cũ, cập nhật theo **02**, không chép ZIP hotfix và không xóa volume để thử lại.
+
+## 4. Kết quả kiểm tra với API thật
+
+Báo cáo có thể chia sẻ: [JSON tổng hợp](../output/reports/EduMind_Live_API_Test_2026-12-12.json), không chứa API key, mật khẩu hoặc cookie. **44 lượt gọi OpenAI thật, 49.438 tokens** gồm pipeline V1/V2, kiểm tra kết nối, chẩn đoán và hai Core smoke; HTTP provider đều 200. Không có bảng giá cấu hình nên không suy ra hóa đơn USD.
+
+| Luồng thật | Kết quả |
+| --- | --- |
+| PDF cuối 2 trang | 82.546 bytes, tiếng Việt đúng, 2 chunks, không invalid chunk; render cả hai trang được kiểm tra |
+| Preparation | Snapshot pin loại bỏ lỗi alias lineage; preparation được lập phiên mới khi bật BGE pin, exact evidence giữ nguyên |
+| Retrieval/Reader Q&A | BGE1024 thật, tìm thấy 2 passages; answer/explain/example/socratic đều HTTP200, có chunk/page citations; không consent trả403 |
+| QA hybrid V2 | Câu có nguồn accepted1; câu ngoài nguồn abstained, không bịa câu trả lời |
+| Flashcard/MCQ V2 | Mỗi loại1 accepted, source links; nộp Quiz ghi BKT, lặp submit trả cùng kết quả |
+| Cache | Preparation cached=true; Flashcard cache run có cache_hit=true, provider_runs rỗng, DB không có paid call cho job cache |
+| Học liệu V1 | Flashcard accepted DQS0.925 sau bật semantic review; summary/MCQ vẫn needs_review khi grounding/consistency uncertain, payload không public |
+| HITL | Proposal idempotent; pending giữ v1.0; stale409, owner khác404, nonadmin403 |
+| Cộng đồng | Consent403 nếu chưa xác nhận quyền, snapshot chỉ đọc; vote/study lặp chỉ đếm1; không lộ PDF; bộ thử đã thu hồi |
+| Browser thật | 390/1440px: consent guard, Flashcard flip, mở Reader đúng trang2, Focus/Esc, Dashboard; không runtime exception/overflow |
+
+**Lỗi còn cần Huy xử lý, không nới gate hoặc sửa thuật toán Core trong vòng này:** summary V2 hai chương lỗi duplicate_claim_id cả lần đầu và một retry; summary tài liệu một trang đã accepted. Mindmap V2 chặn no_explicit_relations vì preparation chưa có unit relation dù nguồn có câu quan hệ; Mindmap V1 bị reject do cạnh không grounded. UI đã có thông báo tiếng Việt rõ hơn; báo cáo không tính các ca này là pass. Xem prompt tái hiện tại [07](07_BAN_GIAO_HUY.md).
+
+Các test thêm gồm phân loại ValidationError preparation thành lỗi an toàn và không biến success reason code của accepted artifact thành cảnh báo “cần kiểm tra”. Core thuật toán/schema/gate/BKT giữ nguyên. Docker demo 3000/8000 chưa rebuild; kết quả trên áp dụng stack mã nguồn mới 3001/8001.

@@ -83,3 +83,11 @@ CLI xuất dự đoán `app.services.v2_evaluation_export` nhận thêm `--conte
 ```
 
 Để xuất nhãn human-reviewed, bổ sung `annotation_status`, `correctness`, `grounding`, `annotator_ref`, `reviewed_at` có timezone. Không lấy nhãn từ nội dung suggestion hoặc tự nhận tác giả là admin duyệt ghi chú. Packet thêm `content_human_evaluations.json` và thống kê trạng thái vào metadata; giữ kín vì có ID/fingerprint liên quan đáp án. V1 content reviews gắn LearningArtifact, **không được gán sang QA V2 không liên quan**; `QAReviewBundle` vẫn là contract riêng, không tự thêm gold cho QA. Export chỉ đọc DB, không gọi provider và không ghi đè thư mục xuất cũ.
+
+## 8. Tương thích OpenAI và identity không dùng vector
+
+`OpenAIProvider.generate()` chỉ gửi `reasoning.effort` cho họ o1/o3/o4/gpt-5, bỏ các biến thể `-chat-`. GPT-4o/GPT-4.1/model ID chưa biết không gửi trường này; giữ strict Structured Outputs, store=false, retry và telemetry. Mặc định Core/backend/V2 profiles/mẫu Docker là `gpt-4o-mini`, override môi trường vẫn độc lập. Profile GPT-4o dùng context window 128000, output budgets hiện hữu tối đa 8192; không nới quality threshold.
+
+`services/preparation_identity.py` dùng chung cho preparation V2, generation V2 và tái sử dụng KnowledgeUnit ở V1. Revision đã cấu hình được giữ nguyên; không có revision thì embedding disabled → `none`, fixture_test → `fixture_test`. Chế độ vector real_model vẫn bắt buộc revision pin. Guard owner/document hash/chunk/model/prompt/revision và cache invalidation giữ nguyên; bật lại vector model cần preparation mới đúng identity. Không sửa thuật toán parsing/retrieval/gate/BKT hoặc cấu trúc contract. Các schema snapshot chỉ đồng bộ default model.
+
+Hồi quy provider chuẩn/reasoning, budgets/routing và identity/stale guards được mô tả tại [06](06_KIEM_THU_VA_XU_LY_SU_CO.md). Không dùng kết quả mock để khẳng định gọi model thật thành công.

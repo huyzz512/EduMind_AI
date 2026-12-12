@@ -14,7 +14,7 @@ from edumind_ai_core.contracts.base import (
 )
 
 
-DEFAULT_OPENAI_MODEL = "gpt-6.1-sol"
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 
 
 class AIConfig(ContractModel):

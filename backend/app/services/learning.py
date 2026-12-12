@@ -31,6 +31,7 @@ from app.services.learning_sources import source_snapshot
 from edumind_ai_core.retrieval.service import RetrievalService, SourceAwareRAGService
 
 from app.core.config import Settings
+from app.services.preparation_identity import preparation_embedding_revision
 from app.db.models import Document, LearningArtifact, SourceChunk
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.embedding_provider import get_embedding_service
@@ -265,7 +266,7 @@ def prepared_knowledge(db, document, chunks, settings):
             identity = PreparationIdentity.model_validate(state.preparation_json["identity"])
             if (identity.document_id != document.id or identity.document_hash != document.sha256
                     or identity.extraction_model != settings.extraction_model
-                    or identity.embedding_revision != settings.bge_model_revision
+                    or identity.embedding_revision != preparation_embedding_revision(settings)
                     or identity.extraction_prompt_version != ExtractionPromptBuilder.version
                     or any(chunk.chunker_version != identity.chunking_version for chunk in chunks)
                     or identity.cache_key != state.preparation_key):

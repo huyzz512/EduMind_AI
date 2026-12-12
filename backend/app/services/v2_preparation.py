@@ -8,9 +8,10 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app.core.config import Settings
+from app.services.preparation_identity import preparation_embedding_revision
 from app.db.models import Document, SourceChunk, DocumentAIState, KnowledgeUnitV2, EvidenceReferenceV2, AIJobV2
 from app.services.retrieval_pg import chunk_from_db
 from app.services.provider_usage import record_cache_hit
@@ -140,12 +141,16 @@ def preparation_input(db: Session, document: Document, settings: Settings) -> Pr
         raise PreparationFailure("preview_chunk_limit_exceeded")
     if len({r.chunker_version for r in rows}) != 1:
         raise PreparationFailure("mixed_chunk_versions")
-    if not settings.bge_model_revision or not settings.llm_model:
+    if not settings.extraction_model:
         raise PreparationFailure("model_revision_missing")
+    try:
+        embedding_revision = preparation_embedding_revision(settings)
+    except ValueError:
+        raise PreparationFailure("model_revision_missing") from None
     identity = PreparationIdentity(
         document_id=document.id, document_hash=document.sha256,
         chunking_version=rows[0].chunker_version,
-        embedding_revision=settings.bge_model_revision,
+        embedding_revision=embedding_revision,
         extraction_model=settings.extraction_model,
         extraction_prompt_version=ExtractionPromptBuilder.version)
     return PreparationInput(identity=identity,
@@ -183,8 +188,13 @@ def prepare_document(db: Session, document: Document, settings: Settings, *,
                 base_url=settings.openai_base_url)
             real_counter = counter or real_provider.counter("extraction")
             real_counter = ExtractionBudgetCounter(real_counter)
-            output = KnowledgePreparer(provider=real_provider, counter=real_counter,
-                                       profile=profile, repository=repository).prepare(request)
+            try:
+                output = KnowledgePreparer(provider=real_provider, counter=real_counter,
+                                           profile=profile, repository=repository).prepare(request)
+            except ValidationError:
+                # Preserve strict Core lineage/schema checks, without exposing a
+                # raw validation error or treating this as an unknown worker crash.
+                raise PreparationFailure("invalid_preparation_output") from None
     return {"preparation_key": request.identity.cache_key,
             "pipeline_version": request.identity.pipeline_version,
             "source_verified": True,

@@ -1,7 +1,7 @@
 # EduMind AI — tài liệu Product & Integration
 
 Tài liệu phần **Phạm Quốc Đại — Full-stack / Product & Integration Lead**.
-Đối chiếu mã nguồn ngày **11/12/2026**. Đọc theo nhu cầu dưới đây; không cần lần theo lịch sử các “Bước” hoặc chép các gói vá cũ.
+Đối chiếu mã nguồn ngày **12/12/2026**. Đọc theo nhu cầu dưới đây; không cần lần theo lịch sử các “Bước” hoặc chép các gói vá cũ.
 
 ## Mục lục
 
@@ -26,5 +26,5 @@ Tài liệu phần **Phạm Quốc Đại — Full-stack / Product & Integration
 ## Thông tin cần biết trước khi chạy
 
 Migration mới nhất trong cây mã được đối chiếu là **0015_community_library**. Luôn chạy `upgrade head`, không chọn revision từ hướng dẫn lịch sử.
-Pipeline V2 được bật bằng feature flags và worker riêng; bật giao diện thử nghiệm không tự chứng minh model/worker đã sẵn sàng.
+Pipeline V2 được bật bằng feature flags và worker riêng; bật AI Pipeline v2 không tự chứng minh model/worker đã sẵn sàng.
 Các giới hạn AI còn lại được ghi tại **03**, **04** và prompt **07**.

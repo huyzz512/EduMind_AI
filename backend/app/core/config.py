@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     auth_rate_limit_redis_url: str | None = None
     slow_request_ms: int = Field(default=1500, ge=100, le=120000)
     cors_origins: list[str] = Field(default_factory=lambda: [
-        "http://localhost:3000", "http://127.0.0.1:3000"
+        "http://localhost:3000", "http://127.0.0.1:3000",
+        "http://localhost:3001", "http://127.0.0.1:3001"
     ])
 
     # Không có mặc định: cần tự cấu hình DB, tránh kết nối nhầm cơ sở dữ liệu.
@@ -69,13 +70,13 @@ class Settings(BaseSettings):
     llm_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"
     openai_api_key: str | None = None  # secret only in backend/.env; never expose in responses
     openai_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-6.1-sol"
+    llm_model: str = "gpt-4o-mini"
     llm_fast_model: str | None = None
     max_context_tokens: int = Field(default=3000, ge=128, le=32000)
     # User-facing learning and retrieval may use a different model without
     # invalidating knowledge prepared with llm_model.
     learning_llm_model: str | None = None
-    review_llm_model: str = "gpt-6.1-sol"
+    review_llm_model: str = "gpt-4o-mini"
     # Additional independent verification pass. Disabled unless explicitly opted in.
     # If enabled, consent from the learning request is still required.
     quality_semantic_review_enabled: bool = False

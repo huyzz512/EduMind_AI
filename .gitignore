@@ -106,3 +106,4 @@ Desktop.ini
 *.code-workspace
 
 # Keep dependency lockfiles, migrations, SQL, docs and data manifests tracked.
+output/

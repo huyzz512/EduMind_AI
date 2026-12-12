@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Protocol
 
 from pydantic import Field, SecretStr, model_validator
 
+from edumind_ai_core.config import DEFAULT_OPENAI_MODEL
 from edumind_ai_core.contracts.base import ContractModel, NonEmptyStr
 from edumind_ai_core.contracts.errors import fail
 from edumind_ai_core.providers.base import LLMRequest, LLMResponse, ProviderMetadata
@@ -45,9 +46,9 @@ class ModelProfile(ContractModel):
 
 def default_profiles(
     *,
-    generation_model: str = "gpt-6.1-sol",
-    extraction_model: str = "gpt-6.1-sol",
-    review_model: str = "gpt-6-astra",
+    generation_model: str = DEFAULT_OPENAI_MODEL,
+    extraction_model: str = DEFAULT_OPENAI_MODEL,
+    review_model: str = DEFAULT_OPENAI_MODEL,
 ) -> dict[TaskName, ModelProfile]:
     """Quality-first OpenAI routing for the production learning pipeline."""
     rows = {
@@ -64,6 +65,7 @@ def default_profiles(
         task: ModelProfile(
             task=task, model=model, reasoning_effort=effort,
             context_tokens=context, max_output_tokens=output,
+            context_window_tokens=128000 if model.startswith("gpt-4o") else 1050000,
             max_retries=retries, prompt_version=f"v3-{task}-openai-1",
         )
         for task, (model, effort, context, output, retries) in rows.items()

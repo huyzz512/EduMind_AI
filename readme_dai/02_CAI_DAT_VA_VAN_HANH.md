@@ -107,12 +107,51 @@ docker compose --env-file .env.docker -f infra/docker/compose.full.yml stop
 
 `stop` giữ dữ liệu. Không dùng `down -v` như một bước sửa lỗi mặc định; không sửa/xóa version Alembic hoặc volume để bỏ qua migration.
 
-## 5. Phiên local tiếp nhận bàn giao Huy (12/12/2026)
+## 5. Phiên local đã thử API thật (12/12/2026)
 
-Máy hiện có Docker demo cũ ở 3000/8000 (health version `1.0.0-demo`). Phiên code workspace mới dùng **http://127.0.0.1:3001**, API **8001** (`0.9.0`), database riêng `edumind_integration_local` trên PostgreSQL local. Database mới đã migrate đến `0015_community_library`; không migrate hoặc xóa DB demo cũ ở revision `0005_quiz_bkt`.
+Mã nguồn hiện ở `E:\project\EduMind_AI-main`. Web **http://127.0.0.1:3001**, API **8001** (`0.9.0`). Docker demo cũ ở 3000/8000 và database `edumind_db` giữ nguyên, **chưa rebuild sang mã nguồn này**. `backend/.env` dùng database riêng `edumind_integration_local`, migration `0015_community_library`. Key/JWT/storage không được in log hoặc đưa vào Git.
 
-Build frontend cho phiên này dùng `NEXT_PUBLIC_API_BASE_URL=/api/v1` và `BACKEND_INTERNAL_URL=http://127.0.0.1:8001`. Muốn dựng lại thủ công, trỏ `DATABASE_URL` của terminal API đến DB local riêng, chạy Alembic head rồi `uvicorn app.main:app --host 127.0.0.1 --port 8001`. Trong terminal frontend đặt hai biến trên, chạy `npm.cmd run build`, sau đó `npm.cmd run start -- --port 3001`. Không thay `backend/.env`, `frontend/.env.local` hoặc `.env.docker` để xem phiên này.
+API thật đã được thử qua upload PDF tự biên soạn, preparation, retrieval, hỏi đáp, học liệu, Quiz/BKT, góp ý và cộng đồng. Kết quả/giới hạn chính xác ở [06](06_KIEM_THU_VA_XU_LY_SU_CO.md) và [báo cáo JSON](../output/reports/EduMind_Live_API_Test_2026-12-12.json). PDF 2 trang ở [output/pdf](../output/pdf/EduMind_AI_Tai_lieu_test_CSDL.pdf). Không dùng kết quả này thay cho benchmark/gold/release approval.
 
-Đây là DB phát triển riêng, không sao chép tài khoản/tài liệu từ demo. Có thể đăng ký tài khoản mới qua giao diện. Model/key AI hiện chưa cấu hình (`disabled`), V2 flags tắt; phiên này chứng minh web/auth/PDF/quality/provenance, không chứng minh AI inference hoặc benchmark chất lượng thật. Không bật fixture mode rồi gọi đó là model thật.
+Cấu hình **local đang chạy** (mẫu checkout khác vẫn cần tự điền key, DATABASE_URL và JWT_SECRET_KEY):
 
-Tiến trình chạy nền và log của phiên hiện tại ghi ở `tmp/current-local/{backend,frontend}.json` và `*.log`. Đây là artifact cục bộ bị ignore; không đảm bảo có ở checkout khác. Bản Docker demo đang chạy được giữ nguyên.
+```dotenv
+LLM_MODE="real_model"
+LLM_MODEL="gpt-4o-mini-2024-07-18"
+LEARNING_LLM_MODEL="gpt-4o-mini-2024-07-18"
+REVIEW_LLM_MODEL="gpt-4o-mini-2024-07-18"
+LLM_FAST_MODEL="gpt-4o-mini-2024-07-18"
+QUALITY_SEMANTIC_REVIEW_ENABLED=true
+AI_PIPELINE_V2_ENABLED=true
+AI_V2_QUEUE_ENABLED=true
+AI_V2_PREPARATION_ENABLED=true
+AI_V2_GENERATION_ENABLED=true
+AI_V2_QA_ENABLED=true
+AI_V2_REDIS_URL=""
+EMBEDDING_MODE="real_model"
+BGE_MODEL_PATH="E:/project/EduMind_AI-main/models/bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
+BGE_MODEL_REVISION="5617a9f61b028005a4858fdac845db406aefb181"
+BGE_DEVICE="cpu"
+QA_RERANKER_MODEL_PATH="E:/project/EduMind_AI-main/models/qa-reranker/snapshots/1427fd652930e4ba29e8149678df786c240d8825"
+QA_RERANKER_REVISION="1427fd652930e4ba29e8149678df786c240d8825"
+QA_RERANKER_DEVICE="cpu"
+QA_CPU_THREADS=2
+```
+
+Model được ghim theo **snapshot API thực trả về**. Alias `gpt-4o-mini` trả metadata snapshot khác chuỗi, có thể gây `Extraction lineage mismatch` khi preparation Core so sánh tuyệt đối. Không sửa guard hoặc ghi giả metadata để bỏ qua. `.env.docker` đã đồng bộ bốn model settings; Docker muốn dùng code/config mới phải build/recreate theo mục 4, đối chiếu mount weights ở đường dẫn repo mới và flag riêng của môi trường đó.
+
+Đã cài extra `ai_core[embedding]`; weights BGE/reranker có sẵn tại máy, không tải thêm weights, reranker được đối chiếu manifest/hash. CORS có localhost/127.0.0.1 cả 3000/3001. Redis local để trống, PostgreSQL polling/lease/heartbeat vẫn hoạt động. Embedding thật cần CPU/RAM cho từng process tải model; cấu hình này dùng CPU hai luồng. Không chuyển sang fixture để giả kết quả thật.
+
+Sau khi sửa `.env`, khởi động lại **API và V2 worker**. Worker thử nghiệm cũ ép key rỗng đã được thay bằng worker đọc key hiện hành. Xác minh PID/command line trước khi dừng tiến trình; `tmp/current-local/{backend,v2,pdf,frontend}.json` và `*.log` là artifact cục bộ bị ignore, không dùng PID cũ ở phiên khác. Hướng dẫn khởi chạy chuẩn ở mục 3; API phiên này thêm `--port 8001`.
+
+Từ `backend/`, kiểm tra cấu hình không gọi thêm provider:
+
+```powershell
+..\.venv\Scripts\python.exe -m scripts.check_openai_ready
+```
+
+CLI hiện **exit 0 / ready=true**, database hiện hành, key có mặt, PDF/V2 worker online. Phạm vi CLI là cấu hình preparation/generation không phải QA; QA được kiểm riêng bằng heartbeat/reranker và hai job thật. Readiness không đảm bảo mọi nội dung được Quality Gate chấp nhận.
+
+Frontend build dùng `NEXT_PUBLIC_API_BASE_URL=/api/v1`, `BACKEND_INTERNAL_URL=http://127.0.0.1:8001`; chạy `npm.cmd run start -- --port 3001`. Khi chuyển thư mục repo, cài lại editable packages theo đường dẫn mới. Giữ secrets ngoài frontend/Git.
+
+Theo [lịch deprecation OpenAI](https://developers.openai.com/api/docs/deprecations), GPT-4o mini và GPT-4.1 mini có lịch ngừng ngày **14/01/2027**. Chọn model kế nhiệm được tài khoản hỗ trợ, kiểm tra Structured Outputs và chốt requested/resolved lineage trước khi đổi model. Không tự suy diễn tên model mới.
