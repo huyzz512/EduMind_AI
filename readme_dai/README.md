@@ -14,6 +14,7 @@ Tài liệu phần **Phạm Quốc Đại — Full-stack / Product & Integration
 | [05 · Tối ưu LLM](05_TOI_UU_LLM.md) | Budget, dedupe, compact references, cache, routing, telemetry | Kiểm soát ngữ cảnh và chi phí |
 | [06 · Kiểm thử và xử lý sự cố](06_KIEM_THU_VA_XU_LY_SU_CO.md) | Lệnh test, tiêu chí nghiệm thu, chẩn đoán lỗi | Kiểm tra trước bàn giao |
 | [07 · Bàn giao Huy](07_BAN_GIAO_HUY.md) | Prompt trao đổi và đầu ra cần từ Data & AI Lead | Phối hợp phần AI/research |
+| [08 · Prompt PDF kiểm thử](08_PROMPT_PDF_KIEM_THU.md) | Đặc tả nguồn nhiều chương, relation, Unicode và bảng tham chiếu riêng | Tạo corpus test mới |
 
 ## Quy ước tài liệu
 

@@ -50,7 +50,14 @@ test('feedback uses server versions, cancellation, native modal and idempotent r
 test('particles remain CSS-only and disappear under reduced motion; heatmap links to exact Reader page',()=>{
   const css=source('app/globals.css');
   assert.ok(css.includes('edm-data-flow-x'));assert.ok(css.includes('edm-milestone 300ms'));
-  assert.match(css, /prefers-reduced-motion:reduce[^}]+edm-data-connector/s);
+  const postcss=createRequire(import.meta.url)('postcss');
+  const reduced=[];
+  postcss.parse(css).walkAtRules('media',rule=>{
+    if (/^\(prefers-reduced-motion:\s*reduce\)$/.test(rule.params)) reduced.push(rule);
+  });
+  assert.equal(reduced.length,1,'One consolidated reduced-motion policy');
+  const particleRule=reduced[0].nodes.find(rule=>rule.type==='rule' && rule.selector.includes('.edm-data-connector i'));
+  assert.ok(particleRule?.nodes.some(declaration=>declaration.prop==='display' && declaration.value==='none' && declaration.important));
   assert.doesNotMatch(source('components/pipeline-stepper.tsx'),/Math.random|setInterval/);
   assert.ok(source('components/page-quality-heatmap.tsx').includes('?page=${selected}'));
 });

@@ -14,6 +14,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [passwordUpdated,setPasswordUpdated]=useState(false);
+  useEffect(()=>{setPasswordUpdated(new URLSearchParams(window.location.search).get("password")==="updated");},[]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { if (token) router.replace("/documents"); }, [router, token]);
@@ -41,6 +43,7 @@ export default function LoginPage() {
       </div>
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:py-16">
         <div className="mb-9"><p className="section-eyebrow">Rất vui được gặp lại</p><h1 className="mt-3 text-3xl font-bold text-fg sm:text-4xl">Đăng nhập</h1><p className="mt-3 text-sm leading-6 text-muted">Nhập thông tin tài khoản để tiếp tục hành trình học tập.</p></div>
+        {passwordUpdated&&<p role="status" className="soft-note mb-4 text-success">Đã đổi mật khẩu và thu hồi các phiên cũ. Hãy đăng nhập bằng mật khẩu mới.</p>}
         <form onSubmit={handleSubmit} className="space-y-5">
           <ErrorMessage message={error}/>
           <div><label htmlFor="email" className="input-label">Địa chỉ email</label><input id="email" className="input-field" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="tenban@example.com" /></div>

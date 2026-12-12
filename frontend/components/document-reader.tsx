@@ -213,6 +213,7 @@ export function DocumentReader({ documentId, pages, chunks = [], pageCount, targ
         </div>
     <div ref={wrapRef} className="reader-workspace flex flex-col lg:flex-row" style={{ "--reader-width": collapsed ? "100%" : `${split}%` } as CSSProperties}>
       <div className="reader-pane min-w-0 bg-surface-2/70 dark:bg-slate-950">
+          {!showText&&<p className="rounded-lg bg-surface-2 px-3 py-2 text-xs leading-6 text-muted">Để bôi đen hỏi AI hoặc tô sáng trích dẫn chính xác, chọn <button type="button" className="font-semibold text-primary underline" onClick={()=>setShowText(true)}>Đọc văn bản</button>. PDF gốc được trình duyệt hiển thị.</p>}
         <div className="reader-paper flex min-h-[480px] w-full min-w-0 items-stretch justify-center overflow-auto p-2 sm:p-3 lg:h-[min(82dvh,940px)]">
           {!showText && pdfUrl ? <iframe key={`${page}-${fitWidth ? "fit" : zoom}-${pdfUrl}`} src={`${pdfUrl}#page=${page}&${fitWidth ? "view=FitH" : `zoom=${zoom}`}&toolbar=0`} title="Trình đọc tài liệu PDF" className="edm-pdf-frame block h-[min(78dvh,900px)] min-h-[560px] w-full min-w-0 rounded-xl border border-line bg-white lg:h-full"/> :
             !showText && !pdfError ? <LoadingSkeleton label="Đang tải bản PDF..." className="min-h-60 w-full self-center"/> :

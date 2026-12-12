@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { UiIcon } from "@/components/ui-icon";
 import { useAuth } from "@/components/auth-provider";
 import { StudyDialog } from "@/components/study-dialog";
 import { api, ApiError } from "@/lib/api";
@@ -8,7 +9,7 @@ import type { CommunityOptions } from "@/lib/types";
 
 export function CommunityPublish({ documentId }: { documentId: string }) {
   const [open, setOpen] = useState(false);
-  return <><button type="button" className="btn-secondary text-xs" onClick={() => setOpen(true)}>Chia sẻ học liệu</button>{open && <PublishForm documentId={documentId} close={() => setOpen(false)}/>}</>;
+  return <><button type="button" className="btn-secondary text-xs" onClick={() => setOpen(true)} aria-label="Chia sẻ học liệu" title="Chia sẻ học liệu"><UiIcon name="share" size={16}/><span className="sr-only sm:not-sr-only">Chia sẻ học liệu</span></button>{open && <PublishForm documentId={documentId} close={() => setOpen(false)}/>}</>;
 }
 
 function PublishForm({ documentId, close }: { documentId: string; close: () => void }) {

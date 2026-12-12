@@ -19,7 +19,7 @@ import { groupQuizQuestions, groupedSelection } from "@/lib/quiz-display";
 import { isTypingTarget } from "@/lib/study-shortcuts";
 import { useSearchParams } from "next/navigation";
 import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
-import { aiTopicRequest, buildTopicSuggestions, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
+import { aiTopicRequest, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
 import { formatDateTime, formatPercent, masteryLevelLabel, quizStatusLabel, readableConceptLabel, reasonsForUser } from "@/lib/vi-labels";
 import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommendation } from "@/lib/types";
 
@@ -135,26 +135,22 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
 
   useEffect(() => {
     if (!token) return;
-    let cancelled = false;
+    const controller = new AbortController();
     setTopicOptions([]);
     setTopic("");
     setQuery("");
     setTopicNote("");
     setLoadingTopics(true);
-    void Promise.all([
-      api.getDocument(token, documentId),
-      api.getChunks(token, documentId),
-      api.listLearning(token, documentId),
-    ]).then(([doc, chunks, artifacts]) => {
-      if (cancelled) return;
-      setTopicOptions(buildTopicSuggestions(doc.original_filename, chunks, artifacts));
+    void api.documentTopics(token, documentId, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setTopicOptions(mergeTopicSuggestions(result.topics));
       if (focusTopic) { setTopic(focusTopic); setQuery(topicQuestion("mcq", focusTopic)); }
     }).catch((e: unknown) => {
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
       if (e instanceof ApiError && e.status === 401) signOut();
       else setTopicNote("Không tải được gợi ý chủ đề. Bạn vẫn có thể nhập thủ công.");
-    }).finally(() => { if (!cancelled) setLoadingTopics(false); });
-    return () => { cancelled = true; };
+    }).finally(() => { if (!controller.signal.aborted) setLoadingTopics(false); });
+    return () => controller.abort();
   }, [token, documentId, signOut, focusTopic]);
 
   useEffect(() => {

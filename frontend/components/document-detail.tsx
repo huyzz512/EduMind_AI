@@ -9,6 +9,7 @@ import { AuthGuard } from "@/components/auth-guard";
 import { useAuth } from "@/components/auth-provider";
 import { ErrorMessage } from "@/components/error-message";
 import { DocumentReader } from "@/components/document-reader";
+import { DocumentMindmap } from "@/components/document-mindmap-overview";
 import { DocumentLearning } from "@/components/document-learning";
 import { DocumentFlashcardDeck } from "@/components/document-flashcard-deck";
 import { DocumentQuiz } from "@/components/document-quiz";
@@ -121,9 +122,9 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
           <Link href="/documents" aria-label="Trở về thư viện" className="edm-workspace-return btn-quiet shrink-0 !px-2 text-xs"><UiIcon name="arrow-left" size={15}/><span className="hidden sm:inline">Thư viện</span></Link>
           <div className="edm-document-overview min-w-0 flex-1"><h1 className="truncate text-sm font-bold" title={document?.original_filename}>{document?.original_filename ?? "Tài liệu"}</h1><p className="text-xs text-muted">{document?.page_count ?? "—"} trang • {chunks.length} đoạn</p></div>
           <div className="edm-document-status"><StatusBadge status={job?.status ?? document?.status ?? "unknown"}/></div>
-          <button type="button" className="btn-secondary edm-compact-button" disabled={loading} onClick={() => { setLoading(true); void refresh(); }} aria-label="Làm mới tài liệu"><UiIcon name="refresh" size={15}/><span className="hidden sm:inline">Làm mới</span></button>
+          <button type="button" className="btn-secondary edm-compact-button edm-document-refresh" disabled={loading} onClick={() => { setLoading(true); void refresh(); }} aria-label="Làm mới tài liệu"><UiIcon name="refresh" size={15}/><span className="hidden sm:inline">Làm mới</span></button>
           <div className="edm-document-actions"><CommunityPublish documentId={documentId}/></div>
-          <button type="button" className="btn-secondary edm-compact-button" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>Chế độ tập trung (Focus Mode)</button>
+          <button type="button" className="btn-secondary edm-compact-button edm-document-focus" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)} aria-label="Chế độ tập trung (Focus Mode)" title="Chế độ tập trung"><UiIcon name="focus" size={16}/><span className="sr-only sm:not-sr-only">Chế độ tập trung</span></button>
         </div>
       <MotionNav pillId="doc-tab-pill" aria-label="Các trang chức năng của tài liệu" className="edm-doc-tabs" role="navigation">
         {sections.map(item => <Link key={item.id} href={sectionLink(documentId,item.id)} aria-current={section===item.id?"page":undefined}
@@ -153,7 +154,7 @@ function DetailContent({ documentId, jobId, section }: { documentId: string; job
       {section === "reader" && <DocumentReader documentId={documentId} pages={pages} chunks={chunks} pageCount={document?.page_count ?? null}/>}
       {section === "summary" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="summary"/>}
       {section === "flashcards" && <DocumentFlashcardDeck documentId={documentId} hasChunks={chunks.length > 0}/> }
-      {section === "mindmap" && <DocumentLearning documentId={documentId} hasChunks={chunks.length > 0} fixedKind="mindmap"/>}
+      {section === "mindmap" && <DocumentMindmap documentId={documentId} hasChunks={chunks.length > 0}/>}
       {section === "quiz" && <DocumentQuiz documentId={documentId} hasChunks={chunks.length > 0}/>}
       {section === "ai-v2" && <DocumentV2Lab documentId={documentId}/>}
       {section === "quality" && <DocumentQuality report={qualityReport?.document_id===documentId ? qualityReport : null} documentId={documentId} document={document} pages={pages} chunks={chunks} artifacts={qualityArtifacts} loading={qualityLoading || loading} error={qualityError || error} refresh={() => { void refresh(); void refreshQuality(); }} />}

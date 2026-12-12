@@ -275,3 +275,17 @@ export type CommunityDetail = CommunitySummary & { flashcards: { id: string; fro
   questions: { id: string; question_text: string; topic: string; options: { option_id: string; text: string }[] }[] };
 export type CommunityOptions = { publication: CommunitySummary | null; stale: boolean; eligible: { id: string; artifact_type: string; topic: string }[] };
 export type CommunityGrade = { score_percent: number; answers: { id: string; is_correct: boolean; correct_option_id: string; explanation: string }[] };
+
+
+export type DocumentMindmapOverview = {
+  document_id:string; title:string; page_count:number; kind:"document_outline";
+  status:"ready"|"outline_only"|"insufficient_data"; message:string;
+  nodes:{id:string;label:string;kind:string;page:number|null;chunk_id:string|null}[];
+  edges:{source:string;target:string;kind:"contains"}[];
+  knowledge_map:{payload:MindmapPayload;artifact_id?:string;source_page?:number;source:string}|null;
+};
+export type AdminReviewContext = {
+  review:ContentReviewRecord; target_revision:string; document_id:string; artifact_type:string;
+  can_moderate:boolean; payload:Record<string,unknown>|null;
+  sources:{quote:string;page_from:number;page_to:number;evidence_id:string}[];
+};

@@ -41,10 +41,14 @@ test('duplicate grouping maps reordered option ids and preserves all submission 
   assert.deepEqual({...groupedSelection(groups,'one','a')},{one:'a',two:'y'});
   assert.equal(groupQuizQuestions([original,q('different','Router là gì?',[['a','Khác'],['b','Phần mềm']])]).length,2);
 });
-test('header shows a palette shortcut; mobile/library retain submit and URL synchronization',()=>{
+test('header opens recent document dropdown; mobile/library retain submit and URL synchronization',()=>{
   const shell=source('components/site-shell.tsx'),library=source('app/documents/page.tsx');
   assert.ok(shell.includes('header-mobile-search'));
-  assert.match(shell,/<kbd[^>]*>Ctrl K<\/kbd>/);
+  assert.match(shell,/searchOpen&&<div id="edm-search-results"/);
+  assert.match(shell,/aria-expanded=\{searchOpen\}/);
+  assert.match(shell,/\.slice\(0,6\),\[search,docs\]\)/);
+  assert.doesNotMatch(shell,/<kbd[^>]*>Ctrl K<\/kbd>/);
+  assert.doesNotMatch(shell,/paletteInitialMode|Ctrl hoặc Cmd K|⌘\/Ctrl K/);
   assert.doesNotMatch(shell,/edm-search-submit/);
   assert.match(shell,/header-icon-btn lg:hidden" aria-label="Mở tìm kiếm nhanh/);
   assert.match(shell,/<button className="btn-primary" type="submit" aria-label="Tìm kiếm"/);

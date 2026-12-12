@@ -35,7 +35,8 @@ test('document workspace routes remain authenticated and separate features', () 
   assert.match(code, /fixedKind="summary"/);
   assert.match(code, /<DocumentFlashcardDeck/);
   assert.ok(source("components/document-flashcard-deck.tsx").includes("item.status === \"accepted\""));
-  assert.match(code, /fixedKind="mindmap"/);
+  assert.match(code, /<DocumentMindmap/);
+  assert.match(source("components/document-mindmap-overview.tsx"), /fixedKind="mindmap"/);
 });
 
 test('key points hide fragmented headings and malformed PDF snippets', () => {

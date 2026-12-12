@@ -38,8 +38,7 @@ class Settings(BaseSettings):
     auth_rate_limit_redis_url: str | None = None
     slow_request_ms: int = Field(default=1500, ge=100, le=120000)
     cors_origins: list[str] = Field(default_factory=lambda: [
-        "http://localhost:3000", "http://127.0.0.1:3000",
-        "http://localhost:3001", "http://127.0.0.1:3001"
+        "http://localhost:3000", "http://127.0.0.1:3000"
     ])
 
     # Không có mặc định: cần tự cấu hình DB, tránh kết nối nhầm cơ sở dữ liệu.
@@ -59,6 +58,13 @@ class Settings(BaseSettings):
     pdf_background_tasks_enabled: bool = True
     pdf_lease_seconds: int = Field(default=120, ge=30, le=3600)
     pdf_poll_seconds: float = Field(default=2.0, ge=0.2, le=30)
+
+    @field_validator("upload_dir", mode="before")
+    @classmethod
+    def resolve_upload_root(cls, value):
+        # The same .env is read by API, workers and root-level tools.
+        path = Path(value)
+        return path if path.is_absolute() else (BACKEND_DIR.parent / path).resolve()
 
     # Step 7: explicit mode. Fixture hashing is NOT semantic AI.
     embedding_mode: Literal["disabled", "fixture_test", "real_model"] = "disabled"

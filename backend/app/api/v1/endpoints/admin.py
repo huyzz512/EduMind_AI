@@ -33,7 +33,9 @@ def pending_reviews(_admin: Annotated[User, Depends(require_admin)],
 @router.get("/content-reviews/{review_id}")
 def review_context(review_id: str, _admin: Annotated[User, Depends(require_admin)],
                     db: Annotated[Session, Depends(get_db)]) -> dict:
-    return moderation_context(db, review_id)
+    result = moderation_context(db, review_id)
+    row = db.get(ContentReview, review_id)
+    return {**result, "can_moderate": row.reporter_id != _admin.id}
 
 
 @router.post("/content-reviews/{review_id}/decision")

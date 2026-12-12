@@ -51,3 +51,27 @@ Gửi Huy phần bổ sung sau cùng prompt chính:
 > 3. **Model alias và snapshot trong lineage.** OpenAI nhận `gpt-4o-mini`, trả metadata `gpt-4o-mini-2024-07-18`; `KnowledgeUnit.extraction_model` dùng resolved model trong khi `PreparationIdentity` dùng alias. Strict contract ném `Extraction lineage mismatch`. Đại đã khắc phục cấu hình local/Docker bằng pin snapshot thật, giữ nguyên guard và ghi nhận đúng telemetry. Huy đề xuất cách biểu diễn requested/resolved identity tương thích để alias không gây crash, không ghi giả model trong metadata hay nới lineage. Chưa thay schema khi chưa chốt contract.
 
 Đầu ra cần có test offline tái hiện cả ba vấn đề và hướng dẫn paid smoke có giới hạn; không tự gọi thêm API hoặc thay đổi phục vụ mặc định. Response/debug cục bộ có thể chứa câu trả lời nên không đưa toàn bộ artifact riêng tư lên Git; chỉ chia sẻ fixture tự biên soạn được cho phép và metadata đã lọc.
+
+## Đối chiếu mới trên đúng tài khoản Đại — 12/12/2026
+
+Đã chạy lại bằng tài khoản admin được người dùng chỉ định và PDF đã có: document `6785a3984676486f817630f555f3a074`, 2 trang, SHA256 như trên. Không sửa file trong `ai_core/`. Báo cáo gọn đợt này: `output/reports/EduMind_Web_Review_2026-12-12.json`; chi tiết job private ở `tmp/review-audit/live-functions.json`.
+
+| Ca thật | Kết quả | Yêu cầu Huy |
+| --- | --- | --- |
+| Preparation `7013fdd3b88e4fb29d7e9fa6999f28c2` | completed, 8.16s | Giữ provenance, kiểm tra relation extraction |
+| Flashcard `6577947b501447e8983da04df3977c6f` | accepted1, 10.28s | Không cần nới gate |
+| MCQ `cc2ddc3daa7a498588b61751fba6f33a` | accepted1, 8.12s; server chấm100%, submit lặp idempotent | Không có key/explanation trước submit |
+| Summary `9f42731db1444e4d810864aa34075689` | accepted1, 12.17s | `duplicate_claim_id` ở lần trước là lỗi phụ thuộc ID LLM, chưa được vá; cần replay offline xác định với hai chương cùng `c1` |
+| Mindmap `ed610d0a4d644f99bb89342a6f516bab` | failed `no_explicit_relations`, 2.11s | Vẫn tái hiện dù nguồn có câu quan hệ; không ép backend tự tạo semantic edge |
+| V1 Flashcard/MCQ | đều needs_review, DQS null, payload không public | Semantic review completed nhưng thiếu consistency/grounding; warnings components_not_evaluated, answer_content_grounding_rubric, acceptance_thresholds_not_calibrated. Đánh giá coverage/rubric, không điền điểm giả |
+
+**Bổ sung vào prompt gửi Huy:**
+
+- Viết fixture tái hiện summary collision độc lập sự ngẫu nhiên của OpenAI; namespace claim ID và mọi cross-reference đồng bộ trước reduce. Một lần summary thành công không chứng minh đã hết lỗi.
+- Với PDF CSDL trên, xác minh extractor sinh relation có subject/object canonical và evidence đầy đủ từ câu “Khóa ngoại tham chiếu Khóa chính”. Bàn giao counts definition/fact/relation, reason không nhận relation, accepted/rejected và test end-to-end. Thiếu relation phải trả trạng thái rõ ràng; không tự tạo quan hệ từ đồng xuất hiện.
+- Chốt requested/resolved model identity. Snapshot pin chỉ là workaround cấu hình. Lập kế hoạch chuyển model trước **14/01/2027**, kiểm tra tài khoản truy cập/Structured Outputs/lineage/chi phí trước rollout. Nguồn lịch ngừng: [OpenAI Deprecations](https://developers.openai.com/api/docs/deprecations).
+- OCR/ToUnicode/CER/formula evaluator, sense disambiguation, Socratic/distractor rubric và human gold 10–30 PDF vẫn chưa có nghiệm thu nghiên cứu. Tách rõ confidence từ engine với tính nguyên vẹn ký tự; thiếu phép đo trả null. Guidance có evidence, chống lộ đáp án trước submit, giải thích riêng từng distractor sau chấm. Không coi 3 câu dẫn tĩnh của client là AI guidance đã đánh giá.
+- V1 cần làm rõ thành phần consistency/grounding chưa được chấm dù semantic review completed, yêu cầu thêm gì từ adapter backend và corpus/rubric nào để đánh giá. Chưa đo giữ needs_review, không đổi ngưỡng hay gán DQS.
+- Bàn giao code/test/fixture có version và bảng đã làm/chưa đo/phụ thuộc; human annotation phải có annotator/rubric/revision đúng prediction. Tập PDF 2 trang chỉ đủ smoke, không thay benchmark hoặc hiệu chỉnh BKT.
+
+**Đại đã xử lý:** tổng quan bố cục mở ngay và phân biệt knowledge-map accepted; topic từ nguồn; Dagre layout; Admin review UI; account/password; compact report; DB/env/pricing; responsive/semantic colors/GPU. Các đề xuất PDF.js, SSE, cloud notes/SM-2 vẫn là backlog Product của Đại (xem 04), không chuyển toàn bộ trách nhiệm cho Huy. Huy chỉ cần phối hợp contract phần AI liên quan. Không gửi key, mật khẩu hay raw response riêng tư kèm prompt.

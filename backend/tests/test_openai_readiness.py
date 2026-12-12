@@ -28,11 +28,11 @@ def test_real_vectors_still_require_a_pinned_revision():
         preparation_embedding_revision(Settings(_env_file=None, embedding_mode="real_model"))
 
 
-def test_openai_defaults_and_cors_include_both_dev_ports():
+def test_openai_defaults_and_cors_use_the_single_browser_origin():
     settings = Settings(_env_file=None)
     assert settings.llm_model == settings.review_llm_model == "gpt-4o-mini"
     assert settings.extraction_model == "gpt-4o-mini"
-    assert {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (3000, 3001)} <= set(settings.cors_origins)
+    assert {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1") for port in (3000,)} == set(settings.cors_origins)
     override = Settings(_env_file=None, llm_model="gpt-4.1-mini", learning_llm_model="custom-generation", llm_fast_model="custom-fast", review_llm_model="custom-review")
     assert override.extraction_model == "custom-fast"
     assert override.learning_llm_model == "custom-generation" and override.review_llm_model == "custom-review"

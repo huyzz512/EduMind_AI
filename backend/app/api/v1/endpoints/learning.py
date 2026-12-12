@@ -12,7 +12,8 @@ from app.schemas.learning import GenerateLearningRequest, LearningArtifactRespon
 from app.services.learning import owned_processed_document, run_generation, to_public_response
 from app.services.provider_usage import request_usage_scope
 from app.services.learning_sources import artifact_sources
-from app.services.text_display import useful_topic
+from app.services.document_topics import source_topics
+from app.services.mindmap_overview import document_overview
 from app.schemas.content_review import ReviewProposal, TargetType
 from app.services.content_review import resolve_target, review_history, propose
 
@@ -36,17 +37,20 @@ def report_content(document_id: str, data: ReviewProposal,
 def topic_suggestions(document_id: str, user: Annotated[User, Depends(get_current_user)],
                       db: Annotated[Session, Depends(get_db)]) -> dict:
     document = owned_processed_document(db, user.id, document_id)
-    headings = db.scalars(select(SourceChunk.heading).where(SourceChunk.document_id == document.id)
-                         .order_by(SourceChunk.chunk_index).limit(200)).all()
-    topics = db.scalars(select(LearningArtifact.topic).where(
-        LearningArtifact.document_id == document.id, LearningArtifact.validation_status == "accepted")
-        .order_by(LearningArtifact.created_at.desc()).limit(50)).all()
-    found = {}
-    for raw in [*headings, *topics, document.original_filename.removesuffix(".pdf")]:
-        value = useful_topic(raw or "")
-        if value:
-            found.setdefault(value.casefold(), value)
-    return {"topics": list(found.values())[:12]}
+    chunks = db.scalars(select(SourceChunk).where(SourceChunk.document_id == document.id)
+        .order_by(SourceChunk.chunk_index).limit(500)).all()
+    topics = db.scalars(select(LearningArtifact.topic).where(LearningArtifact.document_id == document.id,
+        LearningArtifact.validation_status == "accepted").order_by(LearningArtifact.created_at.desc()).limit(30)).all()
+    return {"topics": [item["label"] for item in source_topics(document.original_filename, chunks, topics)]}
+
+
+@router.get("/documents/{document_id}/mindmap-overview")
+def mindmap_overview(document_id: str, user: Annotated[User, Depends(get_current_user)],
+                     db: Annotated[Session, Depends(get_db)]) -> dict:
+    document = db.scalar(select(Document).where(Document.id == document_id, Document.owner_id == user.id))
+    if document is None:
+        raise HTTPException(404, "Document not found")
+    return document_overview(db, document)
 
 
 @router.get("/documents/{document_id}/artifacts/{artifact_id}/sources")

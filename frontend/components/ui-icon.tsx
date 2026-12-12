@@ -4,7 +4,7 @@ import {
   ArrowRight, ArrowLeft, LogOut, Check, Clock, RefreshCw, Lock, Brain, Zap,
   Bookmark, GraduationCap, Play, ChevronRight, ChevronDown, ShieldCheck, Info,
   Menu, X, User, LayoutGrid, Calendar, Award, Lightbulb, List, House, Sun, Moon,
-  MoonStar, Bell,
+  MoonStar, Bell, Focus, Share2,
 } from "lucide-react";
 
 const icons = {
@@ -16,7 +16,7 @@ const icons = {
   "chevron-down": ChevronDown, shield: ShieldCheck, info: Info, menu: Menu,
   x: X, user: User, grid: LayoutGrid, calendar: Calendar, award: Award,
   lightbulb: Lightbulb, list: List, home: House, sun: Sun, moon: Moon,
-  "moon-star": MoonStar, bell: Bell,
+  "moon-star": MoonStar, bell: Bell, focus: Focus, share: Share2,
 };
 export type UiIconName = keyof typeof icons;
 

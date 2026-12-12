@@ -24,8 +24,8 @@ class DeploymentContractTests(unittest.TestCase):
         for expected in (
             "postgres:", "migrate:", "backend:", "frontend:",
             "service_healthy", "service_completed_successfully",
-            "postgres_data:", "uploads_data:",
-            "127.0.0.1:3000:3000", "127.0.0.1:8000:8000",
+            "postgres_data:", "../../backend/uploads:/app/backend/uploads",
+            "127.0.0.1:3000:3000", "127.0.0.1:8000:8000", "127.0.0.1:5433:5432",
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)

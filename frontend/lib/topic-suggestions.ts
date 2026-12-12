@@ -18,6 +18,9 @@ export function cleanTopic(raw: string): string {
 function isUsefulTopic(value: string): boolean {
   if (/[\uE000-\uF8FF\uFFFD▯□■]/u.test(value)) return false;
   const topic = cleanTopic(value);
+  if (/^(?:nguồn|source|tác giả|author|trang|page)\s*[:\d]/iu.test(topic) || /^edumind ai\s*\//iu.test(topic) || /edumind.*(?:kiểm thử|tài liệu|test)/iu.test(topic)) return false;
+  if (/^(?:khái niệm (?:nguồn|đích)|quan hệ\s*:)/iu.test(topic)) return false;
+  if (topic.split(/\s+/).length>13) return false;
   if (topic.length < 3 || topic.length > 120) return false;
   if (!/[\p{L}]/u.test(topic)) return false;
   if ((topic.match(/\p{L}/gu)?.length ?? 0) < 3) return false;
@@ -35,7 +38,7 @@ export function mergeTopicSuggestions(...groups: ReadonlyArray<readonly string[]
     for (const raw of group) {
       const value = cleanTopic(raw);
       if (!isUsefulTopic(value)) continue;
-      const key = value.toLocaleLowerCase("vi-VN");
+      const key = value.normalize("NFC").toLocaleLowerCase("vi-VN");
       if (seen.has(key)) continue;
       seen.add(key);
       result.push(value);
@@ -50,21 +53,17 @@ export function buildTopicSuggestions(
   chunks: readonly DocumentChunk[],
   artifacts: readonly LearningArtifact[] = [],
 ): string[] {
-  // Prefer source headings, then previously used topics, then PDF title.
-  const headings = chunks.map((chunk) => chunk.heading ?? "");
-  const priorTopics = artifacts.map((artifact) => artifact.topic);
-  const title = cleanTopic(filename);
-  const firstLines: string[] = [];
-
-  for (const chunk of chunks.slice(0, 14)) {
-    const lines = chunk.text.split(/\r?\n/).map(cleanTopic);
-    const headingLike = lines.find((line) =>
-      isUsefulTopic(line) && line.length <= 90 && !/[.!?;:]$/.test(line)
-    );
-    if (headingLike) firstLines.push(headingLike);
+  const headings = chunks.map(chunk=>chunk.heading??"");
+  const definitionSubjects:string[]=[];const sourceLines:string[]=[];
+  for(const chunk of chunks.slice(0,80)) {
+    for(const raw of chunk.text.split(/\r?\n/)) {
+      const line=cleanTopic(raw);
+      if(isUsefulTopic(line)&&line.length<=90&&!/[.!?;:]$/.test(line)&&! /\b(?:là|ví dụ|cụ thể)\b/iu.test(line))sourceLines.push(line);
+    }
+    for(const match of chunk.text.matchAll(/(?:^|[.!?\n])\s*([A-ZÀ-ỸĐ][\wÀ-ỹ -]{2,55}?)\s+(?:là|được định nghĩa là)\b/gu))definitionSubjects.push(match[1]);
   }
-
-  return mergeTopicSuggestions(headings, priorTopics, firstLines, title ? [title] : []);
+  const candidates=mergeTopicSuggestions(definitionSubjects,headings,sourceLines,artifacts.filter(item=>item.status==="accepted").map(item=>item.topic));
+  return candidates.length?candidates.slice(0,12):mergeTopicSuggestions([cleanTopic(filename)]).slice(0,12);
 }
 
 /**

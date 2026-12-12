@@ -37,7 +37,7 @@ Ví dụ URL theo cấu trúc, phải thay placeholder trước khi dùng:
 DATABASE_URL=postgresql+psycopg://<user>:<password>@127.0.0.1:<port>/<database>
 ```
 
-Local có thể dùng `infra/docker/compose.db.yml` để mở PostgreSQL ở `127.0.0.1:5433`; file này dành cho phát triển, có thông tin đăng nhập demo trong cấu hình. Stack full ở mục 4 dùng mạng/volume riêng, không tự trỏ cùng DB đó.
+Local và Docker full dùng **cùng** PostgreSQL `edumind_db`: local qua `127.0.0.1:5433`, container qua `postgres:5432`. `compose.db.yml` kế thừa cùng service, project `edumind-ai` và volume `postgres_data` của compose full. Secret PostgreSQL lấy từ `.env.docker`; điền cùng mật khẩu vào `backend/.env`, không hardcode mật khẩu trong Compose.
 
 Tạo hoặc cập nhật `frontend/.env.local` bằng trình soạn thảo:
 
@@ -97,7 +97,7 @@ V2 worker thuộc profile riêng:
 docker compose --env-file .env.docker -f infra/docker/compose.full.yml --profile v2 up -d
 ```
 
-Đổi cờ môi trường, image hoặc cấu hình cần cập nhật đúng cả API/worker. Weights ở `models/` được mount read-only; PDF dùng volume riêng. Full stack không expose cổng DB ra host.
+Đổi cờ môi trường, image hoặc cấu hình cần cập nhật đúng cả API/worker. Weights ở `models/` được mount read-only; PDF bind-mount cùng `backend/uploads`. PostgreSQL dùng chung được publish tại 127.0.0.1:5433 cho API/worker local; không có database demo thứ hai.
 
 ```powershell
 docker compose --env-file .env.docker -f infra/docker/compose.full.yml ps
@@ -107,51 +107,46 @@ docker compose --env-file .env.docker -f infra/docker/compose.full.yml stop
 
 `stop` giữ dữ liệu. Không dùng `down -v` như một bước sửa lỗi mặc định; không sửa/xóa version Alembic hoặc volume để bỏ qua migration.
 
-## 5. Phiên local đã thử API thật (12/12/2026)
+## 5. Một cổng web, một database và kho PDF dùng chung
 
-Mã nguồn hiện ở `E:\project\EduMind_AI-main`. Web **http://127.0.0.1:3001**, API **8001** (`0.9.0`). Docker demo cũ ở 3000/8000 và database `edumind_db` giữ nguyên, **chưa rebuild sang mã nguồn này**. `backend/.env` dùng database riêng `edumind_integration_local`, migration `0015_community_library`. Key/JWT/storage không được in log hoặc đưa vào Git.
+Điểm truy cập duy nhất cho người dùng: **http://127.0.0.1:3000**. Trình duyệt gọi `/api/v1`; Next proxy tới API nội bộ `127.0.0.1:8000` khi chạy local hoặc `backend:8000` trong Docker. CORS chỉ cho localhost/127.0.0.1 cổng3000. Không khởi chạy phiên riêng ở3001/8001.
 
-API thật đã được thử qua upload PDF tự biên soạn, preparation, retrieval, hỏi đáp, học liệu, Quiz/BKT, góp ý và cộng đồng. Kết quả/giới hạn chính xác ở [06](06_KIEM_THU_VA_XU_LY_SU_CO.md) và [báo cáo JSON](../output/reports/EduMind_Live_API_Test_2026-12-12.json). PDF 2 trang ở [output/pdf](../output/pdf/EduMind_AI_Tai_lieu_test_CSDL.pdf). Không dùng kết quả này thay cho benchmark/gold/release approval.
+Database chuẩn là **edumind_db** của service `edumind-ai-postgres-1`, volume hiện hữu `edumind-ai_postgres_data`. Local/API/workers/tools cùng trỏ qua `127.0.0.1:5433`; Docker dùng chính service đó qua `postgres:5432`. Bản PostgreSQL local cũ `edumind-postgres` đã dừng, dữ liệu cũ vẫn còn trong volume/sao lưu.
 
-Cấu hình **local đang chạy** (mẫu checkout khác vẫn cần tự điền key, DATABASE_URL và JWT_SECRET_KEY):
+Ngày12/12/2026 đã sao lưu ba nguồn, hợp nhất **10 tài khoản/14 tài liệu**, kiểm tra checksum của cả14 PDF. Theo lựa chọn của người dùng, tài khoản/email trùng được quy về **ID, hash mật khẩu và quyền của tài khoản Docker cổng3000**; không cộng hoặc tính lại xác suất BKT. Các identity mới còn lại và lịch sử được giữ. Migration canonical lên `0015_community_library`.
 
-```dotenv
-LLM_MODE="real_model"
-LLM_MODEL="gpt-4o-mini-2024-07-18"
-LEARNING_LLM_MODEL="gpt-4o-mini-2024-07-18"
-REVIEW_LLM_MODEL="gpt-4o-mini-2024-07-18"
-LLM_FAST_MODEL="gpt-4o-mini-2024-07-18"
-QUALITY_SEMANTIC_REVIEW_ENABLED=true
-AI_PIPELINE_V2_ENABLED=true
-AI_V2_QUEUE_ENABLED=true
-AI_V2_PREPARATION_ENABLED=true
-AI_V2_GENERATION_ENABLED=true
-AI_V2_QA_ENABLED=true
-AI_V2_REDIS_URL=""
-EMBEDDING_MODE="real_model"
-BGE_MODEL_PATH="E:/project/EduMind_AI-main/models/bge-m3/snapshots/5617a9f61b028005a4858fdac845db406aefb181"
-BGE_MODEL_REVISION="5617a9f61b028005a4858fdac845db406aefb181"
-BGE_DEVICE="cpu"
-QA_RERANKER_MODEL_PATH="E:/project/EduMind_AI-main/models/qa-reranker/snapshots/1427fd652930e4ba29e8149678df786c240d8825"
-QA_RERANKER_REVISION="1427fd652930e4ba29e8149678df786c240d8825"
-QA_RERANKER_DEVICE="cpu"
-QA_CPU_THREADS=2
-```
+Tất cả PDF được phục vụ từ **backend/uploads**: config local `UPLOAD_DIR=backend/uploads` được resolve theo repo root, không phụ thuộc terminal đang ở thư mục nào; Docker bind-mount đúng thư mục host này vào `/app/backend/uploads`. Không dùng volume upload riêng cho một phiên khác. Snapshot DB/PDF/env riêng tư trước hợp nhất nằm ở `tmp/unify-3000-backup/`; không commit hoặc xóa trước khi đối chiếu dữ liệu.
 
-Model được ghim theo **snapshot API thực trả về**. Alias `gpt-4o-mini` trả metadata snapshot khác chuỗi, có thể gây `Extraction lineage mismatch` khi preparation Core so sánh tuyệt đối. Không sửa guard hoặc ghi giả metadata để bỏ qua. `.env.docker` đã đồng bộ bốn model settings; Docker muốn dùng code/config mới phải build/recreate theo mục 4, đối chiếu mount weights ở đường dẫn repo mới và flag riêng của môi trường đó.
-
-Đã cài extra `ai_core[embedding]`; weights BGE/reranker có sẵn tại máy, không tải thêm weights, reranker được đối chiếu manifest/hash. CORS có localhost/127.0.0.1 cả 3000/3001. Redis local để trống, PostgreSQL polling/lease/heartbeat vẫn hoạt động. Embedding thật cần CPU/RAM cho từng process tải model; cấu hình này dùng CPU hai luồng. Không chuyển sang fixture để giả kết quả thật.
-
-Sau khi sửa `.env`, khởi động lại **API và V2 worker**. Worker thử nghiệm cũ ép key rỗng đã được thay bằng worker đọc key hiện hành. Xác minh PID/command line trước khi dừng tiến trình; `tmp/current-local/{backend,v2,pdf,frontend}.json` và `*.log` là artifact cục bộ bị ignore, không dùng PID cũ ở phiên khác. Hướng dẫn khởi chạy chuẩn ở mục 3; API phiên này thêm `--port 8001`.
-
-Từ `backend/`, kiểm tra cấu hình không gọi thêm provider:
+Khởi chạy local từ repo root, PowerShell:
 
 ```powershell
-..\.venv\Scripts\python.exe -m scripts.check_openai_ready
+docker compose --env-file .env.docker -f infra/docker/compose.db.yml up -d
+.\.venv\Scripts\python.exe tools/run_local.py start --build
 ```
 
-CLI hiện **exit 0 / ready=true**, database hiện hành, key có mặt, PDF/V2 worker online. Phạm vi CLI là cấu hình preparation/generation không phải QA; QA được kiểm riêng bằng heartbeat/reranker và hai job thật. Readiness không đảm bảo mọi nội dung được Quality Gate chấp nhận.
+Lệnh trên migrate database hiện hành, build đúng proxy, rồi chạy API8000, PDF worker, V2 worker và frontend3000. Key/model/flags lấy từ cùng `backend/.env`; script không sửa secret hoặc tạo database khác. Nếu chỉ khởi động lại sau sửa code/cấu hình:
 
-Frontend build dùng `NEXT_PUBLIC_API_BASE_URL=/api/v1`, `BACKEND_INTERNAL_URL=http://127.0.0.1:8001`; chạy `npm.cmd run start -- --port 3001`. Khi chuyển thư mục repo, cài lại editable packages theo đường dẫn mới. Giữ secrets ngoài frontend/Git.
+```powershell
+.\.venv\Scripts\python.exe tools/run_local.py restart --build
+.\.venv\Scripts\python.exe tools/smoke_docker.py
+```
 
-Theo [lịch deprecation OpenAI](https://developers.openai.com/api/docs/deprecations), GPT-4o mini và GPT-4.1 mini có lịch ngừng ngày **14/01/2027**. Chọn model kế nhiệm được tài khoản hỗ trợ, kiểm tra Structured Outputs và chốt requested/resolved lineage trước khi đổi model. Không tự suy diễn tên model mới.
+`status` xem trạng thái; `stop` dừng đúng PID/command line của phiên local, giữ PostgreSQL và PDF. Log ở `tmp/local-runtime/`. Chạy API/worker/frontend local hoặc Docker full luân phiên trên cùng cổng; dừng ứng dụng local trước khi dùng full Docker, giữ service PostgreSQL. Compose full cũng dùng database/host upload này; không dùng `down -v` hoặc `--remove-orphans` để giải phóng cổng.
+
+Nếu chạy từng terminal thay cho launcher: từ `backend/`, lần lượt dùng `..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`, `..\.venv\Scripts\python.exe -m app.workers.pdf`, `..\.venv\Scripts\python.exe -m app.workers.v2`; từ `frontend/` dùng `npm.cmd run dev` (3000). Dừng launcher trước để tránh trùng tiến trình.
+
+Smoke/integration kiểm tra qua cổng3000 và nguồn dữ liệu chung. Unit tests vẫn dùng fixture/transaction cô lập như hiện có để không xóa hoặc làm hỏng database người dùng; không trỏ các fixture tạo/xóa schema vào edumind_db.
+
+Cấu hình AI local thật hiện giữ model snapshot `gpt-4o-mini-2024-07-18`, BGE/reranker CPU pin revisions và semantic review theo vòng thử API trước. Khi đổi `.env`, restart cả API/V2 worker. Các hạn chế summary nhiều chương/Mindmap của Core vẫn ghi ở [07](07_BAN_GIAO_HUY.md), không sửa thuật toán hoặc ngưỡng để che lỗi. Báo cáo API trước hợp nhất ở [06](06_KIEM_THU_VA_XU_LY_SU_CO.md) là mốc lịch sử, không phải cấu hình khởi chạy hiện tại.
+
+## 6. Cấu hình đã được duyệt sau đánh giá web
+
+Đã đổi mật khẩu PostgreSQL yếu sang mật khẩu ngẫu nhiên mạnh, kiểm tra kết nối mới và cập nhật đồng bộ `backend/.env`/`.env.docker`; giữ volume và dữ liệu. OpenAI API key và JWT secret không đổi theo chỉ định. Kiểm tra cấu hình thực cho thấy JWT dài 96 ký tự và khác mật khẩu DB; đánh giá cho rằng chúng dùng chung mật khẩu không đúng với trạng thái hiện tại. Hai file env thật bị Git ignore; không chép nội dung vào báo cáo.
+
+Local có PDF worker riêng nên `PDF_BACKGROUND_TASKS_ENABLED=false`. Docker và local đồng bộ cờ V2/preparation/generation/QA/semantic review, model snapshot và revisions; đường dẫn BGE/reranker ở Docker tương ứng `/models/...`. Model không được tự download khi khởi chạy. Redis trống ở local là đường PostgreSQL polling hợp lệ; Docker dùng Redis nội bộ. Auth limiter local phù hợp một API instance; triển khai nhiều instance cần shared limiter Redis.
+
+Admin đã được cấu hình giá ước tính cho alias và snapshot GPT-4o mini: input $0.15, output $0.60, cached input $0.075 / triệu token, ngày áp dụng 12/12/2026. Đây là đơn giá Standard do operator cấu hình, không phải hóa đơn; model không có giá/usage vẫn giữ null. Đối chiếu [OpenAI Pricing](https://developers.openai.com/api/docs/models/gpt-4o-mini).
+
+Tài khoản `dai@example.com` đã nâng admin và đổi mật khẩu mạnh qua luồng xác thực, thu hồi các phiên cũ. Thông tin đăng nhập mới được lưu riêng tại `tmp/private/dai-admin-access.json`, ACL chỉ cho người dùng Windows hiện tại, bị Git ignore. Không đưa file này lên Git hoặc gửi cho người khác. Cập nhật mật khẩu đã lưu của Cốc Cốc khi đăng nhập lại; có thể tự đổi tiếp tại `/account`.
+
+Sau đổi env/code dùng `python tools/run_local.py restart --build`; URL duy nhất **http://127.0.0.1:3000**. Docker full đã kiểm tra cấu hình; kết quả chạy thật trong vòng này là app local + PostgreSQL Docker dùng chung, không nhận là đã kiểm thử image full Docker vừa build.

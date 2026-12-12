@@ -8,7 +8,7 @@ const detail = readFileSync(new URL('../components/document-detail.tsx', import.
 test('Flashcard route renders the dedicated card deck, not manual topic form', () => {
   assert.match(detail, /section === "flashcards" && <DocumentFlashcardDeck/);
   assert.match(detail, /section === "summary" && <DocumentLearning/);
-  assert.match(detail, /section === "mindmap" && <DocumentLearning/);
+  assert.match(detail, /section === "mindmap" && <DocumentMindmap/);
 });
 test('Only accepted PDF-grounded Flashcards are displayed', () => {
   assert.match(code, /item\.status === "accepted"/);

@@ -55,7 +55,7 @@ Các đường dẫn dưới có prefix `/api/v1`. Payload/response đầy đủ
 
 Review dùng `GET/POST /learning/documents/{id}/reviews`; target là flashcard artifact hoặc quiz item mà backend tự resolve. Có revision và client request ID/fingerprint để chống gửi lặp; giới hạn pending theo học liệu/người gửi.
 
-Admin dùng `/admin/content-reviews` và quyết định verified/dismissed. Người duyệt phải khác người gửi và đối chiếu nguồn hiện hành. Pending không tăng version; verified xuất bản **ghi chú** `v1.1`, `v1.2`… bằng khóa/giao dịch chống trùng. Không sửa ngầm AI payload, key, DQS hoặc BKT. Hiện thao tác duyệt qua API/Swagger; chưa có queue UI admin riêng.
+Admin dùng `/admin/content-reviews` và quyết định verified/dismissed. Người duyệt phải khác người gửi và đối chiếu nguồn hiện hành. Pending không tăng version; verified xuất bản **ghi chú** `v1.1`, `v1.2`… bằng khóa/giao dịch chống trùng. Không sửa ngầm AI payload, key, DQS hoặc BKT. Trang `/admin` đã có hàng đợi duyệt: đọc học liệu và dẫn chứng, nhập ghi chú, kiểm chứng hoặc đóng góp ý. `can_moderate` phản ánh quy tắc người duyệt độc lập; backend vẫn kiểm tra lại quyền, revision và nguồn khi ghi.
 
 ## 6. Thư viện cộng đồng
 
@@ -91,3 +91,9 @@ CLI xuất dự đoán `app.services.v2_evaluation_export` nhận thêm `--conte
 `services/preparation_identity.py` dùng chung cho preparation V2, generation V2 và tái sử dụng KnowledgeUnit ở V1. Revision đã cấu hình được giữ nguyên; không có revision thì embedding disabled → `none`, fixture_test → `fixture_test`. Chế độ vector real_model vẫn bắt buộc revision pin. Guard owner/document hash/chunk/model/prompt/revision và cache invalidation giữ nguyên; bật lại vector model cần preparation mới đúng identity. Không sửa thuật toán parsing/retrieval/gate/BKT hoặc cấu trúc contract. Các schema snapshot chỉ đồng bộ default model.
 
 Hồi quy provider chuẩn/reasoning, budgets/routing và identity/stale guards được mô tả tại [06](06_KIEM_THU_VA_XU_LY_SU_CO.md). Không dùng kết quả mock để khẳng định gọi model thật thành công.
+
+## 9. Tổng quan tài liệu và gợi ý chủ đề từ nguồn
+
+`GET /learning/documents/{id}/mindmap-overview` kiểm tra ownership trước khi đọc; không gọi LLM, không tạo job và không sửa BKT. Ưu tiên Mindmap accepted có nguồn còn hợp lệ của V1/V2. Khi chưa có, trả `document_outline` từ đề mục/trang với cạnh `contains`; đây là quan hệ bố cục, không phải quan hệ tri thức. Không có chunk trả `insufficient_data` và chỉ dẫn xử lý/OCR. Sơ đồ bố cục giới hạn 24 đề mục, đọc tối đa 500 chunk để chặn đồ thị quá lớn; không tuyên bố đã hiển thị mọi khái niệm.
+
+`GET /learning/documents/{id}/topic-suggestions` lấy heading/chủ thể định nghĩa thực có trong PDF; bỏ header thương hiệu, nhãn kiểm thử, câu dài và đề mục mẫu nguồn/đích. Topic từ artifact cũ chỉ được dùng khi accepted và xuất hiện trong văn bản nguồn. Không dùng câu trả lời AI chưa kiểm định làm gợi ý mặc định.

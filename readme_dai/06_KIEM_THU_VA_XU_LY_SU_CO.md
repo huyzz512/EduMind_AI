@@ -4,6 +4,9 @@
 
 ## 1. Hồi quy tự động
 
+**Nghiệm thu vòng đánh giá web hiện tại (12/12/2026):** frontend **110/110**, TypeScript và production build pass; backend **256/256** gồm PostgreSQL fixture; Core offline **408 passed, 3 skipped** (2 paid OpenAI/1 BGE opt-in không lặp ở vòng này). Core411 có real tests ở bảng lịch sử bên dưới là lần chạy trước, không gộp thành kết quả mới. Cấu hình phục vụ hiện tại là web3000/API8000; các mốc3001/8001 bên dưới chỉ là lịch sử.
+
+
 Từ repo root, dùng môi trường đã cài dependency:
 
 ```powershell
@@ -25,7 +28,7 @@ Remove-Item Env:EDUMIND_TEST_POSTGRES_BIN
 
 Sửa đường dẫn theo máy. Không có biến này thì các test PostgreSQL skip; không ghi nhận đó là kiểm thử concurrency đầy đủ. Các test model thật/AI Core là quy trình riêng của Huy, không tự bật bằng key sản phẩm.
 
-**Kết quả hiện hành — 12/12/2026, chuẩn bị OpenAI thật:**
+**Mốc kiểm thử trước vòng đánh giá web — 12/12/2026:**
 
 | Kiểm tra | Kết quả | Phạm vi / giới hạn |
 | --- | --- | --- |
@@ -116,3 +119,69 @@ Báo cáo có thể chia sẻ: [JSON tổng hợp](../output/reports/EduMind_Liv
 **Lỗi còn cần Huy xử lý, không nới gate hoặc sửa thuật toán Core trong vòng này:** summary V2 hai chương lỗi duplicate_claim_id cả lần đầu và một retry; summary tài liệu một trang đã accepted. Mindmap V2 chặn no_explicit_relations vì preparation chưa có unit relation dù nguồn có câu quan hệ; Mindmap V1 bị reject do cạnh không grounded. UI đã có thông báo tiếng Việt rõ hơn; báo cáo không tính các ca này là pass. Xem prompt tái hiện tại [07](07_BAN_GIAO_HUY.md).
 
 Các test thêm gồm phân loại ValidationError preparation thành lỗi an toàn và không biến success reason code của accepted artifact thành cảnh báo “cần kiểm tra”. Core thuật toán/schema/gate/BKT giữ nguyên. Docker demo 3000/8000 chưa rebuild; kết quả trên áp dụng stack mã nguồn mới 3001/8001.
+
+## 5. Đồng bộ cấu hình/cổng và dropdown header (12/12/2026)
+
+Đây là cấu hình vận hành hiện tại, thay phiên3001/8001 trong báo cáo API lịch sử ở trên. Web3000 → API8000 → edumind_db, kho backend/uploads. Frontend lint:types và **108 test pass**, production build pass; Backend **253 test pass**, gồm PostgreSQL test fixture cô lập và kiểm tra upload path không đổi theo cwd; **4 deployment contract tests pass**. Hai cấu hình Compose đều qua config --quiet.
+
+Dữ liệu ba nguồn đã được sao lưu và nhập transaction:10 tài khoản,14 tài liệu;14/14 PDF khớp SHA256, mật khẩu tài khoản Docker được giữ. Startup/smoke chỉ dùng web3000;3001/8001 đã ngừng nghe. Không sửa ai_core, không đổi logic sinh học liệu/Quality Gate/BKT. Không phát sinh lượt gọi OpenAI để kiểm tra UI/cấu hình.
+
+Artifacts kiểm tra browser/schema ở tmp/unified-browser-review và tmp/unify-3000-backup bị ignore; hướng dẫn restart hiện hành ở [02](02_CAI_DAT_VA_VAN_HANH.md).
+
+Browser production với dữ liệu đã hợp nhất:390/1440px × sáng/tối pass; dropdown trống hiển thị recent từ API (tối đa6), lọc/case-insensitive, empty state, Esc/click ngoài và điều hướng; card surface85%/blur12px, ambient blur75px/26s; Reader trang2, Focus/Esc và pulse opacity-only trong reduced-motion. Không overflow/runtime exception. Restart launcher đã thử thành công, cả4 smoke qua proxy3000 pass; provider_calls không tăng (0 lượt gọi AI mới).
+
+Danh sách file thay đổi của vòng này:
+
+| Nhóm | File |
+| --- | --- |
+| UI | `frontend/app/globals.css`, `frontend/components/site-shell.tsx` |
+| Frontend config | `frontend/.env.local` (private), `frontend/.env.local.example` |
+| Frontend tests | `frontend/tests/compact-product.test.mjs`, `frontend/tests/data-centric.test.mjs` |
+| Backend config | `backend/.env` (private), `backend/.env.example`, `backend/app/core/config.py` |
+| Backend tests | `backend/tests/test_config.py`, `backend/tests/test_openai_readiness.py` |
+| Docker | `infra/docker/compose.full.yml`, `infra/docker/compose.db.yml`, `.env.docker.example` |
+| Khởi chạy/smoke | `tools/run_local.py` (mới), `tools/smoke_docker.py`, `tools/test_step12.py` |
+| Tài liệu | `readme_dai/02_CAI_DAT_VA_VAN_HANH.md`, `readme_dai/04_FRONTEND_VA_TRAI_NGHIEM.md`, file06 này |
+
+`document-quiz.tsx` đã có Celebration với ngưỡng>=80% và eventId theo session, nên không thêm instance trùng. `frontend/next.config.ts` đã có proxy8000 đúng, giữ nguyên logic. Các launcher tạm dùng3001/8001 được vô hiệu hóa; script live smoke cục bộ chuyển về3000. Không sửa ai_core.
+
+## 6. Đối chiếu đánh giá web, tài khoản Đại và kết quả thật
+
+Báo cáo gọn: [EduMind_Web_Review_2026-12-12.json](../output/reports/EduMind_Web_Review_2026-12-12.json). Ảnh và nhật ký cục bộ: `tmp/review-browser/`, `tmp/review-interactions/`, `tmp/review-navigation/`, `tmp/review-audit/`. Không commit private credential, raw responses hoặc thư mục tmp. Không thay file nào trong `ai_core/` ở vòng này.
+
+| Kiểm tra hiện tại | Kết quả / giới hạn |
+| --- | --- |
+| Frontend | 110 tests pass; `lint:types` và `build` pass, Next production qua proxy8000 |
+| Backend | 256 tests pass; auth/password/session, API/worker/PG, HITL, source scope, overview read-only; test DB cô lập |
+| Core | 408 passed, 3 opt-in skipped; không gọi thêm real Core tests trong lần hồi quy này |
+| Cốc Cốc | 44 lượt: 11 trang × 390/1440 × sáng/tối; không overflow/runtime exception hoặc lỗi API ngoài thông báo Mindmap đã biết |
+| Tương tác thực tế | Focus/Esc; 4 thao tác toolbar khi chọn text; xác nhận mật khẩu không khớp; topic Summary/Quiz cùng 4 đề mục từ PDF; chọn topic điền form |
+| Dẫn chứng | Retrieval trong Reader tìm nguồn, mở Split-View đúng chunk có highlight tím, Esc đóng; không sửa text nguồn để khớp trích dẫn |
+| Admin HITL | Admin độc lập duyệt góp ý smoke có sẵn lên v1.1; AI payload trước/sau giống nhau; không nâng DQS/BKT |
+| Vận hành | Health/proxy/DB/auth smoke4/4, hai Compose config valid; local4 services chạy trên3000/8000 và một PostgreSQL Docker |
+| Secrets | Tài khoản Đại admin, mật khẩu mới riêng tư; thu hồi phiên cũ. PostgreSQL đã rotate theo xác nhận, API key/JWT giữ nguyên |
+
+**PDF thật của Đại:** document `6785a3984676486f817630f555f3a074`, hai trang, hai chunks. Preparation8.16s; Flashcard accepted1/10.28s; MCQ accepted1/8.12s, chấm100% và repeat idempotent; Summary accepted1/12.17s; Mindmap failed `no_explicit_relations`/2.11s. Lỗi duplicate_claim_id của lần trước vẫn cần fixture/patch của Huy: một lần thành công hiện tại không chứng minh lỗi đã hết.
+
+Retrieval trước index trả không có nguồn và từ chối trả lời an toàn; đây là thiếu bước chuẩn bị trong harness, không được tính là retrieval pass. Sau khi gọi endpoint index như frontend, BGE real_model có2 passages, answer104 ký tự/2 citations,3.08s. V1 Flashcard/MCQ lần này đều needs_review, DQS null, không công khai payload do thiếu consistency/grounding dù semantic review completed. Không ép accepted để có nội dung cho deck/tab Quiz V1; học liệu V2 accepted xem trong AI Pipeline v2.
+
+Đợt thử trên tài khoản Đại ghi nhận thêm **16 generation calls** và6 sự kiện count-token,12.082 input/2.461 output tokens. Chi phí tăng ước tính theo token khoảng **$0.00328890**, không phải hóa đơn. Admin toàn bộ lịch sử có57 generation calls được định giá,0 lượt thiếu giá, tổngước tính$0.01396140 sau khi thêm giá cho cả alias/snapshot; không nhầm số lịch sử này với chi phí riêng đợt thử. Giá tham chiếu ở [OpenAI GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini).
+
+**Các lỗi giao diện đã quan sát và sửa:** graph mobile bị scale quá nhỏ → zoom khởi đầu ít nhất0.65 và danh sách nguồn mở sẵn; các nút header mobile có hàng trống/icon trùng → sắp lại grid và icon share/focus riêng; Reader note chèn trong flex row làm ép PDF → chuyển note ra trên khung; card blur đại trà → surface90% không blur; font-size0 mobile → icon và sr-only. Ảnh kiểm tra lại cho chữ có khoảng cách rõ; graph lớn dùng pan/zoom và danh sách, không ép tất cả nhãn thành vài pixel. Cảnh báo API thoáng qua trong lúc thử song song không còn tái hiện sau restart; vòng cuối chờ metadata load xong và từ chối pass khi còn lỗi API.
+
+**Report160.8MiB:** đã rút `EduMind_Live_API_Test_2026-12-12.json` từ168.563.196 xuống19.798 bytes bằng `tools/compact_ai_report.py`; giữ counts/status/IDs, loại raw payload, giới hạn độ sâu/list/chuỗi. Bản gốc giữ tại `tmp/review-audit/original-live-api-report.json`, không mất dữ liệu. Report cũ vẫn phản ánh cổng và kết quả lịch sử, không đổi lịch sử thành kết quả hiện tại.
+
+**Còn mở:** lỗi Core/research ở [07](07_BAN_GIAO_HUY.md); PDF.js/SSE/cloud SM-2 & notes là backlog Product ở [04](04_FRONTEND_VA_TRAI_NGHIEM.md). Tài liệu2 trang không chứng minh hiệu năng nhiều chương/OCR/human benchmark. Prompt tạo corpus mới: [08](08_PROMPT_PDF_KIEM_THU.md). Không hứa PDF mới sẽ tự khắc phục lỗi extractor hay bảo đảm vượt gate.
+
+File sửa trong vòng đánh giá web:
+
+| Nhóm | File chính |
+| --- | --- |
+| Backend overview/topic | `app/services/{document_topics,mindmap_overview}.py`, `app/api/v1/endpoints/{learning,admin}.py`, `tests/test_document_overview.py` |
+| Mindmap/UI | `components/{document-mindmap-overview,learning-mindmap,document-detail,document-learning,document-quiz,document-reader,site-shell,community-publish,ui-icon}.tsx`, `app/{globals.css,page.tsx}` |
+| Account/Admin | `app/{account,login,admin}/page.tsx`, `components/admin-content-reviews.tsx`, `lib/{api,types,graph-layout,topic-suggestions}.ts` |
+| Frontend dependency/tests | `package.json`, lockfile; `tests/{graph-layout,flashcard-deck,home-tabs}.test.mjs` |
+| Vận hành/report | Private `backend/.env`, `.env.docker`; `tools/compact_ai_report.py`; báo cáo output và nhật ký tmp |
+| Tài liệu | `readme_dai/{README,02,03,04,06,07,08}*.md` |
+
+Các cấu hình cổng/proxy/launcher đã sửa ở vòng trước vẫn giữ; không hoàn nguyên thay đổi có sẵn hoặc bản PDF trong working tree người dùng đã xóa.

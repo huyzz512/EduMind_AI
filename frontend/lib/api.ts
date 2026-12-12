@@ -1,3 +1,4 @@
+import type { DocumentMindmapOverview, AdminReviewContext, ContentReviewRecord } from "@/lib/types";
 import type {
   DocumentChunk, DocumentItem, DocumentPage,
   ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer, V2PipelineStatus, V2Job, V2Preparation, V2GenerationKind, V2ArtifactResponse, V2QuizResult,
@@ -177,7 +178,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw error;
     if (error instanceof Error && error.name === "TimeoutError") throw new ApiError(0, error.message);
-    throw new ApiError(0, "Không kết nối được FastAPI. Kiểm tra http://127.0.0.1:8000/docs và CORS.");
+    throw new ApiError(0, "Chưa kết nối được máy chủ. Hãy kiểm tra kết nối và nhấn Làm mới để thử lại.");
   }
 
   if (!response.ok) {
@@ -402,6 +403,24 @@ export const api = {
   },
 
   // Admin overview is role-gated on FastAPI; client visibility is NOT authorization.
+  documentMindmapOverview(token:string, documentId:string, signal?:AbortSignal):Promise<DocumentMindmapOverview> {
+    return request(`/learning/documents/${encodeURIComponent(documentId)}/mindmap-overview`, {token,signal});
+  },
+  documentTopics(token:string, documentId:string, signal?:AbortSignal):Promise<{topics:string[]}> {
+    return request(`/learning/documents/${encodeURIComponent(documentId)}/topic-suggestions`, {token,signal});
+  },
+  adminReviews(token:string, signal?:AbortSignal):Promise<ContentReviewRecord[]> {
+    return request("/admin/content-reviews", {token,signal});
+  },
+  adminReviewContext(token:string, id:string, signal?:AbortSignal):Promise<AdminReviewContext> {
+    return request(`/admin/content-reviews/${encodeURIComponent(id)}`, {token,signal});
+  },
+  adminReviewDecision(token:string, id:string, data:{decision:"verified"|"dismissed";note:string;expected_revision:string}, signal?:AbortSignal):Promise<ContentReviewRecord> {
+    return request(`/admin/content-reviews/${encodeURIComponent(id)}/decision`, {token,signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  },
+  changePassword(token:string, currentPassword:string, newPassword:string, signal?:AbortSignal):Promise<void> {
+    return request("/auth/change-password", {token,signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({current_password:currentPassword,new_password:newPassword})});
+  },
   adminOverview(token: string): Promise<{ users: number; documents: number }> {
     return request<{ users: number; documents: number }>("/admin/overview", { token });
   },

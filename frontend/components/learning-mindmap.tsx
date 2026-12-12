@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Background, MarkerType, MiniMap, Panel, ReactFlow } from "@xyflow/react";
+import { Background, MarkerType, MiniMap, Panel, ReactFlow, Position } from "@xyflow/react";
 import type { Edge, Node, NodeChange, ReactFlowInstance } from "@xyflow/react";
 import { collapsedBranchNodes, mapConceptMastery, masteryDisplayBand, nodeMatchesSearch, prepareMindmap } from "@/lib/mindmap-display";
 import { MasteryBar, useReducedMotion } from "@/components/motion-primitives";
 import { useStudy } from "@/components/study-provider";
 import { EvidenceButton } from "@/components/evidence-button";
+import { layoutGraph } from "@/lib/graph-layout";
 import { studyLink } from "@/lib/reader-navigation";
 import Link from "next/link";
 import type { MindmapPayload } from "@/lib/types";
@@ -16,6 +17,8 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   const study = useStudy();
   const docId = documentId ?? study.documentId;
   const [colorMode, setColorMode] = useState<"light"|"dark">("light");
+  const [direction,setDirection]=useState<"LR"|"TB">("LR");
+  const [visibleLimit,setVisibleLimit]=useState(60);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reduced = useReducedMotion();
@@ -68,8 +71,8 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
 
   const visibleNodes = useMemo(() => {
     const ranked = [...meaningful].sort((a,b) => Number(nodeMatchesSearch(b.label, query)) - Number(nodeMatchesSearch(a.label, query)) || Number(linked.has(b.node_id)) - Number(linked.has(a.node_id)));
-    return ranked.slice(0, 18);
-  }, [meaningful, linked, query]);
+    return ranked.slice(0, visibleLimit);
+  }, [meaningful, linked, query, visibleLimit]);
   const visibleIds = useMemo(() => new Set(visibleNodes.map(n => n.node_id)), [visibleNodes]);
   const visibleEdges = useMemo(() => supported.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target)), [supported, visibleIds]);
   const hiddenIds = useMemo(() => collapsedBranchNodes(visibleEdges, collapsed), [visibleEdges, collapsed]);
@@ -106,37 +109,18 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
     return () => window.clearTimeout(timer);
   }, [hiddenIds, reduced]);
 
+  useEffect(()=>{const timer=window.setTimeout(()=>{void flow?.fitView({padding:.2,duration:reduced?0:250});},50);return()=>window.clearTimeout(timer);},[direction,visibleLimit,flow,reduced]);
+
   const graph = useMemo((): { nodes: Node[]; edges: Edge[] } => {
-    const indegree = new Map(visibleNodes.map(n => [n.node_id, 0]));
-    const children = new Map(visibleNodes.map(n => [n.node_id, [] as string[]]));
-    for (const edge of visibleEdges) {
-      indegree.set(edge.target, (indegree.get(edge.target) ?? 0) + 1);
-      children.get(edge.source)?.push(edge.target);
-    }
-    // Root-first layering. Graphs with cycles still get a stable fallback position.
-    const depth = new Map<string, number>();
-    const roots = visibleNodes.filter(n => !indegree.get(n.node_id));
-    const queue = roots.length ? roots.map(n => n.node_id) : [visibleNodes[0]?.node_id].filter((v): v is string => Boolean(v));
-    queue.forEach(id => depth.set(id, 0));
-    while (queue.length) {
-      const id = queue.shift()!;
-      for (const child of children.get(id) ?? []) {
-        if (depth.has(child)) continue;
-        depth.set(child, Math.min(3, (depth.get(id) ?? 0) + 1));
-        queue.push(child);
-      }
-    }
-    const rows = new Map<number, number>();
+    const automatic=layoutGraph(visibleNodes.map(node=>({id:node.node_id,width:measurements[node.node_id]?.width??235,height:measurements[node.node_id]?.height??150})),visibleEdges,direction);
     const modelNodes: Node[] = visibleNodes.map(node => {
-      const tier = depth.get(node.node_id) ?? 3;
-      const idx = rows.get(tier) ?? 0;
-      rows.set(tier, idx + 1);
       return {
         id: node.node_id,
         type: "default",
         initialWidth: 235, initialHeight: 150,
         measured: measurements[node.node_id],
-        position: positions[node.node_id] ?? { x: tier * 310, y: idx * 190 },
+        position: positions[node.node_id] ?? automatic[node.node_id],
+        sourcePosition:direction==="LR"?Position.Right:Position.Bottom, targetPosition:direction==="LR"?Position.Left:Position.Top,
         data: { label: <div className="space-y-2 text-left">
           <div className="flex items-center gap-3"><svg viewBox="0 0 40 40" width="38" height="38" className="shrink-0" aria-hidden="true">
             <circle cx="20" cy="20" r="16" fill="none" stroke="rgb(var(--border))" strokeWidth="3"/>
@@ -179,10 +163,10 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
       markerEnd: { type: MarkerType.ArrowClosed, color: "rgb(var(--mindmap-edge))" },
     }));
     return { nodes: modelNodes, edges: modelEdges };
-  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements, positions, selectedId]);
+  }, [visibleNodes, visibleEdges, hiddenIds, settledHidden, hovered, heatmap, lowest, docId, query, study.masteryLoading, measurements, positions, selectedId, direction]);
 
   if (!meaningful.length) {
-    return <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-5 py-8 text-center text-sm leading-7 text-muted dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+    return <div className="rounded-2xl border border-dashed border-line bg-surface-2 px-5 py-8 text-center text-sm leading-7 text-muted">
       Chưa trích xuất được khái niệm đủ rõ để trình bày thành sơ đồ. Hãy thử chủ đề cụ thể hơn.
     </div>;
   }
@@ -194,9 +178,11 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
       <p className="text-xs text-muted">Màu hiển thị: Đỏ &lt;50% · Vàng 50–79% · Xanh ngọc ≥80%. Dấu ? là chưa có BKT. Kéo node để sắp xếp; kéo nền để di chuyển. Chỉ phân nhóm màu trên giao diện, không đổi chính sách BKT.</p>
     {study.masteryError && <p role="alert" className="soft-note">Chưa tải được BKT. <button type="button" className="font-semibold underline" onClick={() => void study.refreshMastery()}>Thử tải lại BKT</button></p>}
     {hasConnections && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Điều khiển sơ đồ">
+      <button type="button" className="btn-secondary text-xs" onClick={()=>{setDirection(value=>value==="LR"?"TB":"LR");setPositions({});}}>Xếp {direction==="LR"?"dọc":"ngang"}</button>
+      {meaningful.length>visibleLimit&&<button type="button" className="btn-secondary text-xs" onClick={()=>setVisibleLimit(value=>value+60)}>Hiện thêm khái niệm ({visibleNodes.length}/{meaningful.length})</button>}
       {collapsed.size > 0 && <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(new Set())}>Mở tất cả nhánh</button>}
     </div>}
-    {hasConnections ? <div ref={graphElement} id={graphId} className="edm-mindmap h-[440px] overflow-hidden rounded-2xl border border-primary/30 bg-surface dark:border-slate-700 dark:bg-slate-950">
+    {hasConnections ? <div ref={graphElement} id={graphId} className="edm-mindmap h-[440px] overflow-hidden rounded-2xl border border-primary/30 bg-surface">
       <ReactFlow onInit={setFlow} onNodesChange={onNodesChange} onNodeMouseEnter={(_, node) => setHovered(node.id)} onNodeMouseLeave={() => setHovered(null)}
         onNodeClick={(_, node) => { setSelectedId(node.id); void flow?.setCenter(node.position.x + 117, node.position.y + 70, { zoom: flow.getZoom(), duration: reduced ? 0 : 250 }); }}
         colorMode={colorMode} nodes={graph.nodes} edges={graph.edges} nodesDraggable nodesConnectable={false} fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.25} maxZoom={1.6}>
@@ -225,13 +211,13 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
         <span aria-hidden="true">{collapsed.has(node.node_id) ? "+" : "−"}</span><span className="truncate">{node.label}</span>
       </button>)}
     </div>}
-    <div className="rounded-2xl border border-line bg-surface-2 p-4 dark:border-slate-700 dark:bg-slate-800/70">
-      <h4 className="text-sm font-semibold text-fg dark:text-slate-50">Những khái niệm tìm được</h4>
+    <div className="rounded-2xl border border-line bg-surface-2 p-4">
+      <h4 className="text-sm font-semibold text-fg">Những khái niệm tìm được</h4>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-        {meaningful.filter(node => nodeMatchesSearch(node.label, query)).slice(0, 24).map(node => <li key={node.node_id} className="rounded-lg bg-surface px-3 py-2 text-sm leading-6 text-fg dark:bg-slate-900 dark:text-slate-200"><button type="button" className="w-full text-left" onClick={() => setSelectedId(node.node_id)} aria-pressed={selectedId === node.node_id}>{node.label} · {heatmap.get(node.node_id)?.percent !== undefined ? `${heatmap.get(node.node_id)!.percent}% BKT` : "Chưa có BKT"}</button></li>)}
+        {meaningful.filter(node => nodeMatchesSearch(node.label, query)).slice(0, 24).map(node => <li key={node.node_id} className="rounded-lg bg-surface px-3 py-2 text-sm leading-6 text-fg"><button type="button" className="w-full text-left" onClick={() => setSelectedId(node.node_id)} aria-pressed={selectedId === node.node_id}>{node.label} · {heatmap.get(node.node_id)?.percent !== undefined ? `${heatmap.get(node.node_id)!.percent}% BKT` : "Chưa có BKT"}</button></li>)}
       </ul>
-      {(omitted > 0 || meaningful.length > 24) && <p className="mt-3 text-xs text-muted dark:text-slate-300">Đã ẩn các nhãn không phù hợp hoặc giới hạn số lượng để dễ theo dõi.</p>}
+      {(omitted > 0 || meaningful.length > 24) && <p className="mt-3 text-xs text-muted">Đã ẩn các nhãn không phù hợp hoặc giới hạn số lượng để dễ theo dõi.</p>}
     </div>
-    <p className="text-xs leading-5 text-muted dark:text-slate-300">Sơ đồ chỉ biểu diễn quan hệ có bằng chứng từ tài liệu. Nếu khái niệm chưa chính xác, cần cải thiện bước trích xuất kiến thức từ PDF.</p>
+    <p className="text-xs leading-5 text-muted">Sơ đồ chỉ biểu diễn quan hệ có bằng chứng từ tài liệu. Nếu khái niệm chưa chính xác, cần cải thiện bước trích xuất kiến thức từ PDF.</p>
   </div>;
 }
