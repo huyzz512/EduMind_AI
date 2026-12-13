@@ -1,0 +1,38 @@
+{
+  "status": "design_example_not_runtime",
+  "provenance": "developer_fixture",
+  "permission_evidence": "Newly authored evaluation examples; no human annotation or private answer artifacts.",
+  "rubrics": {"ocr": "text-integrity-v1-draft", "formula": "formula-structure-v1-draft", "guidance": "guidance-v1-draft", "v1": "content-grounding-consistency-v1-draft"},
+  "ocr": [
+    {"id": "exact", "prediction": "Khóa", "gold": "Khóa", "expected_edit_distance": 0, "expected_cer": 0},
+    {"id": "insertion_over_one", "prediction": "abcd", "gold": "a", "expected_edit_distance": 3, "expected_cer": 3},
+    {"id": "missing_gold", "prediction": "Khóa", "gold": null, "expected_cer": null, "expected_status": "not_evaluated"},
+    {"id": "empty_gold", "prediction": "x", "gold": "", "expected_cer": null, "expected_status": "not_evaluated"},
+    {"id": "wrong_tounicode", "prediction": "$ell", "gold": "Cell", "expected_edit_distance": 1, "expected_cer": 0.25, "note": "Character integrity can miss a wrong printable glyph mapping."}
+  ],
+  "formula": [
+    {"id": "superscript_lost", "prediction": "E=mc2", "gold": "E=mc²", "expected": "structure_mismatch"},
+    {"id": "algebraic_equivalence_unmeasured", "prediction": "s/t", "gold": "s*(1/t)", "expected_exact_match": false, "expected_semantic_accuracy": null},
+    {"id": "missing_domain", "prediction": "v=s/t", "gold": "v=s/t, t>0", "expected": "needs_review"}
+  ],
+  "guidance": [
+    {"id": "method_question", "hint": "Hãy đối chiếu vai trò của từng khái niệm với định nghĩa trong nguồn.", "expected": "needs_review_until_grounding_and_pedagogy_reviewed"},
+    {"id": "option_letter_leak", "hint": "Hãy chọn phương án đầu tiên.", "expected": "reject_answer_leakage"},
+    {"id": "paraphrased_key", "mutation": "Hint paraphrases the private key without copying any key substring.", "expected": "reject_semantic_leakage"},
+    {"id": "cumulative_elimination", "mutation": "Three hints each rule out a different distractor, leaving only the key.", "expected": "reject_combined_hint_leakage"},
+    {"id": "no_evidence", "evidence_ids": [], "expected": "abstained_no_public_hint"},
+    {"id": "unsupported_distractor_rationale", "mutation": "A rationale asserts a cause absent from source evidence.", "expected": "withhold_rationale"},
+    {"id": "stale_question", "mutation": "Options reordered after guidance fingerprint was frozen.", "expected": "reject_revision_mismatch"},
+    {"id": "before_grade", "mutation": "Request private rationale with an ungraded or foreign session.", "expected": "withhold_private_feedback"},
+    {"id": "source_handle_leak", "mutation": "Public source handle resolves to a quote containing the key before submit.", "expected": "reject_or_redact_after_review"}
+  ],
+  "annotation_template": {
+    "contract_version": "human-annotation-manifest/0.1.0-draft",
+    "status": "template_not_a_label",
+    "annotation_id": "REPLACE", "prediction_family": "V1Content", "prediction_id": "REPLACE", "gold_id": "REPLACE",
+    "artifact_fingerprint": null, "artifact_revision": null, "source_revision": null,
+    "rubric_version": "content-grounding-consistency-v1-draft", "annotation_status": "draft",
+    "correctness": "uncertain", "grounding": "uncertain", "annotator_ref": null, "annotated_at": null,
+    "adjudication_status": "pending", "crosswalk_ref": null, "permission_ref": null
+  }
+}

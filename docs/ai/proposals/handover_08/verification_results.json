@@ -1,0 +1,76 @@
+{
+  "audit_date": "2026-12-13",
+  "timezone": "Asia/Saigon",
+  "base_commit": "d7fcb5a5515ce49b43fdc86dcf2b59f5ef4f01fe",
+  "scope": "offline_tests_and_unapplied_proposals_only",
+  "baseline": {
+    "tests": 408,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "passed": 408,
+    "junit_seconds": 9.257,
+    "xfail_ids": []
+  },
+  "final": {
+    "tests": 470,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 3,
+    "passed": 467,
+    "junit_seconds": 5.816,
+    "xfail_ids": [
+      "tests.test_handover_08_p0::test_relation_acceptance_requirement_not_yet_implemented[unknown_endpoint]",
+      "tests.test_handover_08_p0::test_relation_acceptance_requirement_not_yet_implemented[empty_relation_evidence]",
+      "tests.test_handover_08_p0::test_relation_acceptance_requirement_not_yet_implemented[reversed_extraction]"
+    ]
+  },
+  "deselected_real_api_or_model": 3,
+  "new_passing_checks": {
+    "p0": 33,
+    "evaluation": 26,
+    "evaluation_design_only_subset": 14
+  },
+  "paid_inference_calls": 0,
+  "model_downloads": 0,
+  "runtime_patch_applied": false,
+  "commit_created": false,
+  "missing_reference_artifacts": [
+    "output/reports/EduMind_Web_Review_2026-12-12.json",
+    "output/pdf/EduMind_AI_Tai_lieu_test_CSDL.pdf",
+    "tmp/review-audit/live-functions.json"
+  ],
+  "checks": {
+    "pip_check": "passed",
+    "patch_apply_check": "passed_unapplied",
+    "tracked_runtime_diff": "empty",
+    "new_file_whitespace": "passed",
+    "draft_json_syntax_and_local_refs": "passed",
+    "full_json_schema_validator": "not_evaluated"
+  },
+  "research_metrics": {
+    "model_latency": null,
+    "model_acceptance_rate": null,
+    "cost_per_document": null,
+    "relation_precision_recall": null,
+    "ocr_cer": null,
+    "formula_accuracy": null,
+    "human_agreement": null
+  },
+  "files_sha256": {
+    "ai_core/tests/fixtures/handover_08/identity_design_cases.json": "5e19980b6c23defb2128ba8344b440ebe00dff5d86b15332c6f1e20c87d5cd25",
+    "ai_core/tests/fixtures/handover_08/p0_cases.json": "f01ae6c0f99cbe3a2f1c478fa74de6ba79c7353889477f145b56fa6290b2d9b8",
+    "ai_core/tests/fixtures/handover_08/README.md": "a454f6c51ea2875936bf48c3d0892788f204d5be337dd3afb1b9e58e9ba76bdf",
+    "ai_core/tests/fixtures/handover_08/research_cases.json": "281ee34ad414167a7dd97430956a139b9cb1b81d343c1383a1ef9bdf34121bb6",
+    "ai_core/tests/test_handover_08_evaluation.py": "f0cb33e35266db9536d26a2efe6bbed33ce826b42a6f897e8b9e002a5f1227a3",
+    "ai_core/tests/test_handover_08_p0.py": "76be36015a8a1c37d3791a0e713f36f4a6c6ae42aa6d128222eef274a4f0e4cd",
+    "docs/ai/HANDOVER_08_CONTRACT_PROPOSAL.md": "f9e10df1966104483ee0a7ebc49384360523ab017ddb17e3eaf3a55606f62040",
+    "docs/ai/HANDOVER_08_INTEGRATION_HANDOVER.md": "b3536ea37141d55461f851fd72f47fc177bc2a6b794f45e6829d4175db265a99",
+    "docs/ai/HANDOVER_08_MODEL_MIGRATION.md": "5b2e64a83bef884178cae96338749c1988d6f3dcf1e98b2aeceedbf0aea0a263",
+    "docs/ai/HANDOVER_08_P0_PROPOSALS.md": "90af0bcbf863d1f974c7f6e3fb0e3f4d05e30a90eada50d5a033262210053083",
+    "docs/ai/HANDOVER_08_RESEARCH_PLAN.md": "6895e5fecd3c98b13da38ad9bad372cbcf99c2a9de2f8000d57ad02d3794130f",
+    "docs/ai/HANDOVER_08_REVIEW.md": "ddb888da80755b89ccf764d9807b8a1ff348960ff531c4137aa3206f7aa8c4a2",
+    "docs/ai/proposals/handover_08/sidecars.schema.json": "ef30e053e0eea1d22636de6a854a36a7f3bae6e15f1e28481e8391f45bc87b51",
+    "docs/ai/proposals/handover_08/summary_claim_namespace.patch": "1ae8cb6070aa6cb33797f8951452a3643a3f796ac8dfd86c875cbef691fa0a93"
+  }
+}

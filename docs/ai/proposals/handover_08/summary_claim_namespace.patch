@@ -1,0 +1,29 @@
+--- a/ai_core/edumind_ai_core/v2/generation.py
++++ b/ai_core/edumind_ai_core/v2/generation.py
+@@ -222,9 +222,24 @@
+                       "units": [u.model_dump(mode="json") for u in chapter_units],
+                       "evidence": self._evidence(prepared, chapter_units)},
+                 schema=_ChapterDraft, runs=runs)
+-            claims.extend(draft.claims)
++            # Provider IDs are local to each independent chapter response.
++            # Reject ambiguity within a response before assigning global IDs.
++            local_ids = [claim.claim_id for claim in draft.claims]
++            if len(local_ids) != len(set(local_ids)):
++                raise fail("duplicate_claim_id", "A chapter repeated a claim ID", "generation")
++            chapter_claims = []
++            for claim in draft.claims:
++                # Versioned, injective encoding; no delimiter ambiguity, truncated
++                # hash, encounter-order numbering or label-only namespace.
++                key = json.dumps([prepared.identity.cache_key, chapter_name,
++                                  sorted(ids), claim.claim_id],
++                                 ensure_ascii=False, separators=(",", ":"))
++                canonical_id = "sc1:" + key.encode("utf-8").hex()
++                chapter_claims.append(Claim(claim_id=canonical_id, text=claim.text,
++                                            evidence_ids=claim.evidence_ids))
++            claims.extend(chapter_claims)
+             chapters.append(ChapterSummary(chapter=chapter_name, text=draft.text,
+-                                           claim_ids=tuple(c.claim_id for c in draft.claims)))
++                                           claim_ids=tuple(c.claim_id for c in chapter_claims)))
+         if not chapters:
+             raise fail("insufficient_knowledge", "No chapter has validated source claims", "generation")
+         if len({c.claim_id for c in claims}) != len(claims):

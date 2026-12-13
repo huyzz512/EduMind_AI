@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:edumind:handover08:sidecars:0.2.0-draft",
+  "title": "DESIGN ONLY — not registered in runtime or validated against a live provider",
+  "description": "Structural draft. Cross-field, source, permission, semantic and lifecycle validators are specified in HANDOVER_08_CONTRACT_PROPOSAL.md and are not implemented.",
+  "oneOf": [{"$ref": "#/$defs/PageMeasurement"}, {"$ref": "#/$defs/QuizGuidance"}, {"$ref": "#/$defs/ConceptBindings"}],
+  "$defs": {
+    "Id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "Hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "NullableId": {"anyOf": [{"$ref": "#/$defs/Id"}, {"type": "null"}]},
+    "NullableHash": {"anyOf": [{"$ref": "#/$defs/Hash"}, {"type": "null"}]},
+    "Ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/Id"}},
+    "EvidenceIds": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/Id"}},
+    "Timestamp": {"type": "string", "format": "date-time"},
+    "Binding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["document_id", "source_revision_sha256", "artifact_id", "artifact_fingerprint", "artifact_revision", "preparation_key", "producer_version", "created_at"],
+      "properties": {
+        "document_id": {"$ref": "#/$defs/Id"}, "source_revision_sha256": {"$ref": "#/$defs/Hash"},
+        "artifact_id": {"$ref": "#/$defs/Id"}, "artifact_fingerprint": {"$ref": "#/$defs/Hash"},
+        "artifact_revision": {"$ref": "#/$defs/Id"}, "preparation_key": {"$ref": "#/$defs/NullableHash"},
+        "producer_version": {"$ref": "#/$defs/Id"}, "created_at": {"$ref": "#/$defs/Timestamp"}
+      }
+    },
+    "Metric": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "status", "value", "numerator", "denominator", "method", "evaluator_version", "model_revision", "ground_truth_revision", "measured_at", "aggregation", "reason"],
+      "properties": {
+        "name": {"enum": ["ocr_engine_confidence", "character_integrity", "character_error_rate", "formula_exact_match", "formula_semantic_accuracy", "text_layer_integrity"]},
+        "status": {"enum": ["measured", "not_evaluated", "not_applicable", "failed"]},
+        "value": {"type": ["number", "null"], "minimum": 0},
+        "numerator": {"type": ["integer", "null"], "minimum": 0},
+        "denominator": {"type": ["integer", "null"], "minimum": 0},
+        "method": {"$ref": "#/$defs/NullableId"}, "evaluator_version": {"$ref": "#/$defs/NullableId"},
+        "model_revision": {"$ref": "#/$defs/NullableId"}, "ground_truth_revision": {"$ref": "#/$defs/NullableHash"},
+        "measured_at": {"anyOf": [{"$ref": "#/$defs/Timestamp"}, {"type": "null"}]},
+        "aggregation": {"$ref": "#/$defs/NullableId"}, "reason": {"$ref": "#/$defs/NullableId"}
+      }
+    },
+    "PageMeasurement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract_version", "binding", "page_number", "extraction_method", "raw_text_sha256", "parser_revision", "metrics", "warnings"],
+      "properties": {
+        "contract_version": {"const": "page-measurement/0.2.0-draft"}, "binding": {"$ref": "#/$defs/Binding"},
+        "page_number": {"type": "integer", "minimum": 1}, "extraction_method": {"enum": ["text_layer", "ocr", "none"]},
+        "raw_text_sha256": {"$ref": "#/$defs/Hash"}, "parser_revision": {"$ref": "#/$defs/Id"},
+        "metrics": {"type": "array", "items": {"$ref": "#/$defs/Metric"}}, "warnings": {"$ref": "#/$defs/Ids"}
+      }
+    },
+    "Hint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hint_id", "level", "text", "evidence_ids"],
+      "properties": {"hint_id": {"$ref": "#/$defs/Id"}, "level": {"type": "integer", "minimum": 1, "maximum": 3},
+        "text": {"$ref": "#/$defs/Id"}, "evidence_ids": {"$ref": "#/$defs/EvidenceIds"}}
+    },
+    "Distractor": {
+      "type": "object", "additionalProperties": false,
+      "required": ["option_id", "status", "rationale", "evidence_ids"],
+      "properties": {"option_id": {"$ref": "#/$defs/Id"},
+        "status": {"enum": ["supported", "unsupported", "uncertain", "not_evaluated"]},
+        "rationale": {"$ref": "#/$defs/NullableId"}, "evidence_ids": {"$ref": "#/$defs/Ids"}}
+    },
+    "PrivateAnswer": {
+      "type": "object", "additionalProperties": false,
+      "required": ["correct_option_id", "explanation", "distractors"],
+      "properties": {"correct_option_id": {"$ref": "#/$defs/Id"}, "explanation": {"$ref": "#/$defs/Id"},
+        "distractors": {"type": "array", "items": {"$ref": "#/$defs/Distractor"}}}
+    },
+    "Review": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rubric_version", "evaluator_version", "model_execution_fingerprint", "reviewed_candidate_sha256", "grounding", "correctness", "pedagogy", "leakage", "human_evaluation_status", "reviewed_at"],
+      "properties": {
+        "rubric_version": {"$ref": "#/$defs/Id"}, "evaluator_version": {"$ref": "#/$defs/NullableId"},
+        "model_execution_fingerprint": {"$ref": "#/$defs/NullableHash"}, "reviewed_candidate_sha256": {"$ref": "#/$defs/Hash"},
+        "grounding": {"$ref": "#/$defs/Verdict"}, "correctness": {"$ref": "#/$defs/Verdict"},
+        "pedagogy": {"$ref": "#/$defs/Verdict"}, "leakage": {"$ref": "#/$defs/Verdict"},
+        "human_evaluation_status": {"enum": ["not_evaluated", "developer_fixture", "human_reviewed"]},
+        "reviewed_at": {"anyOf": [{"$ref": "#/$defs/Timestamp"}, {"type": "null"}]}
+      }
+    },
+    "Verdict": {"enum": ["pass", "fail", "uncertain", "not_evaluated"]},
+    "QuizGuidance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract_version", "binding", "question_id", "question_sha256", "status", "reason_codes", "public_hints", "private_answer", "review"],
+      "properties": {
+        "contract_version": {"const": "quiz-guidance/0.2.0-draft"}, "binding": {"$ref": "#/$defs/Binding"},
+        "question_id": {"$ref": "#/$defs/Id"}, "question_sha256": {"$ref": "#/$defs/Hash"},
+        "status": {"enum": ["candidate", "accepted", "needs_review", "rejected", "abstained", "stale"]},
+        "reason_codes": {"$ref": "#/$defs/Ids"}, "public_hints": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/Hint"}},
+        "private_answer": {"$ref": "#/$defs/PrivateAnswer"}, "review": {"$ref": "#/$defs/Review"}
+      }
+    },
+    "ChunkBinding": {
+      "type": "object", "additionalProperties": false, "required": ["chunk_id", "content_sha256", "mapping_status", "evidence_ids"],
+      "properties": {"chunk_id": {"$ref": "#/$defs/Id"}, "content_sha256": {"$ref": "#/$defs/Hash"},
+        "mapping_status": {"enum": ["exact", "unknown"]}, "evidence_ids": {"$ref": "#/$defs/EvidenceIds"}}
+    },
+    "ConceptBinding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["item_id", "knowledge_unit_ids", "concept_ids", "primary_concept_id", "resolution_status", "sense_ref", "source_chunks"],
+      "properties": {
+        "item_id": {"$ref": "#/$defs/Id"}, "knowledge_unit_ids": {"$ref": "#/$defs/EvidenceIds"},
+        "concept_ids": {"$ref": "#/$defs/Ids"}, "primary_concept_id": {"$ref": "#/$defs/NullableId"},
+        "resolution_status": {"enum": ["resolved", "ambiguous", "unresolved"]}, "sense_ref": {"$ref": "#/$defs/NullableId"},
+        "source_chunks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/ChunkBinding"}}
+      }
+    },
+    "ConceptBindings": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract_version", "binding", "registry_version", "normalizer_version", "bindings"],
+      "properties": {"contract_version": {"const": "concept-bindings/0.2.0-draft"}, "binding": {"$ref": "#/$defs/Binding"},
+        "registry_version": {"$ref": "#/$defs/Id"}, "normalizer_version": {"$ref": "#/$defs/Id"},
+        "bindings": {"type": "array", "items": {"$ref": "#/$defs/ConceptBinding"}}}
+    }
+  }
+}

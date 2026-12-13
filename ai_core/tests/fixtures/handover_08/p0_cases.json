@@ -1,0 +1,37 @@
+{
+  "fixture_version": "handover-08-v1",
+  "mode": "fixture_test",
+  "permission_evidence": "Developer-authored synthetic text and provider replays for repository tests. No private source, response, answer key or human annotation.",
+  "not_original_pdf": true,
+  "document_id": "h08-csdl-synthetic",
+  "pages": [
+    {"chapter": "Khóa chính", "text": "Khóa chính xác định duy nhất mỗi bản ghi trong bảng."},
+    {"chapter": "Khóa ngoại", "text": "Khóa ngoại là thuộc tính dùng để liên kết các bảng. Khóa ngoại tham chiếu Khóa chính."}
+  ],
+  "units": [
+    {"id": "k-pk", "concept": "Khóa chính", "type": "definition", "page": 1, "quote": "Khóa chính xác định duy nhất mỗi bản ghi trong bảng."},
+    {"id": "k-fk", "concept": "Khóa ngoại", "type": "definition", "page": 2, "quote": "Khóa ngoại là thuộc tính dùng để liên kết các bảng."},
+    {"id": "k-rel", "concept": "Khóa ngoại", "type": "relation", "page": 2, "quote": "Khóa ngoại tham chiếu Khóa chính.", "subject": "Khóa ngoại", "predicate": "tham chiếu", "object": "Khóa chính"}
+  ],
+  "summary_cases": [
+    {"id": "two_chapters_c1", "local_ids": [["c1"], ["c1"]], "current_error": "duplicate_claim_id"},
+    {"id": "many_chapters", "local_ids": [["c1", "c2"], ["c1", "c2"], ["c1"], ["c2"]], "current_error": "duplicate_claim_id"},
+    {"id": "delimiter_adversary", "local_ids": [["c1", "b2-c1"], ["c1", "sc1:5b5d"]], "current_error": "duplicate_claim_id"},
+    {"id": "unique_local_ids", "local_ids": [["a"], ["b"]], "current_error": null}
+  ],
+  "model_cases": [
+    {"id": "alias_snapshot", "requested": "gpt-4o-mini", "resolved": "gpt-4o-mini-2024-07-18", "current": "lineage_error", "proposed": "accept_only_with_approved_resolution_binding"},
+    {"id": "pinned_snapshot", "requested": "gpt-4o-mini-2024-07-18", "resolved": "gpt-4o-mini-2024-07-18", "current": "ready", "proposed": "accept"},
+    {"id": "true_mismatch", "requested": "gpt-4o-mini", "resolved": "gpt-4.1-mini-2025-04-14", "current": "lineage_error", "proposed": "reject"},
+    {"id": "snapshot_change", "requested": "fixture-model-r1", "resolved": "fixture-model-r2", "current": "lineage_error", "proposed": "invalidate_and_require_new_resolution_binding"}
+  ],
+  "relation_cases": [
+    {"id": "explicit_canonical", "definitions": 2, "facts": 0, "relations": 1, "current": "accepted_with_fixture_critic"},
+    {"id": "fact_only", "definitions": 2, "facts": 1, "relations": 0, "current": "no_explicit_relations"},
+    {"id": "no_relation_source", "definitions": 2, "facts": 0, "relations": 0, "current": "no_explicit_relations"},
+    {"id": "missing_unit_evidence", "current": "invalid_structured_output", "desired": "reject"},
+    {"id": "unknown_endpoint", "current": "ready_known_gap", "desired": "reject_or_needs_review"},
+    {"id": "empty_relation_evidence", "current": "ready_known_gap", "desired": "reject_or_needs_review"},
+    {"id": "reversed_extraction", "current": "ready_known_gap", "desired": "reject_or_needs_review"}
+  ]
+}
