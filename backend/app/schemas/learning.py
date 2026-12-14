@@ -32,3 +32,5 @@ class LearningArtifactResponse(BaseModel):
     # Null unless accepted. Raw candidate is persisted server-side for auditing.
     payload: dict[str, Any] | None = None
     evidence_ids: list[str] = Field(default_factory=list)
+    # Public objective IDs only; no answer keys, factual claims or explanations.
+    generation_scope: dict[str, str] | None = None

@@ -12,7 +12,7 @@ from edumind_ai_core.v2.contracts import PreparationOutput
 from edumind_ai_core.v2.generation import TaskSpecificGenerator
 
 MAX_CONTEXT_TOKENS = 3000
-BUDGET_VERSION = "backend-context-v3-distinct-flashcards"
+BUDGET_VERSION = "backend-context-v4-mcq-objectives"
 
 
 def compact_unit(unit: dict) -> dict:

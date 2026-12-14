@@ -50,10 +50,14 @@ Mặc định OpenAI hiện là `gpt-4o-mini` cho main/fast/learning/review theo
 
 ## Đối chiếu transport và chi phí thật — 14/12/2026
 
-Prompt compact phân biệt rõ alias nguồn `chunk_id=c1,c2` với `claim_id=claim_1,...`; mọi `item.claim_ids` phải tham chiếu claim đã khai báo và mọi claim phải được sử dụng. `BUDGET_VERSION=backend-context-v3-distinct-flashcards` làm mất hiệu lực cache transport cũ, bao gồm thay đổi chỉ dẫn Flashcard không lặp câu hỏi (vòng trước dùng `backend-context-v2-claim-links`). Không tự sửa ID, bỏ claim hay nới gate để hợp thức hóa đầu ra.
+Prompt compact phân biệt rõ alias nguồn `chunk_id=c1,c2` với `claim_id=claim_1,...`; mọi `item.claim_ids` phải tham chiếu claim đã khai báo và mọi claim phải được sử dụng. `BUDGET_VERSION=backend-context-v4-mcq-objectives` làm mất hiệu lực cache transport cũ; bản hiện hành thêm scope unit MCQ và reviewer identity. Các vòng trước dùng v2-claim-links và v3-distinct-flashcards. Không tự sửa ID, bỏ claim hay nới gate để hợp thức hóa đầu ra.
 
 Trên PDF phép nhân, sửa prompt vẫn chưa làm batch 5 đạt chuẩn: Flashcard 0/5 accepted, MCQ lỗi liên kết claim. Tạo từng mục đã có Flashcard1/MCQ1 accepted. Artifact lỗi không được cache; chưa kiểm thử positive cache mới bằng inference thật ở revision này.
 
 Summary/Mindmap V2 cần đầy đủ scope nhưng 8 KnowledgeUnit + evidence vượt cận byte bảo thủ của budget3000: trả `context_budget_exceeded`. **API/UI V2 hiện chưa có tùy chọn thu hẹp scope/topic**, nên không hướng dẫn người dùng chọn một nút chưa tồn tại. Thiết kế chia scope minh bạch/consent thuộc backlog Product của Đại, cần thống nhất contract với Huy; không âm thầm bỏ unit. File ngắn hơn là lựa chọn hiện có.
 
 Đợt thật này chênh lệch Admin ghi 53 generation calls, 54.923 input + 14.702 output tokens đã đo, một call thiếu usage; đây là số đếm toàn đợt gồm retry/chẩn đoán, không phải chi phí một lần bấm hay benchmark tiết kiệm. Báo cáo JSON có ước tính chi phí phần đã đo, không thay hóa đơn. Không trừ hai percentile để gọi đó là latency của đợt mới.
+
+### Giới hạn đã kiểm chứng ở bản điều phối MCQ
+
+Dừng sớm giúp tránh lặp tốn phí, không chứng minh model sinh câu tốt hơn. Smoke scoped đầu nhận needs_review rồi gặp scope thiếu nguồn; lượt cuối trả provider_incomplete với 4096 output tokens, đúng cận output đang cấu hình, chưa có incomplete_details để xác định thêm. Không tự tăng output budget hay retry lỗi này. Model vẫn gpt-4o-mini-2024-07-18. Chi tiết tại `output/reports/MCQ_Efficiency_Fix_2026-12-14.json`; không diễn giải thành benchmark acceptance/cost giữa các model.

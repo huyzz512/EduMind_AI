@@ -20,7 +20,10 @@ class RoutedLLMProvider:
         settings = self.settings
         task = request.task
         fast = task in {"knowledge_extract", "topic_suggestions"}
-        model = settings.extraction_model if fast else (settings.learning_llm_model or settings.llm_model)
+        if task == "quality_semantic_review":
+            model = settings.review_llm_model or settings.learning_llm_model or settings.llm_model
+        else:
+            model = settings.extraction_model if fast else (settings.learning_llm_model or settings.llm_model)
         request = compact_knowledge_request(request, settings.max_context_tokens)
         if token_upper_bound(request.user_data) > settings.max_context_tokens:
             raise fail("context_budget_exceeded", "Request data exceeds backend context cap", "provider_config")

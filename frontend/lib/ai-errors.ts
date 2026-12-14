@@ -1,11 +1,17 @@
 /** Translate stable backend error codes without revealing upstream responses. */
-export function aiServiceErrorMessage(detail: unknown): string | null {
+export function aiServiceErrorCode(detail: unknown): string | null {
   const structuredCode = detail && typeof detail === "object" && "code" in detail && typeof detail.code === "string" ? detail.code : null;
-  if (typeof detail !== "string" && !structuredCode) return null;
   const text = typeof detail === "string" ? detail : "";
   const code = structuredCode ?? /^AI processing failed: ([a-z0-9_]+)(?:\s|$)/.exec(text)?.[1]
     ?? (/^[a-z][a-z0-9_]+$/.test(text) ? text : null);
+  return code && /^[a-z][a-z0-9_]+$/.test(code) ? code : null;
+}
+
+export function aiServiceErrorMessage(detail: unknown): string | null {
+  const code = aiServiceErrorCode(detail);
+  const text = typeof detail === "string" ? detail : "";
   const messages: Record<string, string> = {
+    mcq_no_answerable_objective: "Đoạn nguồn vừa chọn chỉ có tiêu đề hoặc bài tập chưa có lời giải, chưa đủ dữ kiện để tạo câu hỏi có đáp án kiểm chứng được. Hãy chọn phần kiến thức khác trong PDF.",
     flashcard_answer_repeats_question: "Thẻ vừa tạo có đáp án lặp lại câu hỏi hoặc chỉ nhắc lại tiêu đề nên chưa được đưa vào bộ học. Hãy tạo lại để chọn kiến thức khác có câu trả lời trong PDF.",
     provider_authentication: "OpenAI từ chối xác thực. Cần kiểm tra khóa truy cập AI của hệ thống.",
     provider_permission_denied: "Tài khoản AI chưa được cấp quyền truy cập dịch vụ hoặc model này.",

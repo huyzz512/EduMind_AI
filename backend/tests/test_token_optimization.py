@@ -152,11 +152,11 @@ def test_v1_prompt_prefers_units_and_drops_duplicate_raw_rag_payload():
 
 def test_routing_fast_tasks_without_changing_deep_generation_or_review():
     settings=Settings(_env_file=None,llm_mode='real_model',openai_api_key='offline',
-                      llm_model='deep-model',llm_fast_model='fast-model')
+                      llm_model='base-model',learning_llm_model='deep-model',llm_fast_model='fast-model',review_llm_model='review-model')
     provider=get_llm_provider(settings)
     request=LLMRequest(task='knowledge_extract',system_instruction='extract',user_data={},response_schema={},prompt_version='test')
     with patch('app.services.llm_provider.OpenAIProvider') as transport:
-        for task,model in [('knowledge_extract','fast-model'),('topic_suggestions','fast-model'),('quality_semantic_review','deep-model')]:
+        for task,model in [('knowledge_extract','fast-model'),('topic_suggestions','fast-model'),('quality_semantic_review','review-model'),('content_generate:mcq','deep-model')]:
             provider.generate(request.model_copy(update={'task':task}))
             assert transport.call_args.args[0].model==model
     with patch('app.services.llm_provider.OpenAIProvider') as transport:

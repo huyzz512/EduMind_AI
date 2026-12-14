@@ -37,6 +37,7 @@ from app.schemas.learning import GenerateLearningRequest, LearningArtifactRespon
 from app.services.embedding_provider import get_embedding_service
 from app.services.llm_provider import get_llm_provider
 from app.services.flashcard_admission import require_distinct_flashcard_answer
+from app.services.mcq_objectives import select_mcq_objective, MCQ_OBJECTIVE_VERSION
 from app.services.retrieval_pg import PGVectorStore, chunk_from_db
 from edumind_ai_core.contracts.retrieval import VectorRecord
 from edumind_ai_core.bkt.engine import BKTService
@@ -129,6 +130,7 @@ def to_public_response(row: LearningArtifact) -> LearningArtifactResponse:
             if row.validation_status == "accepted" and row.artifact_type != "mcq" else None),
         # Correct MCQ option and explanation remain private until quiz submission.
         evidence_ids=list(decision.get("evidence_ids") or []),
+        generation_scope=decision.get("generation_scope"),
     )
 
 
@@ -309,11 +311,16 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             raise HTTPException(status_code=409, detail="No indexed RAG context: index this PDF in Step 7")
         chunks = tuple(hit.chunk for hit in context.passages)
         source_context_hash, cache_key = context_cache_key(document, request, chunks, settings)
-        cached = accepted_context_cache(db, document, request, chunks, settings, cache_key)
-        if cached is not None:
-            record_cache_hit(f"content_generate:{request.artifact_type}")
-            return to_public_response(cached)
+        # MCQ cache lookup follows objective selection, so a new source objective
+        # is not mistaken for a previously generated question on the same chunk.
+        scoped_mcq = request.artifact_type == "mcq" and settings.llm_mode == "real_model"
+        if not scoped_mcq:
+            cached = accepted_context_cache(db, document, request, chunks, settings, cache_key)
+            if cached is not None:
+                record_cache_hit(f"content_generate:{request.artifact_type}")
+                return to_public_response(cached)
         llm = get_llm_provider(settings)
+        review_model = settings.review_llm_model or settings.learning_llm_model or settings.llm_model
         prepared = prepared_knowledge(db, document, chunks, settings)
         extracted = None
         if prepared:
@@ -340,6 +347,18 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             db, document_id=document.id, artifact_type=request.artifact_type,
             mode=settings.llm_mode,
         )
+        generation_scope = None
+        if scoped_mcq:
+            valid_units, evidence, generation_scope = select_mcq_objective(
+                valid_units, evidence, chunks, prior_candidates, request.variation_index)
+            source_context_hash, cache_key = context_cache_key(document, request, chunks, settings,
+                objective_id=generation_scope["knowledge_unit_id"])
+            cached = accepted_context_cache(db, document, request, chunks, settings, cache_key)
+            if cached is not None:
+                record_cache_hit("content_generate:mcq")
+                return to_public_response(cached)
+        generation_metadata = ({"generation_scope": generation_scope, "generation_policy": MCQ_OBJECTIVE_VERSION}
+                               if generation_scope else {})
         generated = GENERATOR_BY_TYPE[request.artifact_type](llm).generate(
             valid_units,
             context,
@@ -368,7 +387,8 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
                 and settings.llm_mode == "real_model"
                 and request.allow_external_processing
             )
-            already_reviewed = old_quality.get("semantic_review_method") == REVIEW_PROMPT_VERSION
+            already_reviewed = (old_quality.get("semantic_review_method") == REVIEW_PROMPT_VERSION
+                                and old_quality.get("semantic_review_model") == review_model)
             if previous.validation_status == "accepted" or not review_enabled or already_reviewed:
                 logger.warning(
                     "learning_cached_return document_id=%s kind=%s status=%s "
@@ -396,7 +416,8 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
         report = gate.evaluate_set(
             [candidate], knowledge_units=valid_units, evidence=evidence, chunks=chunks,
             reference_concept_ids=sorted({unit.concept_id for unit in valid_units}),
-            coverage_scope_id=f"document:{document.id}",
+            coverage_scope_id=(f"document:{document.id}:unit:{generation_scope['knowledge_unit_id']}"
+                               if generation_scope else f"document:{document.id}"),
             existing_peers=existing_peers,
         )
         decision = report.results[0]
@@ -433,9 +454,11 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             previous.context_hash = cache_key
             previous.quality_json = {
                 "source_context_hash": source_context_hash,
+                **generation_metadata,
                 **decision.model_dump(mode="json"),
                 **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": REVIEW_PROMPT_VERSION,
+                "semantic_review_model": review_model,
                 "quality_review_history": (prior_history[-3:] + [{
                     "old_status": old_status,
                     "old_dqs": old_quality.get("dqs"),
@@ -464,11 +487,13 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             query=request.query, context_hash=cache_key, candidate_json=candidate.model_dump(mode="json"),
             quality_json={
                 "source_context_hash": source_context_hash,
+                **generation_metadata,
                 **decision.model_dump(mode="json"),
                 **source_snapshot(document, evidence, decision.evidence_ids),
                 "semantic_review_method": (
                     REVIEW_PROMPT_VERSION if reviewers else "not_evaluated"
                 ),
+                "semantic_review_model": review_model if reviewers else None,
             },
         )
         db.add(row)

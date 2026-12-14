@@ -15,6 +15,7 @@ import { ContentReview } from "@/components/content-review";
 import { EvidenceButton } from "@/components/evidence-button";
 import { useStudy } from "@/components/study-provider";
 import { cleanQuizOption, readableSentence } from "@/lib/text";
+import { fillQuizPool, type QuizBatchProgress } from "@/lib/quiz-generation";
 import { groupQuizQuestions, groupedSelection } from "@/lib/quiz-display";
 import { isTypingTarget } from "@/lib/study-shortcuts";
 import { useSearchParams } from "next/navigation";
@@ -59,7 +60,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   // Count is the number of distinct, Quality-Gate-accepted MCQs, not the number
   // of LLM calls. /recommendations reports the usable pool without answer keys.
   const [availableCount, setAvailableCount] = useState<number | null>(null);
-  const [batchProgress, setBatchProgress] = useState<{ attempt: number; limit: number; available: number; target: number } | null>(null);
+  const [batchProgress, setBatchProgress] = useState<QuizBatchProgress | null>(null);
   const [stopRequested, setStopRequested] = useState(false);
   const stopBatchRef = useRef(false);
   const autoSourceRef = useRef<AbortController | null>(null);
@@ -169,28 +170,19 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
     return () => { alive = false; controller.abort(); };
   }, [token, documentId, count, hasChunks, focusConcept, focusTopic]);
 
-  async function readAvailableCount(): Promise<number> {
+  async function readAvailableCount(expectedScope = navigationScope.current): Promise<number> {
     if (!token) throw new Error("Bạn cần đăng nhập để lấy câu hỏi.");
     // This is a read-only recommendation: does not start Quiz or leak correct answers.
     const recommendation = await api.quizRecommendation(token, documentId, count, { conceptId: focusConcept, topic: focusTopic });
     const available = recommendation.selected_question_ids.length;
-    setAvailableCount(available);
+    if (navigationScope.current === expectedScope) setAvailableCount(available);
     return available;
   }
 
-  // Each generation call produces at most ONE MCQ. Rotate retrieval focus so
-  // different source passages can be used while keeping the selected topic.
-  function queryForAttempt(attempt: number, selectedTopic = topic, selectedQuery = query): string {
-    const t = selectedTopic.trim();
-    const searches = [
-      selectedQuery.trim(),
-      `${t}: các định nghĩa và khái niệm được mô tả trong tài liệu`,
-      `${t}: đặc điểm, chức năng và vai trò được giải thích trong tài liệu`,
-      `${t}: mối quan hệ, điều kiện và điểm khác nhau trong tài liệu`,
-      `${t}: quy trình, trình tự hoặc các bước thực hiện trong tài liệu`,
-      `${t}: các trường hợp, nguyên tắc và ứng dụng được nêu trong tài liệu`,
-    ];
-    return searches[attempt % searches.length].slice(0, 500);
+  // The backend chooses a validated objective; keep retrieval on the user's topic
+  // instead of cycling generic relation/procedure prompts on every document.
+  function queryForAttempt(_attempt: number, selectedTopic = topic, selectedQuery = query): string {
+    return (selectedQuery.trim() || topicQuestion("mcq", selectedTopic.trim())).slice(0, 500);
   }
 
   function selectTopic(chosen: string) {
@@ -291,57 +283,45 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         setMessage(`Ngân hàng đã có đủ ${target} câu đạt kiểm định. Nhấn “Bắt đầu làm bài”.`);
         return;
       }
-      // Explicitly bounded: the user opted in, but each AI call may incur cost.
-      // Quality rejection or a repeated model answer must not stop the batch
-      // prematurely. Four attempts per missing question gives the model room to
-      // select another grounded claim while keeping paid calls explicitly bounded.
-      const limit = Math.min(60, Math.max(8, missing * 4));
-      let rejection = "";
-      let failure = "";
+      let batch;
       try {
-        for (let attempt = 0; attempt < limit && available < target; attempt++) {
-          if (stopBatchRef.current || navigationScope.current !== expectedScope) break;
-          const requestTopic = generationTopics[attempt % generationTopics.length];
-          const requestQuery = queryForAttempt(attempt, requestTopic, automatic ? topicQuestion("mcq", requestTopic) : query);
-          setBatchProgress({ attempt: attempt + 1, limit, available, target });
-          let artifact;
-          try {
-            artifact = await api.generateLearning(
-              token, documentId, "mcq", requestQuery, requestTopic, consent, attempt,
-            );
-          } catch (err) {
-            // 409 (no validated evidence) is not resolved by repeating OpenAI.
-            failure = learningErrorMessage(err, "AI không tạo được câu hỏi.");
-            break;
-          }
-          if (artifact.status !== "accepted") {
-            rejection = reasonsForUser([
-              ...artifact.rejection_reasons, ...artifact.warnings,
-            ]).join(" ; ") || "Câu hỏi chưa vượt qua kiểm định nguồn PDF.";
-          }
-          let updated;
-          try {
-            updated = await readAvailableCount();
-          } catch (err) {
-            failure = learningErrorMessage(err, "Không kiểm tra được ngân hàng câu hỏi.");
-            break;
-          }
-          available = updated;
-          setBatchProgress({ attempt: attempt + 1, limit, available, target });
-        }
+        batch = await fillQuizPool({
+          available, target,
+          shouldStop: () => stopBatchRef.current || navigationScope.current !== expectedScope,
+          onProgress: progress => { if (navigationScope.current === expectedScope) setBatchProgress(progress); },
+          readAvailable: () => readAvailableCount(expectedScope),
+          generate: async attempt => {
+            const requestTopic = generationTopics[attempt % generationTopics.length];
+            const requestQuery = queryForAttempt(attempt, requestTopic, automatic ? topicQuestion("mcq", requestTopic) : query);
+            try {
+              return await api.generateLearning(token, documentId, "mcq", requestQuery, requestTopic, consent, attempt);
+            } catch (error) {
+              // A missing source objective is a skipped retrieval scope, not a
+              // fabricated rejected artifact. Automatic mode can try the next topic.
+              if (automatic && error instanceof ApiError && error.code === "mcq_no_answerable_objective") return { status: "no_source" as const };
+              throw error;
+            }
+          },
+        });
       } finally {
-        setBatchProgress(null);
-        setStopRequested(false);
+        if (navigationScope.current === expectedScope) { setBatchProgress(null); setStopRequested(false); }
       }
-      const finalMessage = available >= target
-        ? `Đã có đủ ${available}/${target} câu hỏi đạt kiểm định. Nhấn “Bắt đầu làm bài” để luyện tập.`
-        : `Hiện có ${available}/${target} câu hỏi đủ điều kiện. ${stopBatchRef.current
-          ? "Đã dừng theo yêu cầu."
-          : failure ? "Tạo câu hỏi bị gián đoạn do lỗi dịch vụ; xem thông báo bên dưới."
-          : "Chưa thể bổ sung đủ câu từ PDF và Quality Gate hiện tại."}`;
-      setMessage(finalMessage);
-      if (failure) setError(failure);
-      else if (rejection && available < target) setError(`Một số câu chưa đạt kiểm định: ${rejection}`);
+      if (navigationScope.current !== expectedScope) return;
+      const stopped = batch.reason === "cancelled" ? "Đã dừng theo yêu cầu."
+        : batch.reason === "no_growth" ? "Đã dừng vì 3 lượt liên tiếp không có thêm câu hợp lệ để tránh tốn chi phí."
+        : batch.reason === "error" ? "Tạo câu hỏi bị gián đoạn; xem thông báo bên dưới."
+        : "Đã hết giới hạn lượt tạo của lần này.";
+      setMessage(batch.available >= target
+        ? `Đã có đủ ${batch.available}/${target} câu hỏi đạt kiểm định. Nhấn “Bắt đầu làm bài” để luyện tập.`
+        : `Hiện có ${batch.available}/${target} câu hỏi đủ điều kiện. ${stopped} Sau ${batch.attempts} lượt: ngân hàng tăng ${batch.counts.added} câu, ${batch.counts.needsReview} cần kiểm tra, ${batch.counts.rejected} bị loại, ${batch.counts.repeated} lượt trùng câu đã có, ${batch.counts.sourcesSkipped} đoạn nguồn chưa có dữ kiện trả lời.`);
+      if (batch.error) {
+        if (batch.error instanceof ApiError && batch.error.status === 401) signOut();
+        else setError(learningErrorMessage(batch.error, "AI không tạo được câu hỏi."));
+      } else if (batch.lastRejectedArtifact && batch.available < target) {
+        const candidate = batch.lastRejectedArtifact;
+        const rejection = reasonsForUser([...candidate.rejection_reasons, ...candidate.warnings]).join(" ; ");
+        setError(`Một số câu chưa đạt kiểm định: ${rejection || "Chưa đủ bằng chứng từ PDF."}`);
+      }
     });
   };
 
@@ -438,7 +418,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         <div><h3 className="font-semibold">Tạo trắc nghiệm tự động</h3><p className="mt-1 text-sm leading-6 text-muted">Chọn số câu, AI tự lấy đề mục từ PDF để tạo câu hỏi. Không cần chọn hay nhập chủ đề; chỉ câu đạt kiểm định mới được đưa vào bài.</p></div>
         <label className="flex items-center gap-2 text-xs leading-6 text-fg dark:text-slate-200">
           <input type="checkbox" disabled={loading} checked={consent} onChange={e => setConsent(e.target.checked)} />
-          Tôi có quyền sử dụng PDF và đồng ý gửi đoạn trích tới AI bên ngoài. Tối đa 60 lượt mỗi lần tạo, có thể phát sinh chi phí; tôi có thể dừng tạo thêm.
+          Tôi có quyền sử dụng PDF và đồng ý gửi đoạn trích tới AI bên ngoài. Tối đa 60 lượt mỗi lần tạo, có thể phát sinh chi phí. Hệ thống dừng sau 3 lượt liên tiếp không có câu mới hợp lệ; tôi có thể dừng sớm.
         </label>
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-4">
           <label className="text-sm font-semibold text-fg dark:text-slate-200" htmlFor="quiz-count">Số câu muốn luyện tập</label>
@@ -454,7 +434,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
         </div>
         <div className="space-y-1 text-xs leading-6 text-muted dark:text-slate-300" role="status">
           <p>Ngân hàng câu hỏi hợp lệ: <strong>{availableCount === null ? "Đang kiểm tra" : `${availableCount}/${count} câu cần luyện`}</strong>. Chỉ câu hỏi được Quality Gate chấp nhận mới được tính.</p>
-          <p>Mỗi lượt gọi AI hiện sinh tối đa 1 câu; tạo đủ số lượng có thể mất thời gian và phát sinh chi phí. Nếu PDF thiếu bằng chứng, hệ thống sẽ dừng, không tạo câu giả.</p>
+          <p>Mỗi lượt ưu tiên một ý kiến thức đã xác thực để tạo tối đa 1 câu; tránh dùng tiêu đề hoặc yêu cầu bài tập chưa có lời giải. Nếu PDF thiếu bằng chứng, hệ thống sẽ dừng, không tạo câu giả.</p>
           {batchProgress && <p className="font-semibold text-primary dark:text-violet-300">Đang thực hiện lượt {batchProgress.attempt}/{batchProgress.limit} · Đã có {batchProgress.available}/{batchProgress.target} câu đạt kiểm định.</p>}
         </div>
       </div>

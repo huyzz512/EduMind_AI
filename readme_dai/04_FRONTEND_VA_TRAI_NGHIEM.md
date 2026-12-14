@@ -134,3 +134,9 @@ Kiểm thử thực tế tài liệu 123 trang: API vẫn có 24 cạnh bố c�
 - Tổng quan Mindmap dùng cạnh Bézier (`type: default`) như trước; giữ nguyên nhóm6nhánh, phân trang, zoom/pan, danh sách và liên kết nguồn. Chỉ đổi cách vẽ đường nối, không thêm quan hệ tri thức.
 - Quiz có **Tạo trắc nghiệm tự động** ở trên: chọn số câu và xác nhận xử lý AI; đề mục lấy từ PDF, không bắt nhập chủ đề/nội dung. Phần **Tự chọn chủ đề (tùy chọn)** nằm bên dưới, có thể mở khi cần. Cả hai dùng cùng ngân hàng đạt gate, vòng tạo có giới hạn/dừng, chấm server và BKT như cũ; không tự bắt đầu paid generation khi mở trang.
 - Kiểm thử Cốc Cốc390/1440px ×sáng/tối; thẻ cũ lặp bị ẩn, cạnh có đường cong thật, nút tự động bật sau consent dù hai ô chủ đề/nội dung trống. Một yêu cầu Quiz tự động thật trả200 nhưng cần review nên không công bố; một Flashcard mới accepted và hai mặt khác nhau. Xem06 để phân biệt UI pass với chất lượng AI.
+
+## Kiểm soát lượt tạo Quiz không có tiến triển — 14/12/2026
+
+`lib/quiz-generation.ts` điều phối batch và đếm mức tăng thật của ngân hàng từ server. Sau 3 request liên tiếp không có thêm câu hợp lệ, tự dừng; một response accepted nhưng trùng câu cũ vẫn tính là không tăng. Có thống kê ngân hàng tăng, needs_review, rejected, lượt trùng và đoạn nguồn thiếu dữ kiện. Tăng thật sẽ reset streak; giữ nút dừng sau request hiện tại và giới hạn tối đa 60 request.
+
+Chế độ tự động nhận mã lỗi ổn định qua `ApiError.code` để bỏ qua scope `mcq_no_answerable_objective` rồi thử đề mục tiếp theo. Không dựng artifact rejected giả. Chế độ chọn chủ đề thủ công vẫn báo rõ thiếu nguồn cho phạm vi đã chọn. Query không còn luân phiên các yêu cầu quan hệ/quy trình không phù hợp mọi PDF. Điều hướng sang tài liệu khác dừng lượt tiếp theo và không ghi số lượng cũ vào tài liệu mới.

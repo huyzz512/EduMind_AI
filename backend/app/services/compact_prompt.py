@@ -30,6 +30,11 @@ def compact_knowledge_request(request, limit: int):
             kept.append(peer)
     data["existing_artifacts"] = kept
     instruction = request.system_instruction + (FLASHCARD_INSTRUCTION if request.task == "content_generate:flashcard" else "")
+    if request.task == "content_generate:mcq":
+        instruction += (" Product task scope: generate ONE question about the supplied validated knowledge objective. "
+            "Use only its supplied evidence for the correct answer and explanation. Do not solve unanswered worksheet "
+            "instructions or invent solutions. Do not copy the answer into the question stem. "
+            "Existing artifacts are avoidance context, never new factual evidence.")
     return request.model_copy(update={"user_data": data, "system_instruction": instruction})
 
 

@@ -5,6 +5,7 @@ import json
 from sqlalchemy import select
 from app.db.models import LearningArtifact
 from app.services.context_budget import BUDGET_VERSION
+from app.services.quality_review import REVIEW_PROMPT_VERSION
 from app.services.flashcard_admission import has_distinct_flashcard_answer
 from edumind_ai_core.contracts.content import FlashcardContent
 from edumind_ai_core.contracts.content import LearningContentCandidate
@@ -15,7 +16,7 @@ from edumind_ai_core.generation.services import GenerationPromptBuilder
 from edumind_ai_core.knowledge.extraction import ExtractionPromptBuilder
 
 
-def context_cache_key(document, request, chunks, settings):
+def context_cache_key(document, request, chunks, settings, *, objective_id=None):
     base = {"chunk_ids": sorted(chunk.chunk_id for chunk in chunks),
             "topic": request.topic, "artifact_type": request.artifact_type}
     source_hash = sha256(json.dumps(base, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -29,7 +30,8 @@ def context_cache_key(document, request, chunks, settings):
         "generation_prompt": GenerationPromptBuilder.version,
         "extraction_prompt": ExtractionPromptBuilder.version,
         "semantic_review": settings.quality_semantic_review_enabled,
-        "review_model": settings.review_llm_model}
+        "review_model": settings.review_llm_model, "review_prompt_version": REVIEW_PROMPT_VERSION,
+        "objective_id": objective_id}
     key = sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     return source_hash, key
 

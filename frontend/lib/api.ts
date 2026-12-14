@@ -3,7 +3,7 @@ import type {
   DocumentChunk, DocumentItem, DocumentPage,
   ProcessingJob, TokenResponse, UploadResponse, User, RetrievalSearchResponse, IndexResponse, LearningArtifact, ArtifactType, QuizSession, QuizResult, QuizHistory, MasteryRecord, QuizRecommendation, StudentDashboard, CitedAnswer, V2PipelineStatus, V2Job, V2Preparation, V2GenerationKind, V2ArtifactResponse, V2QuizResult,
 } from "@/lib/types";
-import { aiServiceErrorMessage } from "@/lib/ai-errors";
+import { aiServiceErrorMessage, aiServiceErrorCode } from "@/lib/ai-errors";
 import { withRequestDeadline } from "@/lib/api-transport";
 import type { AIUsageReport } from "@/lib/types";
 import type { ArtifactSources, ReviewTarget } from "@/lib/types";
@@ -41,6 +41,7 @@ export class ApiError extends Error {
     message: string,
     public readonly requestId?: string,
     public readonly validationIssues: ValidationIssue[] = [],
+    public readonly code?: string,
   ) {
     // Step 11: show a server-generated trace ID without exposing internal errors.
     super(requestId ? `${message} (Mã yêu cầu: ${requestId})` : message);
@@ -187,7 +188,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     // CORS expose_headers in FastAPI makes X-Request-ID readable by browser JS.
     const requestId = response.headers.get("X-Request-ID") ?? undefined;
     const validationIssues = response.status === 422 ? readValidationIssues(payload) : [];
-    throw new ApiError(response.status, describeError(detail, response.status, validationIssues), requestId, validationIssues);
+    throw new ApiError(response.status, describeError(detail, response.status, validationIssues), requestId, validationIssues, aiServiceErrorCode(detail) ?? undefined);
   }
   return payload as T;
 }

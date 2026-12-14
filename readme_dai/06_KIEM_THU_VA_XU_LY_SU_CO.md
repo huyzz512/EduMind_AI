@@ -4,7 +4,24 @@
 
 ## 1. Hồi quy tự động
 
-**Kết quả mới nhất — 14/12/2026:** frontend **115 passed**, TypeScript và production build pass; backend **277 passed** gồm PostgreSQL fixture; Core offline **467 passed, 3 skipped, 3 xfailed**. Ba XFAIL là yêu cầu relation endpoint/evidence/direction chưa được Core triển khai, không tính là nghiệm thu thành công. Các case OpenAI/BGE opt-in trong suite được skip; kiểm thử API thật riêng ở dưới. Không sửa `ai_core/`.
+**Kết quả mới nhất — 14/12/2026:** frontend **121 passed**, TypeScript và production build pass; backend **283 passed** gồm PostgreSQL fixture; Core offline **467 passed, 3 skipped, 3 xfailed**. Ba XFAIL là yêu cầu relation endpoint/evidence/direction chưa được Core triển khai, không tính là nghiệm thu thành công. Các case OpenAI/BGE opt-in trong suite được skip; kiểm thử API thật riêng ở dưới. Không sửa `ai_core/`.
+
+### Bản sửa hiệu suất MCQ trong phạm vi Đại
+
+[Báo cáo](../output/reports/MCQ_Efficiency_Fix_2026-12-14.json) · [Bàn giao Huy](07_BAN_GIAO_HUY.md). Model và ngưỡng Core/BKT giữ nguyên.
+
+| Kiểm tra | Kết quả / giới hạn |
+| --- | --- |
+| Routing | Test model fast/main/review khác tên xác nhận chọn đúng từng task; đổi reviewer model cho phép review lại pending, cùng identity không review mù |
+| Source objective | Chọn một unit/ref gốc đã valid; bỏ heading/unanswered task rõ ràng; ưu tiên unit ít dùng; metadata/scope không chứa đáp án riêng tư |
+| Cache | Hai objective trên cùng chunk có cache identity khác; reviewer prompt/model cũng phân biệt |
+| Batch | Test async xác nhận dừng sau 3 lần không tăng, accepted trùng không tính mới, tăng thật reset streak, cancel/error không tự retry, nguồn thiếu được skip riêng |
+| Toàn suite | Backend **283 pass** gồm PostgreSQL cô lập; frontend **121 pass**, types/build pass; Core **467 pass / 3 skip / 3 xfail** |
+| API thật ban đầu | Scoped MCQ vẫn needs_review; scope sau thiếu dữ kiện trả422 trước sinh MCQ. Không nới gate hoặc tạo đáp án giả |
+| API thật bản cuối | Pool trước thử là3; một request trả503/provider_incomplete, 4096 output tokens, không sinh thêm artifact và UI dừng ngay. Chưa chứng minh tỷ lệ accepted tăng |
+| UI | 12 lượt sạch cache và 12 lượt cache hiện tại trên 390px/1440px × sáng/tối không overflow/runtime exception |
+
+Một cảnh báo React hydration #418 xuất hiện ở smoke ngay sau build; không tái hiện ở 24 lượt kiểm tra lại. Chưa xác định nguyên nhân, không thêm suppress để che lỗi; giữ log ở report để theo dõi. Ảnh/raw cục bộ: `tmp/mcq-efficiency-browser/`. Không gọi so sánh model mới, không thay cấu hình model, không dùng test offline để nhận là paid inference đã pass.
 
 ### Bổ sung sửa thẻ / Mindmap / Quiz tự động
 

@@ -130,6 +130,7 @@ export type LearningArtifact = {
   warnings: string[]; rejection_reasons: string[];
   quality_components?: Partial<Record<"grounding" | "completeness" | "consistency" | "coverage" | "uniqueness" | "format_validity", number | null>>;
   payload: LearningPayload | null; evidence_ids: string[];
+  generation_scope?: {kind: string; knowledge_unit_id: string; concept_id: string} | null;
 };
 
 // Step 9: public quiz questions DO NOT contain correct_option_id / explanation.
