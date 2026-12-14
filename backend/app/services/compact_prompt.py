@@ -5,6 +5,7 @@ import json
 from edumind_ai_core.contracts.errors import fail
 from edumind_ai_core.evidence.linking import EvidenceReferenceValidator, SourceChunkMatcher
 from app.services.context_budget import token_upper_bound, compact_unit
+from app.services.flashcard_admission import FLASHCARD_INSTRUCTION, require_distinct_flashcard_answer
 
 
 def compact_knowledge_request(request, limit: int):
@@ -28,7 +29,8 @@ def compact_knowledge_request(request, limit: int):
         if token_upper_bound({**data, "existing_artifacts": [*kept, peer]}) <= limit:
             kept.append(peer)
     data["existing_artifacts"] = kept
-    return request.model_copy(update={"user_data": data})
+    instruction = request.system_instruction + (FLASHCARD_INSTRUCTION if request.task == "content_generate:flashcard" else "")
+    return request.model_copy(update={"user_data": data, "system_instruction": instruction})
 
 
 class CompactTaskProvider:
@@ -94,7 +96,15 @@ class CompactTaskProvider:
             raise fail("context_budget_exceeded", "Prepared context exceeds budget", "provider_config")
         instruction = (request.system_instruction + " Transport reference contract: each claim must use a single "
             "chunk_id from the supplied compact aliases instead of evidence_ids. Do not reproduce source quotes. "
-            "Validated unit content is the primary source; use its chunk_ids to attribute claims.")
+            "Validated unit content is the primary source; use its chunk_ids to attribute claims. "
+            "Reference namespaces are different: chunk_id (c1, c2, ...) names a source chunk; "
+            "claim_id (use claim_1, claim_2, ...) names a generated claim. Each item.claim_ids "
+            "must contain only exact claim_id values from the root claims array, never source "
+            "chunk aliases or blueprint IDs. Every root claim must be linked by at least one "
+            "item, every item claim link must exist, and generated claim IDs must be unique. "
+            "Check these links across the entire batch before returning JSON.")
+        if request.task == "v2_flashcard":
+            instruction += FLASHCARD_INSTRUCTION
         return request.model_copy(update={"system_instruction": instruction, "user_data": data, "response_schema": schema})
 
     def generate(self, task, request):
@@ -104,6 +114,9 @@ class CompactTaskProvider:
             return response
         try:
             payload = json.loads(response.text)
+            if request.task == "v2_flashcard":
+                for item in payload["items"]:
+                    require_distinct_flashcard_answer(item["front"], item["back"])
             visible = set(wire.response_schema["$defs"]["Claim"]["properties"]["chunk_id"]["enum"])
             for claim in payload["claims"]:
                 alias = claim.pop("chunk_id")

@@ -1,7 +1,7 @@
 # EduMind AI — tài liệu Product & Integration
 
 Tài liệu phần **Phạm Quốc Đại — Full-stack / Product & Integration Lead**.
-Đối chiếu mã nguồn ngày **12/12/2026**. Đọc theo nhu cầu dưới đây; không cần lần theo lịch sử các “Bước” hoặc chép các gói vá cũ.
+Đối chiếu mã nguồn ngày **14/12/2026**. Đọc theo nhu cầu dưới đây; không cần lần theo lịch sử các “Bước” hoặc chép các gói vá cũ.
 
 ## Mục lục
 
@@ -15,6 +15,7 @@ Tài liệu phần **Phạm Quốc Đại — Full-stack / Product & Integration
 | [06 · Kiểm thử và xử lý sự cố](06_KIEM_THU_VA_XU_LY_SU_CO.md) | Lệnh test, tiêu chí nghiệm thu, chẩn đoán lỗi | Kiểm tra trước bàn giao |
 | [07 · Bàn giao Huy](07_BAN_GIAO_HUY.md) | Prompt trao đổi và đầu ra cần từ Data & AI Lead | Phối hợp phần AI/research |
 | [08 · Prompt PDF kiểm thử](08_PROMPT_PDF_KIEM_THU.md) | Đặc tả nguồn nhiều chương, relation, Unicode và bảng tham chiếu riêng | Tạo corpus test mới |
+| [09 · Hướng dẫn chạy web](09_HUONG_DAN_CHAY_WEB.md) | Các bước chạy trên máy Đại, đăng nhập, restart/stop và sửa lỗi | Mở web để sử dụng |
 
 ## Quy ước tài liệu
 

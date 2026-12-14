@@ -7,7 +7,7 @@ from app.db.models import (DocumentPage, SourceChunk, LearningArtifact, Processi
                            ChunkEmbedding, AIJobV2, AIGenerationRunV2, KnowledgeUnitV2, DocumentAIState)
 from app.services.retrieval_pg import chunk_from_db
 
-_BROKEN = re.compile(r"[\uE000-\uF8FF\uFFFD▯□■]")
+_BROKEN = re.compile(r"[\u0000\uE000-\uF8FF\uFFFD▯□■]")
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,95}$")
 
 

@@ -4,7 +4,47 @@
 
 ## 1. Hồi quy tự động
 
-**Nghiệm thu vòng đánh giá web hiện tại (12/12/2026):** frontend **110/110**, TypeScript và production build pass; backend **256/256** gồm PostgreSQL fixture; Core offline **408 passed, 3 skipped** (2 paid OpenAI/1 BGE opt-in không lặp ở vòng này). Core411 có real tests ở bảng lịch sử bên dưới là lần chạy trước, không gộp thành kết quả mới. Cấu hình phục vụ hiện tại là web3000/API8000; các mốc3001/8001 bên dưới chỉ là lịch sử.
+**Kết quả mới nhất — 14/12/2026:** frontend **115 passed**, TypeScript và production build pass; backend **277 passed** gồm PostgreSQL fixture; Core offline **467 passed, 3 skipped, 3 xfailed**. Ba XFAIL là yêu cầu relation endpoint/evidence/direction chưa được Core triển khai, không tính là nghiệm thu thành công. Các case OpenAI/BGE opt-in trong suite được skip; kiểm thử API thật riêng ở dưới. Không sửa `ai_core/`.
+
+### Bổ sung sửa thẻ / Mindmap / Quiz tự động
+
+[Báo cáo bản sửa](../output/reports/Flashcard_Quiz_UI_Fix_2026-12-14.json). Frontend115pass/types/build; backend277pass gồm PostgreSQL cô lập; không sửaCore.
+
+| Ca bổ sung | Kết quả |
+| --- | --- |
+| Thẻ lỗi người dùng chụp | Xác nhận dữ liệu cũ thật sự trùng hai mặt; thêm một thẻ chỉ nhắc lại tiêu đề. Đã ẩn2thẻ khỏi bộ học, không tự thay đáp án hay xóa lịch sử |
+| Admission/cache | V1 trả422 và không lưu thẻ lặp; V2 từ chối với mã an toàn; cache không trả thẻ cũ lặp. Unit test giữ khác biệt dấu thập phân/toán tử |
+| Flashcard mới với API thật | `52f97b6664584688b3facafeac4de595` accepted, câu trả lời khác câu hỏi; query ngắn/top_k1 sau một lần query dài bị context_budget_exceeded |
+| Mindmap | Đường Bézier cong trở lại; giới hạn nhánh, phân trang và fitView giữ nguyên |
+| Quiz tự động | Ô chủ đề/nội dung vẫn trống; sau consent nút tự động gửi1request lấy đề mục từPDF. Test chủ động dừng batch sau requestđầu;200 nhưng cần review, không tuyên bố đã tạo đủ20câu |
+| Giao diện | 12tổ hợp component/viewport/theme trên Cốc Cốc, không overflow/runtimeexception; bản build cuối kiểm thêm hiển thị đúng cả2mặt Flashcard mới |
+
+Ảnh và response chi tiết riêng tư: `tmp/card-quiz-fix/`. Các kết quả PDF ở bảng tiếp theo ghi nhận vòng thử trước bản sửa này; không gộp số accepted/quality để che các ca chưa đạt.
+
+### Kiểm thử thật PDF phép nhân bằng tài khoản Đại
+
+[Báo cáo đã lọc](../output/reports/Multiplication_Live_Test_2026-12-14.json) · [Bàn giao Huy](07_BAN_GIAO_HUY.md). Nguồn `phieu_hoc_phep_nhan_tieu_hoc_3_trang.pdf`, SHA256 `05f3b4f12b0f85c39a0d671fcab67212a1ba2fb48b6af109947546aa02aedd49`, document `0242d91d56e44b5ba68eb6ad1131e75b`. Đăng nhập tài khoản admin đã chỉ định, web3000 → API8000 → PostgreSQL dùng chung; không đổi mật khẩu/key hoặc sửa PDF.
+
+| Ca kiểm thử thật | Kết quả và giới hạn |
+| --- | --- |
+| Upload/parse/DB/retry | Lần đầu lỗi NUL; đã sửa codec backend lossless và requeue đúng job cũ; cuối cùng processed, 3 trang/9 chunk, SHA tải lại trùng nguồn |
+| Quality | Trang3 có 1 ký tự lỗi, cảnh báo rõ; OCR confidence null, không gán confidence100% hoặc sửa source |
+| Preparation V2 | 8 valid units/8 evidence, completed; một timeout được retry bởi worker |
+| Flashcard1/MCQ1 V2 | Đều accepted1; lật thẻ thật và nộp Quiz UI100%, BKT cập nhật0.735294; nộp lặp không tăng BKT |
+| Batch5 Flashcard | Sau làm rõ prompt: completed nhưng **0/5 accepted**; public reasons gồm claim_unsupported/grounding_below_threshold/quality_review_required; không phải 5 thẻ được công bố |
+| Batch5 MCQ | **generation_claim_links_invalid**; trước sửa chỉ completed0/5 hoặc worker_internal_error. Đã thêm thông báo đúng và chặn retry lỗi contract |
+| Summary/Mindmap V2 | context_budget_exceeded ở full scope; không phải lỗi PDF parse và không nới budget/gate |
+| Hỏi đáp V2 | Câu trong nguồn accepted1; câu ngoài nguồn abstain an toàn |
+| Reader AI | Answer/explain/example có citation; explain còn rất ngắn. Socratic từ chối vì thiếu evidence, chưa nghiệm thu guidance sư phạm |
+| V1 | Summary/Flashcard needs_review, MCQ/Mindmap rejected; không có pool accepted để test tiếp SM-2/HITL/community trên chính file này |
+| Cốc Cốc thực tế | 40 lượt xem, 390/1440px × sáng/tối; library/dashboard/Reader/tóm tắt/thẻ/quiz/mindmap/quality/V2 và Mindmap123trang; không overflow/runtime exception |
+| Tương tác bổ sung | Focus ẩn header, Pomodoro25:00, Esc thoát; chọn văn bản mở toolbar, lưu thẻ cá nhân ở cả2viewport; tìm nguồn không gọi LLM, mở Split-View/highlight đúng và Esc đóng |
+| Vừa khung Mindmap sau build cuối | 8/8 ca trên2PDF ×390/1440px ×đóng/mở; mọi node nằm trong khung; sửa minZoom cũ làm cắt nhánh mobile |
+| Smoke sau restart | Web, proxyAPI, DB health và unauthenticated guard **4/4** |
+
+Ảnh/report chi tiết cục bộ: `tmp/multiplication-browser/`, `tmp/multiplication-live/`; không chia sẻ raw response/đáp án/key. Render nguồn đã đối chiếu 3 trang. Reader text là văn bản trích xuất, không đảm bảo giữ bảng/cột như PDF gốc; bài nối cột cần xem PDF. Chưa đo FPS thiết bị thật hoặc có human gold đánh giá sư phạm.
+
+**Kết luận:** web/nguồn/nhánh Mindmap đã vá và regression pass; **chưa nghiệm thu toàn bộ AI production** do batch generation, full-scope budget và các phần Huy còn mở. Kết quả bên dưới là lịch sử ngày12/12, không gộp thành kết quả hiện tại.
 
 
 Từ repo root, dùng môi trường đã cài dependency:

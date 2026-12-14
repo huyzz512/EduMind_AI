@@ -5,6 +5,8 @@ import json
 from sqlalchemy import select
 from app.db.models import LearningArtifact
 from app.services.context_budget import BUDGET_VERSION
+from app.services.flashcard_admission import has_distinct_flashcard_answer
+from edumind_ai_core.contracts.content import FlashcardContent
 from edumind_ai_core.contracts.content import LearningContentCandidate
 from edumind_ai_core.contracts.errors import AICoreError
 from edumind_ai_core.contracts.knowledge import EvidenceReference
@@ -46,6 +48,8 @@ def accepted_context_cache(db, document, request, chunks, settings, key):
                     or quality.get("validation_status") != "accepted"):
                 continue
             candidate = LearningContentCandidate.model_validate(row.candidate_json)
+            if isinstance(candidate.payload, FlashcardContent) and not has_distinct_flashcard_answer(candidate.payload.front, candidate.payload.back):
+                continue
             if candidate.artifact_type != request.artifact_type or candidate.lineage.mode != settings.llm_mode:
                 continue
             refs = [EvidenceReference.model_validate(raw) for raw in quality.get("source_references", [])]

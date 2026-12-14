@@ -7,6 +7,7 @@ import { collapsedBranchNodes, mapConceptMastery, masteryDisplayBand, nodeMatche
 import { MasteryBar, useReducedMotion } from "@/components/motion-primitives";
 import { useStudy } from "@/components/study-provider";
 import { EvidenceButton } from "@/components/evidence-button";
+import { knowledgeBranch } from "@/lib/mindmap-branches";
 import { layoutGraph } from "@/lib/graph-layout";
 import { studyLink } from "@/lib/reader-navigation";
 import Link from "next/link";
@@ -19,6 +20,8 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   const [colorMode, setColorMode] = useState<"light"|"dark">("light");
   const [direction,setDirection]=useState<"LR"|"TB">("LR");
   const [visibleLimit,setVisibleLimit]=useState(60);
+  const [showAll,setShowAll]=useState(false);
+  const [branchPage,setBranchPage]=useState(0);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const reduced = useReducedMotion();
@@ -69,12 +72,19 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
   const lowest = weakValues.length ? Math.min(...weakValues) : null;
   const selected = meaningful.find(node => node.node_id === selectedId);
 
+  const dense=meaningful.length>12||supported.length>16;
+  const compact=dense&&!showAll;
+  const focusedId=selectedId??(query?meaningful.find(node=>nodeMatchesSearch(node.label,query))?.node_id:null)??null;
+  const focused=useMemo(()=>knowledgeBranch(meaningful,supported,focusedId,branchPage),[meaningful,supported,focusedId,branchPage]);
+  useEffect(()=>{setBranchPage(0);setPositions({});},[focusedId,showAll,sourceKey]);
+  useEffect(()=>{setShowAll(false);},[sourceKey]);
   const visibleNodes = useMemo(() => {
+    if(compact)return focused.nodes;
     const ranked = [...meaningful].sort((a,b) => Number(nodeMatchesSearch(b.label, query)) - Number(nodeMatchesSearch(a.label, query)) || Number(linked.has(b.node_id)) - Number(linked.has(a.node_id)));
     return ranked.slice(0, visibleLimit);
-  }, [meaningful, linked, query, visibleLimit]);
+  }, [meaningful, linked, query, visibleLimit, compact, focused]);
   const visibleIds = useMemo(() => new Set(visibleNodes.map(n => n.node_id)), [visibleNodes]);
-  const visibleEdges = useMemo(() => supported.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target)), [supported, visibleIds]);
+  const visibleEdges = useMemo(() => compact?focused.edges:supported.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target)), [supported, visibleIds, compact, focused]);
   const hiddenIds = useMemo(() => collapsedBranchNodes(visibleEdges, collapsed), [visibleEdges, collapsed]);
   const branches = visibleNodes.filter(node => visibleEdges.some(edge => edge.source === node.node_id));
   useEffect(() => {
@@ -109,7 +119,7 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
     return () => window.clearTimeout(timer);
   }, [hiddenIds, reduced]);
 
-  useEffect(()=>{const timer=window.setTimeout(()=>{void flow?.fitView({padding:.2,duration:reduced?0:250});},50);return()=>window.clearTimeout(timer);},[direction,visibleLimit,flow,reduced]);
+  useEffect(()=>{const timer=window.setTimeout(()=>{void flow?.fitView({padding:.2,duration:reduced?0:250});},50);return()=>window.clearTimeout(timer);},[direction,visibleLimit,flow,reduced,compact,focusedId,focused.page]);
 
   const graph = useMemo((): { nodes: Node[]; edges: Edge[] } => {
     const automatic=layoutGraph(visibleNodes.map(node=>({id:node.node_id,width:measurements[node.node_id]?.width??235,height:measurements[node.node_id]?.height??150})),visibleEdges,direction);
@@ -173,13 +183,14 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
 
   return <div className="space-y-3">
     <label className="input-label" htmlFor={`${graphId}-search`}>Tìm nhanh node kiến thức</label>
-    <input id={`${graphId}-search`} className="input-field" value={query} onChange={event => { setQuery(event.target.value); setCollapsed(new Set()); }} placeholder="Tìm theo tên khái niệm..." maxLength={150}/>
-    {query && <p role="status" className="text-xs text-muted">{meaningful.filter(node => nodeMatchesSearch(node.label, query)).length} khái niệm khớp. Các node khác được làm mờ để giữ cấu trúc nguồn.</p>}
+    <input id={`${graphId}-search`} className="input-field" value={query} onChange={event => { setQuery(event.target.value); setSelectedId(null); setCollapsed(new Set()); }} placeholder="Tìm theo tên khái niệm..." maxLength={150}/>
+    {query && <p role="status" className="text-xs text-muted">{meaningful.filter(node => nodeMatchesSearch(node.label, query)).length} khái niệm khớp. {compact?"Chọn kết quả trong danh sách để chuyển nhánh.":"Các node khác được làm mờ để giữ cấu trúc nguồn."}</p>}
       <p className="text-xs text-muted">Màu hiển thị: Đỏ &lt;50% · Vàng 50–79% · Xanh ngọc ≥80%. Dấu ? là chưa có BKT. Kéo node để sắp xếp; kéo nền để di chuyển. Chỉ phân nhóm màu trên giao diện, không đổi chính sách BKT.</p>
     {study.masteryError && <p role="alert" className="soft-note">Chưa tải được BKT. <button type="button" className="font-semibold underline" onClick={() => void study.refreshMastery()}>Thử tải lại BKT</button></p>}
+    {dense&&<div className="soft-note space-y-2" data-knowledge-branches="true"><p>{compact?"Đang tập trung một khái niệm và tối đa 6 đường liên kết có nguồn. Tìm kiếm hoặc chọn khái niệm khác để chuyển nhánh.":"Đang xem toàn bộ liên kết của các node được tải."}</p><div className="flex flex-wrap items-center gap-2"><button type="button" className="btn-secondary text-xs" onClick={()=>setShowAll(value=>!value)}>{showAll?"Thu gọn theo nhánh":"Xem toàn bộ liên kết"}</button>{compact&&<><button type="button" className="btn-quiet text-xs" disabled={focused.page===0} onClick={()=>setBranchPage(value=>value-1)}>Liên kết trước</button><span className="text-xs">{focused.page+1}/{focused.pages} · {focused.totalLinks} liên kết</span><button type="button" className="btn-quiet text-xs" disabled={focused.page+1>=focused.pages} onClick={()=>setBranchPage(value=>value+1)}>Liên kết tiếp</button></>}</div></div>}
     {hasConnections && <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Điều khiển sơ đồ">
       <button type="button" className="btn-secondary text-xs" onClick={()=>{setDirection(value=>value==="LR"?"TB":"LR");setPositions({});}}>Xếp {direction==="LR"?"dọc":"ngang"}</button>
-      {meaningful.length>visibleLimit&&<button type="button" className="btn-secondary text-xs" onClick={()=>setVisibleLimit(value=>value+60)}>Hiện thêm khái niệm ({visibleNodes.length}/{meaningful.length})</button>}
+      {meaningful.length>visibleLimit&&<button type="button" className="btn-secondary text-xs" onClick={()=>setVisibleLimit(value=>value+60)}>{compact?"Mở rộng danh sách":"Hiện thêm khái niệm"} ({Math.min(visibleLimit,meaningful.length)}/{meaningful.length})</button>}
       {collapsed.size > 0 && <button type="button" className="btn-secondary text-xs" onClick={() => setCollapsed(new Set())}>Mở tất cả nhánh</button>}
     </div>}
     {hasConnections ? <div ref={graphElement} id={graphId} className="edm-mindmap h-[440px] overflow-hidden rounded-2xl border border-primary/30 bg-surface">
@@ -214,9 +225,9 @@ export function LearningMindmap({ content, documentId, artifactId, sourcePage }:
     <div className="rounded-2xl border border-line bg-surface-2 p-4">
       <h4 className="text-sm font-semibold text-fg">Những khái niệm tìm được</h4>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-        {meaningful.filter(node => nodeMatchesSearch(node.label, query)).slice(0, 24).map(node => <li key={node.node_id} className="rounded-lg bg-surface px-3 py-2 text-sm leading-6 text-fg"><button type="button" className="w-full text-left" onClick={() => setSelectedId(node.node_id)} aria-pressed={selectedId === node.node_id}>{node.label} · {heatmap.get(node.node_id)?.percent !== undefined ? `${heatmap.get(node.node_id)!.percent}% BKT` : "Chưa có BKT"}</button></li>)}
+        {meaningful.filter(node => nodeMatchesSearch(node.label, query)).slice(0, visibleLimit).map(node => <li key={node.node_id} className="rounded-lg bg-surface px-3 py-2 text-sm leading-6 text-fg"><button type="button" className="w-full text-left" onClick={() => setSelectedId(node.node_id)} aria-pressed={selectedId === node.node_id}>{node.label} · {heatmap.get(node.node_id)?.percent !== undefined ? `${heatmap.get(node.node_id)!.percent}% BKT` : "Chưa có BKT"}</button></li>)}
       </ul>
-      {(omitted > 0 || meaningful.length > 24) && <p className="mt-3 text-xs text-muted">Đã ẩn các nhãn không phù hợp hoặc giới hạn số lượng để dễ theo dõi.</p>}
+      {(omitted > 0 || meaningful.length > visibleLimit) && <p className="mt-3 text-xs text-muted">Đã ẩn các nhãn không phù hợp hoặc giới hạn số lượng để dễ theo dõi.</p>}
     </div>
     <p className="text-xs leading-5 text-muted">Sơ đồ chỉ biểu diễn quan hệ có bằng chứng từ tài liệu. Nếu khái niệm chưa chính xác, cần cải thiện bước trích xuất kiến thức từ PDF.</p>
   </div>;

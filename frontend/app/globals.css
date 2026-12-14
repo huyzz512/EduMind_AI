@@ -10,7 +10,7 @@
   --motion-enter: 300ms;
   color-scheme: light;
   --font-sans: "Segoe UI", system-ui, sans-serif;
-  --bg: 248 250 252;
+  --bg: 248 247 255;
   --surface: 255 255 255;
   --surface-2: 241 245 249;
   --surface-3: 226 232 240;
@@ -39,8 +39,8 @@
 }
 html.dark {
   color-scheme: dark;
-  --bg: 7 13 25;
-  --surface: 15 23 42;
+  --bg: 15 11 31;
+  --surface: 24 18 43;
   --surface-2: 28 40 60;
   --surface-3: 45 62 83;
   --border: 71 85 105;
@@ -66,12 +66,12 @@ html.dark {
   --mindmap-grid: 71 85 105;
   --chart: 196 181 253;
 }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; background: rgb(var(--bg)); }
 body {
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.65;
-  background: rgb(var(--bg));
+  background: transparent;
   color: rgb(var(--text));
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -356,7 +356,14 @@ html[data-low-bandwidth="true"] .edm-confetti { display: none; }
 @media (min-width: 1024px) { .edm-bento-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); } }
 @media (max-width: 440px) { header a[aria-label="EduMind AI – Trang chủ"] > span:last-child { display: none; } }
 /* Compact Workspace: geometry stays separate from decorative motion. */
-.edm-site-header { height: 52px; }
+.edm-site-header {
+  height: 52px;
+  background: rgb(var(--surface) / .8);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+html.dark :is(.panel, .saas-card, .edm-site-header) { background-color: rgb(var(--surface) / .85); }
+html[data-contrast="true"] :is(.panel, .saas-card, .edm-site-header) { background-color: rgb(var(--surface)); }
 .edm-site-header > div:first-child { min-height: 51px; }
 .edm-site-header .header-icon-btn, .edm-site-header .edm-theme-toggle { width: 36px; height: 36px; min-height: 36px; }
 .edm-site-header .edm-search-shell { min-height: 36px; padding-block: 2px; }
@@ -480,12 +487,6 @@ html[data-low-bandwidth="true"] .edm-aurora-hero::before, html[data-low-bandwidt
   html:not([data-low-bandwidth="true"]):not([data-contrast="true"]) :is(.saas-card, .panel:is(a, button, [role="button"], [data-interactive="true"]), .edm-document-card):hover { transform: translateY(-2px); }
 }
 
-/* Two bounded raster layers move by transform; page surfaces stay opaque. */
-.edm-ambient-grid { position: absolute; inset: 0; background-image: radial-gradient(rgb(var(--primary) / .16) 1px, transparent 1px); background-size: 24px 24px; mask-image: radial-gradient(ellipse 80% 70% at 50% 18%, #000 35%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 18%, #000 35%, transparent 100%); }
-.edm-ambient-orb { position: absolute; width: clamp(260px, 34vw, 520px); aspect-ratio: 1; border-radius: 50%; filter: blur(75px); animation: edm-ambient-drift 26s ease-in-out infinite alternate; }
-.edm-ambient-orb-1 { top: -100px; left: -80px; background: radial-gradient(circle, rgb(139 92 246 / .24), transparent 72%); }
-.edm-ambient-orb-2 { top: 32%; right: -100px; background: radial-gradient(circle, rgb(20 184 166 / .18), transparent 72%); animation-delay: -13s; animation-direction: alternate-reverse; }
-@keyframes edm-ambient-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(44px, 32px, 0) scale(1.06); } }
 .edm-focus-mode .edm-ambient-bg,
 html[data-low-bandwidth="true"] .edm-ambient-bg,
 html[data-contrast="true"] .edm-ambient-bg { display: none; }

@@ -2,7 +2,7 @@
 import { AnimatePresence } from "framer-motion";
 import { SwipeCard } from "@/components/swipe-card";
 import { Star as StarIcon } from "lucide-react";
-import { sourceDisplayText } from "@/lib/text";
+import { sourceDisplayText, hasDistinctFlashcardAnswer } from "@/lib/text";
 
 import { ContentReview } from "@/components/content-review";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -44,7 +44,7 @@ function acceptedCards(rows: LearningArtifact[]): StudyCard[] {
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .flatMap(item => {
       const payload = item.payload;
-      if (!payload || payload.kind !== "flashcard" || !payload.front.trim() || !payload.back.trim()) return [];
+      if (!payload || payload.kind !== "flashcard" || !hasDistinctFlashcardAnswer(payload.front, payload.back)) return [];
       const key = signature(payload.front, payload.back);
       if (seen.has(key)) return [];
       seen.add(key);
@@ -121,6 +121,8 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
   }, [storageKey, user, documentId]);
 
   const cards = useMemo(() => acceptedCards(artifacts), [artifacts]);
+  const repeatedAnswers = artifacts.filter(item => item.status === "accepted" && item.payload?.kind === "flashcard"
+    && !hasDistinctFlashcardAnswer(item.payload.front, item.payload.back)).length;
   const pending = artifacts.filter(item => item.artifact_type === "flashcard" && item.status !== "accepted").length;
   const counts = {
     remembered: cards.filter(card => marks[card.id] === "remembered").length,
@@ -224,12 +226,12 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
       while (attempts < limit && newCards < requestedCards && newCards < batchCards && !stopRef.current) {
         const topic = topics[attempts % topics.length].slice(0, 200);
         // Each request yields ONE AI-generated flashcard in the current backend contract.
-        const query = `Dựa duy nhất vào PDF, tạo một thẻ hỏi đáp ngắn, rõ nghĩa, có bằng chứng về ${topic}; mỗi lượt chọn một kiến thức khác trong tài liệu (lượt ${attempts + 1}).`;
+        const query = `Dựa duy nhất vào PDF, tạo một thẻ hỏi đáp ngắn, rõ nghĩa, có bằng chứng về ${topic}; mặt trước là câu hỏi, mặt sau trả lời trực tiếp bằng kiến thức có trong nguồn, không lặp lại câu hỏi hay chỉ chép tiêu đề; mỗi lượt chọn một kiến thức khác trong tài liệu (lượt ${attempts + 1}).`;
         attempts++;
         setProgress({ attempted: attempts, limit, accepted: newCards });
         try {
           const result = await api.generateLearning(token, documentId, "flashcard", query, topic, true, attempts - 1);
-          if (result.status === "accepted" && result.payload?.kind === "flashcard") {
+          if (result.status === "accepted" && result.payload?.kind === "flashcard" && hasDistinctFlashcardAnswer(result.payload.front, result.payload.back)) {
             const next = signature(result.payload.front, result.payload.back);
             if (!signatures.has(next)) { signatures.add(next); newCards++; noGrowth = 0; }
             else noGrowth++;
@@ -290,6 +292,7 @@ export function DocumentFlashcardDeck({ documentId, hasChunks }: { documentId: s
         <span className="rounded-full bg-warning-soft px-3 py-1.5 font-semibold text-warning">Cần ôn {counts.review}</span>
         {pending > 0 && <span className="text-xs text-muted">{pending} học liệu cần kiểm tra, không được đưa vào bộ thẻ.</span>}
       </div>
+      {repeatedAnswers > 0 && <p role="status" className="soft-note">Đã ẩn {repeatedAnswers} thẻ có đáp án lặp lại câu hỏi hoặc chỉ nhắc lại tiêu đề. Bạn có thể tạo thêm thẻ; các thẻ cũ vẫn được giữ để kiểm tra, không tự sửa đáp án.</p>}
       {cards.length > 0 && <>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc thẻ học">
           {([{ value: "all", label: "Tất cả" }, { value: "due", label: "Cần ôn hôm nay" }, { value: "review", label: "Chưa nhớ" }, { value: "remembered", label: "Đã nhớ" }] as const).map(option => (

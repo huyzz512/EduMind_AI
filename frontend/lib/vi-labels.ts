@@ -17,6 +17,9 @@ export const QUIZ_STATUS: Record<string, string> = {
 };
 
 const REASON_LABELS: Record<string, string> = {
+  flashcard_answer_repeats_question: "Đáp án thẻ lặp lại câu hỏi hoặc tiêu đề.",
+  generation_claim_links_invalid: "Học liệu chưa liên kết đầy đủ với dẫn chứng nguồn",
+  ai_contract_validation_failed: "Kết quả AI chưa đúng cấu trúc được kiểm định",
   insufficient_weak_pool: "Chưa đủ câu hỏi cho nhóm kiến thức cần ôn tập",
   insufficient_medium_pool: "Chưa đủ câu hỏi ở mức độ trung bình",
   insufficient_strong_pool: "Chưa đủ câu hỏi ở mức độ nâng cao",

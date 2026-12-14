@@ -1,7 +1,6 @@
 from uuid import uuid4
 
-from sqlalchemy import JSON
-from sqlalchemy.dialects.postgresql import JSONB
+from app.db.storage_types import SourceJSON
 
 
 def new_id() -> str:
@@ -10,4 +9,4 @@ def new_id() -> str:
 
 
 # PostgreSQL dùng JSONB để tìm kiếm hiệu quả; SQLite chạy unit test dùng JSON.
-JSON_DATA = JSON().with_variant(JSONB(), "postgresql")
+JSON_DATA = SourceJSON()

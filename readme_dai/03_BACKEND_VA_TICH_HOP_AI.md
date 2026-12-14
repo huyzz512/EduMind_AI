@@ -97,3 +97,17 @@ Hồi quy provider chuẩn/reasoning, budgets/routing và identity/stale guards 
 `GET /learning/documents/{id}/mindmap-overview` kiểm tra ownership trước khi đọc; không gọi LLM, không tạo job và không sửa BKT. Ưu tiên Mindmap accepted có nguồn còn hợp lệ của V1/V2. Khi chưa có, trả `document_outline` từ đề mục/trang với cạnh `contains`; đây là quan hệ bố cục, không phải quan hệ tri thức. Không có chunk trả `insufficient_data` và chỉ dẫn xử lý/OCR. Sơ đồ bố cục giới hạn 24 đề mục, đọc tối đa 500 chunk để chặn đồ thị quá lớn; không tuyên bố đã hiển thị mọi khái niệm.
 
 `GET /learning/documents/{id}/topic-suggestions` lấy heading/chủ thể định nghĩa thực có trong PDF; bỏ header thương hiệu, nhãn kiểm thử, câu dài và đề mục mẫu nguồn/đích. Topic từ artifact cũ chỉ được dùng khi accepted và xuất hiện trong văn bản nguồn. Không dùng câu trả lời AI chưa kiểm định làm gợi ý mặc định.
+
+## 10. Nguồn có ký tự NUL — sửa tại ranh giới lưu trữ (14/12/2026)
+
+PDF phép nhân 3 trang có U+0000 ở trang 3 làm PostgreSQL TEXT/JSONB từ chối dữ liệu. `app/db/storage_types.py` cung cấp `SourceText`/`SourceJSON`: chỉ chuỗi chứa NUL hoặc bắt đầu bằng prefix dành riêng được đóng gói UTF-8/base64 kèm SHA256; ORM giải mã nguyên bản khi đọc. `DocumentPage.raw_text/cleaned_text`, `SourceChunk.text` và JSON_DATA dùng codec; SQL type/schema hiện hữu giữ nguyên, không cần migration. Các chuỗi thông thường vẫn lưu như trước. Script đọc SQL thô phải hiểu envelope; không dùng dữ liệu SQL thô để tính lại hash/offset.
+
+Không xóa NUL khỏi nguồn cho vừa DB: PDF, document/chunk hash, exact span và evidence vẫn giữ nguyên. `searchable_text` xác minh envelope/checksum rồi bỏ NUL **chỉ trong projection PostgreSQL FTS**; client/server bỏ ký tự này ở lớp hiển thị. Báo cáo quality gắn `broken_font_characters`, confidence OCR vẫn null. Hồi quy PostgreSQL cô lập kiểm round-trip TEXT/JSONB, truy vấn revision, hash/span và tìm từ nằm trong chunk được mã hóa. Chưa benchmark hiệu năng FTS trên corpus lớn.
+
+Worker V2 nhận Pydantic contract error liên kết claim sai → `generation_claim_links_invalid`; lỗi contract khác → `ai_contract_validation_failed`, không retry mù hoặc lộ input provider. Không sửa hay nới validator Core; ứng dụng chỉ công bố artifact vượt gate.
+
+## 11. Chặn thẻ có đáp án lặp ở tầng sản phẩm (14/12/2026)
+
+`services/flashcard_admission.py` kiểm tra deterministic hai mặt sau NFC/lowercase, khoảng trắng/ký tự zero-width, dấu câu cuối và hậu tố “là gì/nghĩa là gì”. Không bỏ dấu thập phân hay toán tử. V1 kiểm trước persist, V2 kiểm ở compact transport, mã `flashcard_answer_repeats_question` không retry mù. Cache bỏ qua thẻ cũ lặp; giao diện lọc các thẻ đã lưu và báo số bị ẩn. Không xóa artifact cũ, sửa đáp án, thay chất lượng gate đã lưu hoặc nới thuật toán/ngưỡng Core.
+
+Prompt backend bổ sung yêu cầu mặt sau phải trả lời bằng nguồn có sẵn, không chép câu hỏi/tiêu đề hoặc yêu cầu bài tập chưa có lời giải. Đây chỉ là admission cấu trúc và yêu cầu đầu ra; không chứng minh paraphrase đúng, không thay thế semantic grounding/human review. Flashcard mới `52f97b6664584688b3facafeac4de595` accepted thật; các cảnh báo hiệu chỉnh/rubric của Core vẫn giữ nguyên. Bộ kiểm thử bổ sung kiểm legacy cache, trả422 và không lưu đầu ra lặp, cả transportV2.

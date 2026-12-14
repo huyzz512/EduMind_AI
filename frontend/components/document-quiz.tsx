@@ -19,7 +19,7 @@ import { groupQuizQuestions, groupedSelection } from "@/lib/quiz-display";
 import { isTypingTarget } from "@/lib/study-shortcuts";
 import { useSearchParams } from "next/navigation";
 import { conceptLabelsFromArtifacts } from "@/lib/mindmap-display";
-import { aiTopicRequest, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
+import { buildTopicSuggestions, aiTopicRequest, mergeTopicSuggestions, parseAiTopicSuggestions, topicQuestion, learningErrorMessage } from "@/lib/topic-suggestions";
 import { formatDateTime, formatPercent, masteryLevelLabel, quizStatusLabel, readableConceptLabel, reasonsForUser } from "@/lib/vi-labels";
 import type { QuizHistory, QuizResult, QuizSession, MasteryRecord, QuizRecommendation } from "@/lib/types";
 
@@ -62,6 +62,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   const [batchProgress, setBatchProgress] = useState<{ attempt: number; limit: number; available: number; target: number } | null>(null);
   const [stopRequested, setStopRequested] = useState(false);
   const stopBatchRef = useRef(false);
+  const autoSourceRef = useRef<AbortController | null>(null);
   const workingRef = useRef(false);
   const autoStarted = useRef(false);
   const availableScope = useRef<string | null>(null);
@@ -69,7 +70,7 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
   const scope = JSON.stringify([user?.id, documentId, focusConcept, focusTopic]);
   const navigationScope = useRef(scope);
   navigationScope.current = scope;
-  useEffect(() => () => { stopBatchRef.current = true; }, []);
+  useEffect(() => () => { stopBatchRef.current = true; autoSourceRef.current?.abort(); }, []);
   useEffect(() => {
     autoStarted.current = false;
     setSession(null); setResult(null); setAnswers({}); setActiveQuestion(0); setRememberedSession(false);
@@ -179,10 +180,10 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
 
   // Each generation call produces at most ONE MCQ. Rotate retrieval focus so
   // different source passages can be used while keeping the selected topic.
-  function queryForAttempt(attempt: number): string {
-    const t = topic.trim();
+  function queryForAttempt(attempt: number, selectedTopic = topic, selectedQuery = query): string {
+    const t = selectedTopic.trim();
     const searches = [
-      query.trim(),
+      selectedQuery.trim(),
       `${t}: các định nghĩa và khái niệm được mô tả trong tài liệu`,
       `${t}: đặc điểm, chức năng và vai trò được giải thích trong tài liệu`,
       `${t}: mối quan hệ, điều kiện và điểm khác nhau trong tài liệu`,
@@ -250,19 +251,39 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
    *  and the backend supplies prior questions to the model. Stop on the bounded
    *  attempt budget, an API error, or user cancellation; never invent questions.
    */
-  const generate = () => {
+  const generate = (automatic = false) => {
     if (!consent) {
       setError("Hãy xác nhận đồng ý xử lý AI trước khi tạo trắc nghiệm.");
       return;
     }
-    if (topic.trim().length < 2 || query.trim().length < 2) {
+    if (!automatic && (topic.trim().length < 2 || query.trim().length < 2)) {
       setError("Vui lòng chọn chủ đề và câu hỏi cụ thể trong PDF.");
       return;
     }
+    const expectedScope = navigationScope.current;
     stopBatchRef.current = false;
     setStopRequested(false);
     void action(async () => {
       if (!token) return;
+      let generationTopics = automatic ? mergeTopicSuggestions(focusTopic ? [focusTopic] : topicOptions) : [topic.trim()];
+      if (automatic && !generationTopics.length) {
+        const controller = new AbortController();
+        autoSourceRef.current = controller;
+        try {
+          const [document, chunks] = await Promise.all([
+            api.getDocument(token, documentId, controller.signal), api.getChunks(token, documentId, controller.signal),
+          ]);
+          generationTopics = buildTopicSuggestions(document.original_filename, chunks);
+        } finally {
+          controller.abort();
+          if (autoSourceRef.current === controller) autoSourceRef.current = null;
+        }
+      }
+      if (navigationScope.current !== expectedScope || stopBatchRef.current) return;
+      if (!generationTopics.length) {
+        setError("Chưa tìm được đề mục phù hợp trong PDF. Hãy dùng phần tự chọn chủ đề bên dưới hoặc kiểm tra nội dung nguồn.");
+        return;
+      }
       let available = await readAvailableCount();
       const target = count;
       const missing = Math.max(0, target - available);
@@ -279,12 +300,14 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       let failure = "";
       try {
         for (let attempt = 0; attempt < limit && available < target; attempt++) {
-          if (stopBatchRef.current) break;
+          if (stopBatchRef.current || navigationScope.current !== expectedScope) break;
+          const requestTopic = generationTopics[attempt % generationTopics.length];
+          const requestQuery = queryForAttempt(attempt, requestTopic, automatic ? topicQuestion("mcq", requestTopic) : query);
           setBatchProgress({ attempt: attempt + 1, limit, available, target });
           let artifact;
           try {
             artifact = await api.generateLearning(
-              token, documentId, "mcq", queryForAttempt(attempt), topic.trim(), consent, attempt,
+              token, documentId, "mcq", requestQuery, requestTopic, consent, attempt,
             );
           } catch (err) {
             // 409 (no validated evidence) is not resolved by repeating OpenAI.
@@ -411,52 +434,60 @@ export function DocumentQuiz({ documentId, hasChunks }: { documentId: string; ha
       <Celebration eventId={celebration}/>
       {(focusConcept || focusTopic) && <p className="soft-note">Luyện riêng chủ đề: {focusTopic || "Khái niệm đã chọn"}. Ngân hàng và phiên mới chỉ chọn câu khớp bộ lọc. <a className="font-semibold underline" href={`/documents/${encodeURIComponent(documentId)}/quiz`}>Bỏ lọc</a></p>}
       <div className="flex items-start gap-3"><span className="icon-tile"><UiIcon name="graduation" size={24}/></span><div><p className="section-eyebrow">Thử sức với kiến thức</p><h2 className="section-title mt-1">Luyện tập trắc nghiệm</h2><p className="mt-1 text-sm text-muted dark:text-slate-300">Làm bài, xem đáp án và khám phá những chủ đề cần ôn thêm.</p></div></div>
-      <div className="space-y-4 rounded-xl border border-primary/20 bg-primary-soft/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-4">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="input-label" htmlFor="quiz-suggestions">Chủ đề gợi ý của bài</label>
-            <button type="button" className="btn-secondary text-xs" disabled={loading || suggestingAI || loadingTopics || !hasChunks || !token || !consent} onClick={() => void suggestTopicsByAI()}>
-              <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ OpenAI..." : "AI đề xuất thêm"}
-            </button>
-          </div>
-          <TopicPicker id="quiz-suggestions" value={topic} options={topicOptions}
-            placeholder={loadingTopics ? "Đang đọc PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Không có gợi ý — hãy nhập thủ công"}
-            disabled={loading || suggestingAI || !topicOptions.length} onChange={selectTopic}/>
-          <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để OpenAI gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
-          {topicNote && <p role="status" className="mt-2 text-xs leading-6 text-primary dark:text-violet-200">{topicNote}</p>}
+      <div className="space-y-3 rounded-xl border border-primary/20 bg-primary-soft/40 p-4" data-quiz-mode="automatic">
+        <div><h3 className="font-semibold">Tạo trắc nghiệm tự động</h3><p className="mt-1 text-sm leading-6 text-muted">Chọn số câu, AI tự lấy đề mục từ PDF để tạo câu hỏi. Không cần chọn hay nhập chủ đề; chỉ câu đạt kiểm định mới được đưa vào bài.</p></div>
+        <label className="flex items-center gap-2 text-xs leading-6 text-fg dark:text-slate-200">
+          <input type="checkbox" disabled={loading} checked={consent} onChange={e => setConsent(e.target.checked)} />
+          Tôi có quyền sử dụng PDF và đồng ý gửi đoạn trích tới AI bên ngoài. Tối đa 60 lượt mỗi lần tạo, có thể phát sinh chi phí; tôi có thể dừng tạo thêm.
+        </label>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-4">
+          <label className="text-sm font-semibold text-fg dark:text-slate-200" htmlFor="quiz-count">Số câu muốn luyện tập</label>
+          <input id="quiz-count" type="number" min={1} max={20} value={count} disabled={loading}
+            onChange={e => setCount(Math.min(20, Math.max(1, Number(e.target.value)||1)))}
+            className="w-20 rounded-xl border border-line bg-surface p-3 text-sm text-fg dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
+          <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks || !consent} onClick={() => generate(true)}><UiIcon name="sparkles" size={17}/>{loading && batchProgress ? "Đang tạo câu..." : "Tạo trắc nghiệm tự động"}</button>
+          <button type="button" className="btn-primary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => start()}><UiIcon name="play" size={17}/> Bắt đầu làm bài</button>
+          <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => void showRecommendation()}><UiIcon name="lightbulb" size={17}/> Gợi ý ôn tập</button>
+          {loading && batchProgress && <button type="button" className="btn-secondary text-sm" disabled={stopRequested} onClick={() => { stopBatchRef.current = true; setStopRequested(true); }}>{stopRequested ? "Sẽ dừng sau yêu cầu này" : "Dừng tạo thêm"}</button>}
+          {availableCount !== null && availableCount > 0 && availableCount < count && !loading &&
+            <button type="button" className="btn-secondary text-sm" onClick={() => start(true)}>Làm với {availableCount} câu hiện có</button>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="input-label" htmlFor="quiz-topic">Chủ đề (có thể tự sửa)</label>
-            <input id="quiz-topic" className="input-field" value={topic} disabled={loading} onChange={e => { const next = e.target.value; if (query === topicQuestion("mcq", topic)) setQuery(next.trim() ? topicQuestion("mcq", next) : ""); setTopic(next); }} minLength={2} maxLength={200} placeholder="Ví dụ: Các quan hệ trong Class Diagram" required />
-          </div>
-          <div>
-            <label className="input-label" htmlFor="quiz-query">Bạn muốn hỏi về nội dung gì?</label>
-            <input id="quiz-query" className="input-field" value={query} disabled={loading} onChange={e => setQuery(e.target.value)} minLength={2} maxLength={500} placeholder="Câu hỏi truy xuất kiến thức cụ thể từ PDF" required />
-          </div>
+        <div className="space-y-1 text-xs leading-6 text-muted dark:text-slate-300" role="status">
+          <p>Ngân hàng câu hỏi hợp lệ: <strong>{availableCount === null ? "Đang kiểm tra" : `${availableCount}/${count} câu cần luyện`}</strong>. Chỉ câu hỏi được Quality Gate chấp nhận mới được tính.</p>
+          <p>Mỗi lượt gọi AI hiện sinh tối đa 1 câu; tạo đủ số lượng có thể mất thời gian và phát sinh chi phí. Nếu PDF thiếu bằng chứng, hệ thống sẽ dừng, không tạo câu giả.</p>
+          {batchProgress && <p className="font-semibold text-primary dark:text-violet-300">Đang thực hiện lượt {batchProgress.attempt}/{batchProgress.limit} · Đã có {batchProgress.available}/{batchProgress.target} câu đạt kiểm định.</p>}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2/70 p-4 dark:border-slate-700 dark:bg-slate-800/60 sm:p-4">
-        <label className="text-sm font-semibold text-fg dark:text-slate-200" htmlFor="quiz-count">Số câu muốn luyện tập</label>
-        <input id="quiz-count" type="number" min={1} max={20} value={count} disabled={loading}
-          onChange={e => setCount(Math.min(20, Math.max(1, Number(e.target.value)||1)))}
-          className="w-20 rounded-xl border border-line bg-surface p-3 text-sm text-fg dark:border-slate-600 dark:bg-slate-900 dark:text-white" />
-        <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks || !topic.trim() || !query.trim() || !consent} onClick={generate}><UiIcon name="sparkles" size={17}/>{loading && batchProgress ? "Đang tạo câu..." : "Tạo đủ câu"}</button>
-        <button type="button" className="btn-primary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => start()}><UiIcon name="play" size={17}/> Bắt đầu làm bài</button>
-        <button type="button" className="btn-secondary text-sm" disabled={loading || suggestingAI || !hasChunks} onClick={() => void showRecommendation()}><UiIcon name="lightbulb" size={17}/> Gợi ý ôn tập</button>
-        {loading && batchProgress && <button type="button" className="btn-secondary text-sm" disabled={stopRequested} onClick={() => { stopBatchRef.current = true; setStopRequested(true); }}>{stopRequested ? "Sẽ dừng sau yêu cầu này" : "Dừng tạo thêm"}</button>}
-        {availableCount !== null && availableCount > 0 && availableCount < count && !loading &&
-          <button type="button" className="btn-secondary text-sm" onClick={() => start(true)}>Làm với {availableCount} câu hiện có</button>}
-      </div>
-      <div className="space-y-1 text-xs leading-6 text-muted dark:text-slate-300" role="status">
-        <p>Ngân hàng câu hỏi hợp lệ: <strong>{availableCount === null ? "Đang kiểm tra" : `${availableCount}/${count} câu cần luyện`}</strong>. Chỉ câu hỏi được Quality Gate chấp nhận mới được tính.</p>
-        <p>Mỗi lượt gọi AI hiện sinh tối đa 1 câu; tạo đủ số lượng có thể mất thời gian và phát sinh chi phí. Nếu PDF thiếu bằng chứng, hệ thống sẽ dừng, không tạo câu giả.</p>
-        {batchProgress && <p className="font-semibold text-primary dark:text-violet-300">Đang thực hiện lượt {batchProgress.attempt}/{batchProgress.limit} · Đã có {batchProgress.available}/{batchProgress.target} câu đạt kiểm định.</p>}
-      </div>
-      <label className="flex items-center gap-2 text-xs leading-6 text-fg dark:text-slate-200">
-        <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
-        Tôi đồng ý gửi những đoạn trích cần thiết tới dịch vụ AI bên ngoài nếu tính năng này được bật.
-      </label>
+      <details className="rounded-xl border border-line p-3" data-quiz-mode="topic" open={Boolean(focusTopic)}>
+        <summary className="cursor-pointer text-sm font-semibold text-primary">Tự chọn chủ đề (tùy chọn)</summary>
+        <p className="mt-2 text-xs leading-6 text-muted">Dùng số câu và xác nhận xử lý AI ở phía trên. Chọn chủ đề khi muốn tập trung tạo thêm câu hỏi về một nội dung cụ thể.</p>
+        <div className="space-y-4 rounded-xl border border-primary/20 bg-primary-soft/40 p-4 dark:border-violet-500/20 dark:bg-violet-500/5 sm:p-4">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="input-label" htmlFor="quiz-suggestions">Chủ đề gợi ý của bài</label>
+              <button type="button" className="btn-secondary text-xs" disabled={loading || suggestingAI || loadingTopics || !hasChunks || !token || !consent} onClick={() => void suggestTopicsByAI()}>
+                <UiIcon name="sparkles" size={16}/>{suggestingAI ? "Đang nhờ OpenAI..." : "AI đề xuất thêm"}
+              </button>
+            </div>
+            <TopicPicker id="quiz-suggestions" value={topic} options={topicOptions}
+              placeholder={loadingTopics ? "Đang đọc PDF..." : topicOptions.length ? "Chọn một chủ đề từ tài liệu" : "Không có gợi ý — hãy nhập thủ công"}
+              disabled={loading || suggestingAI || !topicOptions.length} onChange={selectTopic}/>
+            <p className="mt-2 text-xs leading-6 text-muted dark:text-slate-300">Đề mục PDF được gợi ý tự động; chọn “AI đề xuất thêm” để OpenAI gợi ý theo đoạn nguồn (có thể phát sinh chi phí).</p>
+            {topicNote && <p role="status" className="mt-2 text-xs leading-6 text-primary dark:text-violet-200">{topicNote}</p>}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="input-label" htmlFor="quiz-topic">Chủ đề (có thể tự sửa)</label>
+              <input id="quiz-topic" className="input-field" value={topic} disabled={loading} onChange={e => { const next = e.target.value; if (query === topicQuestion("mcq", topic)) setQuery(next.trim() ? topicQuestion("mcq", next) : ""); setTopic(next); }} minLength={2} maxLength={200} placeholder="Ví dụ: Các quan hệ trong Class Diagram" required />
+            </div>
+            <div>
+              <label className="input-label" htmlFor="quiz-query">Bạn muốn hỏi về nội dung gì?</label>
+              <input id="quiz-query" className="input-field" value={query} disabled={loading} onChange={e => setQuery(e.target.value)} minLength={2} maxLength={500} placeholder="Câu hỏi truy xuất kiến thức cụ thể từ PDF" required />
+            </div>
+          </div>
+        </div>
+        <button type="button" className="btn-secondary mt-3" disabled={loading || suggestingAI || !hasChunks || !topic.trim() || !query.trim() || !consent} onClick={() => generate(false)}><UiIcon name="sparkles" size={17}/> Tạo câu hỏi theo chủ đề</button>
+      </details>
       {recommendation && <div className="rounded-xl border border-primary/30 bg-primary-soft/70 p-3.5 text-sm leading-7 text-fg dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-slate-100">
         <strong className="text-primary dark:text-violet-200">Gợi ý câu hỏi tiếp theo:</strong> {recommendation.selected_question_ids.length} câu đủ điều kiện
         <p className="mt-1">Mục tiêu: yếu {recommendation.requested_counts.weak}, trung bình {recommendation.requested_counts.medium}, khá {recommendation.requested_counts.strong}.</p>

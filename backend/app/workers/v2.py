@@ -9,6 +9,7 @@ import logging
 import signal
 import threading
 from contextlib import ExitStack
+from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
 from app.db.models import AIJobV2, Document
@@ -75,6 +76,16 @@ def execute_one(session_factory, settings: Settings) -> bool:
     except AICoreError as exc:
         with session_factory() as db:
             state = finish(db, job_id, token, error_code=exc.error.code, retryable=exc.error.retryable)
+    except ValidationError as exc:
+        # Contract failures are expected rejection states, not worker crashes.
+        # Never log provider output, Pydantic inputs or raw error messages.
+        errors = exc.errors(include_input=False, include_url=False, include_context=False)
+        code = ("generation_claim_links_invalid" if any(
+            "Every claim must be used and every claim link must exist" in error.get("msg", "")
+            for error in errors) else "ai_contract_validation_failed")
+        logger.warning("v2_contract_validation_failed", extra={"error_code": code})
+        with session_factory() as db:
+            state = finish(db, job_id, token, error_code=code, retryable=False)
     except (OSError, TimeoutError):
         with session_factory() as db:
             state = finish(db, job_id, token, error_code="storage_temporarily_unavailable", retryable=True)

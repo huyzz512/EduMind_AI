@@ -2,6 +2,7 @@ from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.storage_types import SourceText
 from app.db.models.common import new_id, JSON_DATA
 
 
@@ -19,8 +20,8 @@ class DocumentPage(Base):
         String(64), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
     )
     page_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    raw_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    cleaned_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    raw_text: Mapped[str] = mapped_column(SourceText(), nullable=False, default="")
+    cleaned_text: Mapped[str | None] = mapped_column(SourceText(), nullable=True)
     needs_ocr: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     parser_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # metadata bất thường của parser: warning, lỗi, box... không suy đoán dữ liệu.

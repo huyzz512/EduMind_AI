@@ -1,0 +1,64 @@
+.background {
+  --travel: calc(-100vh - 160px);
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@supports (height: 100dvh) {
+  .background { --travel: calc(-100dvh - 160px); }
+}
+
+.shape {
+  --peak-opacity: var(--opacity);
+  position: absolute;
+  bottom: -80px;
+  left: var(--left);
+  width: var(--size);
+  height: var(--size);
+  box-sizing: border-box;
+  color: var(--color);
+  opacity: 0;
+  animation: rise var(--duration) linear var(--delay) infinite;
+  will-change: transform, opacity;
+}
+
+.circle, .square {
+  border: 2px solid currentColor;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.circle { border-radius: 50%; }
+.square { border-radius: 4px; }
+.triangle svg { display: block; width: 100%; height: 100%; }
+
+:global(html.dark) .shape {
+  --peak-opacity: clamp(.25, var(--opacity), .4);
+  color: var(--dark-color);
+}
+
+.background[data-paused="true"] .shape { animation-play-state: paused; }
+
+@keyframes rise {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: var(--peak-opacity); }
+  50% { transform: translate3d(calc(var(--drift) * -.35), calc(var(--travel) * .5), 0) rotate(180deg); }
+  90% { opacity: var(--peak-opacity); }
+  100% { transform: translate3d(var(--drift), var(--travel), 0) rotate(360deg); opacity: 0; }
+}
+
+/* Seven evenly distributed shapes; not seven confined to the left half. */
+@media (max-width: 767px) {
+  .shape:nth-child(n + 8) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .background { display: none; }
+  .shape { animation: none; will-change: auto; }
+}
+
+@media (forced-colors: active) {
+  .background { display: none; }
+}

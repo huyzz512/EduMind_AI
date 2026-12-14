@@ -1,5 +1,38 @@
 # 07 · Bàn giao Phan Nhật Huy — Data & AI / Research Lead
 
+[Mục lục](README.md) · Đối chiếu mới nhất **14/12/2026** · [Kết quả thật](06_KIEM_THU_VA_XU_LY_SU_CO.md).
+
+## Kết luận tiếp nhận Handover 08
+
+**Chưa tích hợp AI production hoàn tất.** HEAD `1e02753` (13/12, Huy) bổ sung offline tests/fixtures, đánh giá và proposal; không áp dụng runtime patch. Đã đọc `docs/ai/HANDOVER_08_{INTEGRATION_HANDOVER,REVIEW,P0_PROPOSALS,CONTRACT_PROPOSAL,MODEL_MIGRATION,RESEARCH_PLAN}.md`. Summary namespace patch trong `docs/ai/proposals/handover_08/` vẫn là đề xuất, `_summary()` runtime còn gom claims chưa namespace. Ba test relation unknown_endpoint/empty_relation_evidence/reversed_extraction vẫn XFAIL. Core hiện467pass/3skip/3xfail, không đồng nghĩa các P0 đã sửa.
+
+Đại đã tích hợp adapter và sửa phạm vi web/backend: NUL-safe TEXT/JSONB giữ nguyên nguồn/hash/offset; FTS đọc đúng chunk mã hóa; Mindmap mở theo nhóm tối đa6nhánh; prompt phân biệt claim ID/alias; lỗi Pydantic có mã tiếng Việt an toàn. Không sửa file trong `ai_core/`, không áp dụng draft sidecar hoặc đổi gate/BKT.
+
+## Prompt gửi Huy — vòng 14/12/2026
+
+Sao chép khối dưới đây; các phần lịch sử H07 phía sau chỉ dùng đối chiếu.
+
+---
+
+Bạn là **Phan Nhật Huy — Data & AI / Research Lead**. Đại đã đọc và tiếp nhận pack08 tại `1e02753`, chạy Core467pass/3skip/3xfail, backend266pass, frontend113pass/types/build và API thật bằng tài khoản người dùng cho phép. Pack08 hiện là offline evidence/proposals, chưa phải runtime AI hoàn tất. Hãy đọc `docs/ai/INTEGRATION_CONTRACT.md`, toàn bộ `HANDOVER_08_*` và báo cáo metadata `output/reports/Multiplication_Live_Test_2026-12-14.json`.
+
+Nguồn được người dùng chọn: `phieu_hoc_phep_nhan_tieu_hoc_3_trang.pdf`, SHA256 `05f3b4f12b0f85c39a0d671fcab67212a1ba2fb48b6af109947546aa02aedd49`, document `0242d91d56e44b5ba68eb6ad1131e75b`. Sau sửa persistence ở backend:3trang/9chunk, preparation `abef59c2175d48fc9a970735365cf1f6` có8validunits/8evidence. Không cần sửa PDF hay xóa ký tự nguồn. Cấu hình phục vụ thực tế đang pin **gpt-4o-mini-2024-07-18**, không phải model Sol ghi trong tài liệu nghiên cứu; snapshot pin chỉ là workaround alias/resolved lineage.
+
+1. **Sửa liên kết claim khi tạo nhiều mục tại producer.** Flashcard5 ban đầu `b20fd1676f334f648c9a29975bcf2c54` lỗi; chẩn đoán Core `_flashcards → _artifact` ném Pydantic “Every claim must be used and every claim link must exist”. Đại đã làm rõ transport: `chunk_id=c1,c2` là alias nguồn, `claim_id=claim_1,...` là ID claim, item phải tham chiếu claim thực có và mọi claim phải được dùng. Sau đó MCQ5 `b95cdbed0a394200b325e9969579225f` vẫn lỗi `generation_claim_links_invalid`; Flashcard5 `dade403d6bff44eea9b452688ba2ede7` completed nhưng **0accepted/5missing**, lý do public claim_unsupported/grounding_below_threshold/quality_review_required (review_required5 là số mục, không phải5artifact accepted). Tạo từng mục `084a3a2a2f844644aa2126ad5d7c4acd` và `4f854fb0c11240cca0af134b075f4b17` đã accepted1. Viết fixture batch5/10 với dangling/unreferenced/duplicate IDs và mapping evidence đúng; sửa nơi sinh và cross-reference, không bỏ validator/gate hoặc tự xác nhận entailment từ chunk ID.
+2. **Bổ sung diagnostics thất bại MCQ và chất lượng batch.** Job `ace9dc80fd594abebfebaabfadfbe23f` completed0/5 nhưng không có candidate decisions/reasons; nghi ứng viên bị bỏ trước gate do claim links. Cần reason codes an toàn và candidate-level accounting để phân biệt parse/contract/grounding/gate, không xuất raw input/đáp án trước submit. Đối chiếu V1 trên cùng nguồn: summary/flash needs_review, MCQ unsupported_answer_claim, Mindmap node_concept_mismatch/edge_not_grounded; nêu phần đo thiếu, không gán DQS giả.
+3. **Chuyển P0 H08 từ đề xuất thành code có nghiệm thu trong phạm vi Huy.** Summary namespace/cross-reference qua nhiều chương chưa được vá; file này gặp context budget trước summary nên không kết luận đã tái hiện hay đã hết duplicate_claim_id. Ba relation XFAIL phải thành acceptance pass: endpoint canonical có trong preparation, evidence quan hệ tồn tại, chiều chủ thể/đích đúng. Không tự dựng cạnh từ co-occurrence, không đổi thresholds. requested/resolved model identity cần kế hoạch contract version/compatibility trước implementation; đừng đổi metadata thành model giả để qua lineage.
+4. **Đánh giá đặc thù bài tập và hướng dẫn sư phạm.** Trang3 có bảng “nối phép nhân với kết quả”: 3×6 gần24,4×6 gần18 là lựa chọn ghép **chưa giải**, không phải phương trình nguồn sai. Có quy ước nhóm/thừa số trong ví dụ cần người chuyên môn xác minh, không tự tạo human gold. QA có nguồn đã accepted; câu ngoài nguồn abstain đúng. Reader explain còn ngắn, Socratic trả thiếu evidence, nên chưa thể gọi guidance hoàn tất. Bàn giao fixtures/rubric/distractor reasoning có provenance, OCR/CER/formula/sense/human benchmark ghi rõ measured/not_evaluated; confidence thiếu giữ null.
+5. **Phối hợp scope/budget, tách đúng chủ sở hữu.** Full-scope summary/mindmap bị context_budget_exceeded ở cận byte3000 khi đóng gói8units+evidence. Đại giữ hard budget và chịu trách nhiệm thiết kế UI/API chọn scope/topic hoặc phân chương minh bạch cùng consent/cache identity. Huy bàn giao yêu cầu scope/evidence/lineage và acceptance để không diễn đạt summary một phần thành toàn bộ tài liệu. Không chuyển backlog web/SM-2/cloud notes/SSE/PDF.js cho Huy.
+
+6. **Thẻ accepted nhưng đáp án không trả lời câu hỏi.** Người dùng tái hiện ở artifact `64e821e509ce497eb50b20827b8d7328`: front và back cùng là yêu cầu tự đặt bài toán7×4; `6b380539274b469596ae191a038f4119` hỏi bảng nhân là gì nhưng back chỉ lặp tiêu đề. Đại đã thêm admission deterministic ở backend, bỏ cache thẻ lặp, lọc legacy trên UI và làm rõ prompt; không sửa Core gate/status cũ hay tự điền lời giải. Fresh Flashcard `52f97b6664584688b3facafeac4de595` accepted với hai mặt khác nhau. Huy cần fixture đánh giá worksheet instruction/unanswered exercise/headings-as-answer và question-answer relevance trong extraction/semantic review; không coi việc hai mặt khác chuỗi là bằng chứng câu trả lời đúng. Quiz tự động phía web đã lấy đề mụcPDF thật; request test đầu200 nhưng missing quality components nên chưa công bố. Phần AI cần nêu thành phần nào chưa đánh giá và dữ liệu/adapter nào còn thiếu, không gán score giả. Bản sửa mới có backend277/frontend115pass, types/build pass; xem báo cáo Flashcard_Quiz_UI_Fix.
+
+**Đầu ra cần bàn giao:** commit runtime/test tách proposal, bảng đã làm/chưa đo/phụ thuộc bằng tiếng Việt, fixture/replay tự biên soạn hoặc được phép, expected outcomes và kết quả lệnh test thật, schema/version migration nếu cần, hướng dẫn paid smoke có giới hạn. Giữ confidential key/credential/raw response. Chưa có đồng thuận thay contract/provider/algorithm/threshold thì nộp đề xuất trước; không tự rollout model, download weights hoặc gọi paid API thêm. Không dùng XFAIL để tuyên bố P0 hoàn tất.
+
+---
+
+## Lịch sử tiếp nhận H07 (11–12/12/2026)
+
+
 [Mục lục](README.md) · Cập nhật tiếp nhận ngày **12/12/2026**.
 
 Kết quả Huy bàn giao ngày 11/12/2026 tại commit `410761a`: [báo cáo AI và fixture](../docs/ai/HANDOVER_07_REVIEW.md), [đề xuất contract](../docs/ai/HANDOVER_07_CONTRACT_PROPOSAL.md), [kế hoạch benchmark](../docs/ai/HANDOVER_07_BENCHMARK_PLAN.md).

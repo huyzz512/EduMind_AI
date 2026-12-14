@@ -11,7 +11,7 @@ _BULLET = re.compile(r"^(?:[-*•–]|\d+[.)])\s+")
 def sanitize_extracted_text(value: str | None) -> str:
     if not value:
         return ""
-    lines = unicodedata.normalize("NFC", value).replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    lines = unicodedata.normalize("NFC", value).replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks, pending = [], []
 
     def flush():

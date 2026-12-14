@@ -2,6 +2,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.storage_types import SourceText
 from app.db.models.common import JSON_DATA
 
 
@@ -20,7 +21,7 @@ class SourceChunk(Base):
     document_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    text: Mapped[str] = mapped_column(Text, nullable=False)
+    text: Mapped[str] = mapped_column(SourceText(), nullable=False)
     heading: Mapped[str | None] = mapped_column(String(512))
     section: Mapped[str | None] = mapped_column(String(512))
     page_from: Mapped[int] = mapped_column(Integer, nullable=False)

@@ -6,6 +6,7 @@ export function aiServiceErrorMessage(detail: unknown): string | null {
   const code = structuredCode ?? /^AI processing failed: ([a-z0-9_]+)(?:\s|$)/.exec(text)?.[1]
     ?? (/^[a-z][a-z0-9_]+$/.test(text) ? text : null);
   const messages: Record<string, string> = {
+    flashcard_answer_repeats_question: "Thẻ vừa tạo có đáp án lặp lại câu hỏi hoặc chỉ nhắc lại tiêu đề nên chưa được đưa vào bộ học. Hãy tạo lại để chọn kiến thức khác có câu trả lời trong PDF.",
     provider_authentication: "OpenAI từ chối xác thực. Cần kiểm tra khóa truy cập AI của hệ thống.",
     provider_permission_denied: "Tài khoản AI chưa được cấp quyền truy cập dịch vụ hoặc model này.",
     provider_model_not_found: "Model OpenAI đã cấu hình không khả dụng cho tài khoản này.",
@@ -58,7 +59,9 @@ export function aiServiceErrorMessage(detail: unknown): string | null {
     unauthorized_job_scope: "Bạn không có quyền xử lý nguồn tài liệu này.",
     invalid_option: "Lựa chọn không thuộc bài trắc nghiệm này. Hãy tải lại bài và chọn đáp án.",
     quiz_concept_mapping_unavailable: "Bài Quiz cũ chưa có ánh xạ khái niệm hợp lệ để cập nhật BKT. Hãy chuẩn bị tri thức và tạo bài Quiz V2 mới.",
-    context_budget_exceeded: "Ngữ cảnh vượt giới hạn token. Hãy thu hẹp chủ đề hoặc giảm số câu hỏi/thẻ trong mỗi lần tạo.",
+    generation_claim_links_invalid: "Thẻ hoặc câu hỏi AI tạo chưa liên kết đầy đủ với các dẫn chứng nên chưa được công bố. Có thể thử tạo từng mục; hệ thống cần kiểm tra lại bộ sinh học liệu.",
+    ai_contract_validation_failed: "Kết quả AI chưa đúng cấu trúc dữ liệu được kiểm định nên chưa thể sử dụng. Hãy thử lại với nhóm nhỏ hơn.",
+    context_budget_exceeded: "Ngữ cảnh vượt giới hạn xử lý. Hãy dùng tài liệu ngắn hơn; nếu tạo theo lô, hãy giảm số câu hỏi hoặc thẻ mỗi lượt.",
     invalid_accepted_quality_report: "Kết quả chưa có báo cáo kiểm định hợp lệ nên chưa thể hiển thị. Hãy chuẩn bị lại tri thức.",
   };
   if (code && messages[code]) return messages[code];

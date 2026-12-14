@@ -95,7 +95,7 @@ Tab hiển thị **AI Pipeline v2**, mô tả **Xử lý tri thức nâng cao v�
 - Nút ESC trong palette dùng cùng cơ chế đóng của native dialog, chờ motion kết thúc rồi trả focus. Ctrl/Cmd K, Esc và phím mũi tên hiện hành giữ nguyên; QA hỗ trợ Enter hoặc nút Tra cứu gắn với form. Consent, AbortController, deadline và các lời gọi API không đổi.
 - Header desktop dùng dropdown `edm-search-results` ngay dưới ô nhập; focus/click khi trống hiện tối đa6 tài liệu gần nhất, gõ để lọc trực tiếp, Esc hoặc click ngoài đóng. Không click mở modal và không hiển thị nhãn Ctrl K. Mobile/Focus giữ nút Tìm nhanh không nhãn phím tắt; tìm thư viện/mobile vẫn có submit40px. Command Palette vẫn có cho các thao tác hiện hữu.
 - `.saas-card`, `.edm-document-card` và panel có semantics thẻ tương tác (`a/button/role=button/data-interactive=true`) đổi viền primary 38%, shadow primary 14%, nâng 2px khi có hover và cho phép motion; không nâng toàn bộ form/panel đọc tài liệu. Không còn overlay `[data-spotlight]`, handlers RAF hoặc `lib/surface-motion.ts` không được dùng.
-- `AmbientBackdrop` là lớp fixed bên trong shell `isolate`, z-index âm trong stacking context, aria-hidden/pointer-events-none. Grid24px có mask mờ, grid opacity16%, mask ellipse tâm50%/18%; hai orb violet24% và teal18% blur75px kích thước giới hạn, chỉ animate transform 26 giây với `edm-ambient-drift`. Panel/card hiện dùng surface90% không blur đại trà để giảm tải compositor; header giữ surface95%. Focus Mode bỏ lớp nền khỏi DOM; CSS ẩn nó ở reduced motion, low bandwidth, high contrast và forced colors.
+- Nền dùng `FloatingShapesBackground` và CSS Module riêng: 14 hình viền (5 tròn, 5 vuông bo4px, 4 tam giác SVG), kích thước16–64px, thời lượng12–28s, delay âm và drift±30px. Thông số phân bố cố định để SSR/hydration và đổi route không sinh ngẫu nhiên lại. Chỉ transform/opacity, không thêm thư viện; mobile dưới768px giữ7 hình phủ đều chiều ngang. Tab ẩn tạm dừng bằng visibilitychange; Focus bỏ component, reduced motion/low bandwidth/high contrast/forced colors ẩn nền. Đã thay nền lưới/quầng sáng cũ để không chồng hiệu ứng. Nền sáng #F8F7FF, tối #0F0B1F; header blur10px với opacity.8/.85, card opacity.9/.85. Hero và kích thước bố cục giữ nguyên. Cập nhật14/12/2026.
 
 Reduced-motion được hợp nhất thành một khối cuối globals.css: tắt chuyển động trang, particles, confetti và ambient, giữ pulse chỉ đổi opacity cho trạng thái xử lý; data saver/high contrast vẫn ưu tiên tắt. Chỉ còn một khai báo evidence highlight, bỏ keyframe reference pulse không dùng. Nhãn vuốt Flashcard cách đỉnh16px. Quiz đã có Celebration cho điểm>=80%, giữ một instance và eventId theo session để không bắn lặp.
 
@@ -108,3 +108,29 @@ Màn hình `/account` đổi mật khẩu qua API hiện hành, autocomplete đ�
 Đã giảm blur trên card, bỏ Slate override ở các màn được đánh giá và bỏ thủ thuật font-size:0 trên nút mobile. Icon Focus/chia sẻ riêng, nhãn sr-only, vùng bấm mobile 44px. Reader đặt chỉ dẫn chuyển “Đọc văn bản” phía trên khung PDF, không ép PDF và chỉ dẫn nằm cạnh nhau.
 
 Các đề xuất sau **chưa triển khai trong vòng sửa này**, thuộc lộ trình Product/Integration của Đại: đồng bộ ghi chú/SM-2 đa thiết bị, PDF.js với selectable text layer trực tiếp trên PDF gốc, và transport SSE. Hiện SM-2/ghi chú là localStorage; selection/highlight dùng bản văn bản đã trích xuất. Hiệu ứng typing chạy sau khi nhận câu trả lời, không phải token streaming thật. SSE cho câu trả lời AI cần giao thức chỉ công bố nội dung đã qua kiểm định, phối hợp contract với Huy; không stream nội dung chưa qua gate.
+
+### Chỉnh nền hình khối bay lên
+
+- Toàn bộ mã component: `frontend/components/floating-shapes-background.tsx`; thay số phần tử trong `FLOATING_SHAPES` để đổi số lượng. Bảy hình đầu là bản mobile, được rải từ3% đến89%.
+- Mỗi hình có `size`, `left`, `duration`, `delay`, `drift`, `color`, `opacity`; tăng duration để bay chậm hơn. Giữ nhóm hình lớn chậm hơn nhóm nhỏ và delay âm khác nhau.
+- CSS riêng: `frontend/components/floating-shapes-background.module.css`. Đổi `nth-child(n + 8)` để chỉnh số hình mobile; màu tối nằm ở `DARK_COLORS`, opacity tối được giới hạn.25–.4.
+- Bật/tắt toàn bộ bằng điều kiện render trong `site-shell.tsx`; lớp `.edm-ambient-bg` tiếp tục nhận chính sách trợ năng chung. Màu trang/header/card thuộc `globals.css`; không cần sửa nội dung từng trang.
+
+Kiểm tra vòng nền hình khối14/12/2026: `npm test`110/110, `npm run lint:types` và `npm run build` pass. Cốc Cốc8 lượt (trang chủ/đăng nhập ×390/1440px ×sáng/tối): hình khối chuyển động, mobile7/desktop14; pause/resume theo visibility; reduced motion/data saver/high contrast/Focus ẩn nền. Rect main/header/hero/page trước và sau khớp hoàn toàn, không tràn ngang hoặc runtime exception. Ảnh chụp đợi entrance animation cũ hoàn tất để đánh giá đúng độ tương phản; hero không bị hình khối phủ lên. Nhật ký/ảnh: `tmp/floating-shapes-review/`; code đầy đủ: `output/patches/floating-shapes-background.patch`. Chỉ chạy frontend để xem hiệu ứng, không gọi AI hoặc đổi cấu hình backend.
+
+## Mindmap nhiều đề mục — mở theo nhánh (14/12/2026)
+
+`lib/mindmap-branches.ts` giới hạn mặc định **6 nhánh**. Tổng quan bố cục có hơn 6 đề mục được gom theo trang hoặc nhóm trang; mở một nhóm mỗi lượt, phân trang tối đa 6 đề mục con. Mặc định tối đa 6 cạnh gốc; khi mở nhóm tối đa 12 cạnh. Đây là nhóm trình bày, không tạo concept/quan hệ/BKT giả. API tổng quan vẫn giới hạn 24 đề mục; không khẳng định đã phủ mọi chủ đề của PDF lớn.
+
+Mindmap tri thức dày (>12 node hoặc >16 cạnh) mở theo concept trọng tâm với tối đa 6 **cạnh gốc** mỗi trang, giữ hướng/ID/evidence. Có tìm node, chọn trọng tâm, phân trang và tùy chọn xem toàn bộ liên kết. Danh sách nguồn vẫn truy cập được; không xóa cạnh khỏi artifact hoặc gộp concept theo nhãn. Cạnh bố cục mảnh, bớt nhãn lặp; node có full-title khi hover.
+
+Kiểm thử thực tế tài liệu 123 trang: API vẫn có 24 cạnh bố cục; mặc định UI còn 1 cạnh vì 24 đề mục hiện có đều ở trang 1, mở nhóm có 7 cạnh và chuyển trang để đọc tiếp. Không phải UI đã khám phá 123 trang thành 24 chương. PDF phép nhân 3 trang: mặc định 3 cạnh, mở nhóm 9 cạnh. Cả 390/1440px × sáng/tối không tràn ngang hoặc lỗi JavaScript trong 40 lượt xem.
+
+Đã hạ giới hạn zoom tổng quan xuống0.15 để `fitView` không cắt nhánh trên390px. Sau production build mới,8ca kiểm tọa độ node (2PDF ×2viewport ×đóng/mở) đều nằm trọn khung; có nút zoom/pan và danh sách để đọc nhãn nhỏ.
+
+## Thẻ trả lời bị lặp, nét cong và Quiz tự động — 14/12/2026
+
+- Bộ thẻ lọc thêm lỗi câu trả lời trùng câu hỏi hoặc chỉ chép lại chủ thể của câu hỏi “là gì/nghĩa là gì”. Có thông báo số thẻ cũ bị ẩn; giữ nguyên lịch sử và nguồn để kiểm tra. Chỉ thẻ accepted, có nội dung hai mặt khác nhau và không trùng cả cặp mới vào bộ học. Không tự viết lại đáp án đã lưu.
+- Tổng quan Mindmap dùng cạnh Bézier (`type: default`) như trước; giữ nguyên nhóm6nhánh, phân trang, zoom/pan, danh sách và liên kết nguồn. Chỉ đổi cách vẽ đường nối, không thêm quan hệ tri thức.
+- Quiz có **Tạo trắc nghiệm tự động** ở trên: chọn số câu và xác nhận xử lý AI; đề mục lấy từ PDF, không bắt nhập chủ đề/nội dung. Phần **Tự chọn chủ đề (tùy chọn)** nằm bên dưới, có thể mở khi cần. Cả hai dùng cùng ngân hàng đạt gate, vòng tạo có giới hạn/dừng, chấm server và BKT như cũ; không tự bắt đầu paid generation khi mở trang.
+- Kiểm thử Cốc Cốc390/1440px ×sáng/tối; thẻ cũ lặp bị ẩn, cạnh có đường cong thật, nút tự động bật sau consent dù hai ô chủ đề/nội dung trống. Một yêu cầu Quiz tự động thật trả200 nhưng cần review nên không công bố; một Flashcard mới accepted và hai mặt khác nhau. Xem06 để phân biệt UI pass với chất lượng AI.

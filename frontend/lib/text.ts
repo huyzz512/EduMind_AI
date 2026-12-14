@@ -5,7 +5,7 @@ export type SummaryBlock = { kind: "heading" | "paragraph" | "bullet"; text: str
 export function sanitizeExtractedText(value: string): string {
   return (value || "").normalize("NFC").replace(/\r\n?/g, "\n")
     .replace(/^[\t ]*[\uE000-\uF8FF\uFFFD▯□■]+\s*[TPE]\s*:\s*\??[\t ]*/gim, "")
-    .replace(/[\uE000-\uF8FF\uFFFD▯□■]/g, "")
+    .replace(/[\u0000\uE000-\uF8FF\uFFFD▯□■]/g, "")
     .replace(/^[\t ]*[TPE]\s*:[\t ]*\??[\t ]*$/gim, "")
     .replace(/\u00ad/g, "");
 }
@@ -133,4 +133,13 @@ export function displayKeyPoints(points: string[]): string[] {
     result.push(clean);
   }
   return result;
+}
+
+/** Product admission only; does not infer correctness or change source/evidence. */
+export function hasDistinctFlashcardAnswer(front: string, back: string): boolean {
+  const normalize = (value: string) => value.normalize("NFC").toLowerCase()
+    .replace(/[\u200b-\u200d]/gu, "").replace(/\s+/gu, " ").trim().replace(/[.!?;:,]+$/u, "").trim();
+  const question = normalize(front), answer = normalize(back);
+  const stem = question.replace(/\s+(?:là gì|nghĩa là gì)$/u, "");
+  return Boolean(question && answer && answer !== question && answer !== stem);
 }

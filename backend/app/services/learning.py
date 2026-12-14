@@ -36,6 +36,7 @@ from app.db.models import Document, LearningArtifact, SourceChunk
 from app.schemas.learning import GenerateLearningRequest, LearningArtifactResponse
 from app.services.embedding_provider import get_embedding_service
 from app.services.llm_provider import get_llm_provider
+from app.services.flashcard_admission import require_distinct_flashcard_answer
 from app.services.retrieval_pg import PGVectorStore, chunk_from_db
 from edumind_ai_core.contracts.retrieval import VectorRecord
 from edumind_ai_core.bkt.engine import BKTService
@@ -347,6 +348,8 @@ def run_generation(db: Session, document: Document, request: GenerateLearningReq
             generation_goal=f"{request.topic}: {request.query}",
             variation_index=request.variation_index,
         )
+        if isinstance(generated.candidate.payload, FlashcardContent):
+            require_distinct_flashcard_answer(generated.candidate.payload.front, generated.candidate.payload.back)
         candidate = canonicalize_candidate_identity(generated.candidate)
         # Content identity, not a collision-prone provider-supplied ID, makes an
         # exact retry idempotent while allowing genuinely different output through.

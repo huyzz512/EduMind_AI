@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from app.db.storage_types import searchable_text
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
@@ -39,7 +40,7 @@ class PGScopedLexicalSearcher:
 
     def _statement(self, query: str, ids: Sequence[str], limit: int):
         config = literal_column("'simple'::regconfig")  # constant matches indexed expression
-        vector = func.to_tsvector(config, func.coalesce(SourceChunk.text, ''))
+        vector = func.to_tsvector(config, func.coalesce(searchable_text(SourceChunk.text), ''))
         tsquery = func.plainto_tsquery(config, query)
         score = func.ts_rank_cd(vector, tsquery)
         return (select(SourceChunk, score.label('fts_score'))

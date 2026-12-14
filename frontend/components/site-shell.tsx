@@ -11,17 +11,10 @@ import { useDismissibleLayer } from "@/lib/use-dismissible-layer";
 import dynamic from "next/dynamic";
 import { StudyProvider, useStudy } from "@/components/study-provider";
 import { Pomodoro } from "@/components/pomodoro";
+import { FloatingShapesBackground } from "@/components/floating-shapes-background";
 
 const EvidenceDrawer = dynamic(() => import("@/components/evidence-drawer").then(module => module.EvidenceDrawer), { ssr: false });
 const CommandPalette = dynamic(() => import("@/components/command-palette").then(module => module.CommandPalette), { ssr: false });
-
-function AmbientBackdrop() {
-  return <div aria-hidden="true" className="edm-ambient-bg pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-    <div className="edm-ambient-grid"/>
-    <div className="edm-ambient-orb edm-ambient-orb-1"/>
-    <div className="edm-ambient-orb edm-ambient-orb-2"/>
-  </div>;
-}
 
 export function SiteShell({children}:{children:React.ReactNode}) {
   return <StudyProvider><ShellContent>{children}</ShellContent></StudyProvider>;
@@ -135,10 +128,10 @@ function ShellContent({children}:{children:React.ReactNode}) {
     return <Link href={href} onClick={()=>setMobile(false)} aria-current={active ? "page" : undefined}
       className={`${active?"nav-pill-active":"nav-pill"} flex items-center gap-2`}><UiIcon name={icon} size={17}/>{label}</Link>;
   };
-  return <div className={`relative isolate min-h-screen overflow-x-clip bg-bg font-sans text-fg ${focusMode ? "edm-focus-mode" : ""}`}>
-    {!focusMode && <AmbientBackdrop/>}
+  return <div className={`relative isolate min-h-screen overflow-x-clip bg-transparent font-sans text-fg ${focusMode ? "edm-focus-mode" : ""}`}>
+    {!focusMode && <FloatingShapesBackground/>}
     <a href="#main-content" className="edm-skip-link">Bỏ qua điều hướng</a>
-    <header hidden={focusMode} className="edm-site-header sticky top-0 z-50 border-b border-line/80 bg-surface/95 backdrop-blur-xl">
+    <header hidden={focusMode} className="edm-site-header sticky top-0 z-50 border-b border-line/80">
       <div className="mx-auto flex min-h-[52px] w-full max-w-6xl items-center gap-2 px-4 sm:px-5">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="EduMind AI – Trang chủ"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-700 text-white shadow-md shadow-violet-500/20"><UiIcon name="brain" size={22}/></span><span className="whitespace-nowrap text-lg font-bold tracking-tight text-fg dark:text-white">EduMind <span className="text-violet-600 dark:text-violet-400">AI</span></span></Link>
         <MotionNav pillId="active-nav-pill" className="ml-1 hidden items-center gap-1 lg:flex" aria-label="Điều hướng">{token?<>{navItem("/","Trang chủ","home")}{navItem("/dashboard","Tổng quan","chart")}{navItem("/documents","Tài liệu","book")}{user?.role === "admin" && navItem("/admin","Quản trị","chart")}</>:null}</MotionNav>
